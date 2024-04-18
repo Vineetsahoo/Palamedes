@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Replay gate</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:Commissioner;src:url(/_blob/771ce09cc86a110ef4b41131a8c895a1) format("woff2");font-weight:100 900;font-display:swap}
+body{margin:0;background:#F4F1F8}
+a{color:#2249CF}a:hover{color:#34103A}
+button{font-family:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #2249CF;outline-offset:3px}
+.cut{font-weight:800;font-variation-settings:"FLAR" 100,"VOLM" 100;letter-spacing:-.03em;line-height:.96;margin:0}
+.wipe{appearance:none;-webkit-appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;background:none;cursor:ew-resize;touch-action:pan-y}
+.wipe::-webkit-slider-thumb{-webkit-appearance:none;width:44px;height:340px;border:0;background:linear-gradient(90deg,transparent 18px,#34103A 18px 26px,transparent 26px)}
+.wipe::-moz-range-thumb{width:44px;height:340px;border:0;border-radius:0;background:linear-gradient(90deg,transparent 18px,#34103A 18px 26px,transparent 26px)}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%;min-width:620px}
+.t th,.t td{text-align:left;padding:15px 16px 15px 0;border-bottom:1px solid #D3CADD}
+</style>
+</helmet>
+<div style="font-family: Commissioner, system-ui, sans-serif; font-size: 17px; line-height: 1.45; color: #34103A; background: #F4F1F8; min-height: 1170px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 32px; padding: 6px clamp(16px, 3vw, 44px); border-bottom: 1px solid #D3CADD">
+<a href="Main.dc.html" class="cut" style="font-size: 24px; color: #34103A; text-decoration: none; padding: 12px 0">Palamedes</a>
+<nav aria-label="Console" style="display: flex; gap: 24px; font-weight: 600; flex: 1"><a href="Incidents.dc.html" style="color: #34103A; padding: 14px 0; text-decoration: none">Incidents</a><a href="System.dc.html" style="color: #34103A; padding: 14px 0; text-decoration: none">System</a></nav>
+<span style="font-size: 15px; color: #6A4B70">Sample data, replay time</span>
+</header>
+<main style="padding-top: 28px">
+<div style="padding: 0 clamp(16px, 3vw, 44px)">
+<a href="Incident.dc.html" style="display: inline-block; padding: 10px 0; font-weight: 600">Back to the pipeline fault at 10:14</a>
+<div role="group" aria-label="Proposed fixes" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); margin-top: 12px; border: 2px solid #34103A; border-bottom: 0">
+<sc-for list="{{ fixes }}" as="f" hint-placeholder-count="2"><button type="button" onClick="{{ f.go }}" aria-pressed="{{ f.on }}" style="border: 0; background: {{ f.bg }}; color: {{ f.fg }}; text-align: left; padding: 16px 20px; min-height: 76px; outline-offset: -6px"><strong style="display: block; font-size: 19px">{{ f.name }}</strong><span style="font-size: 16px">{{ f.by }}</span></button></sc-for>
+</div>
+</div>
+
+<section aria-live="polite" style="background: {{ r.bg }}; color: #F4F1F8; padding: 34px clamp(16px, 3vw, 44px) 32px">
+<h1 class="cut" style="font-size: clamp(42px, 6.2vw, 88px)">{{ r.title }}</h1>
+<p style="margin: 14px 0 0; font-size: 20px; max-width: 62ch">{{ r.text }}</p>
+</section>
+
+<div style="position: relative; height: 340px; overflow: hidden; background: #E6E0EC">
+<svg aria-hidden="true" viewBox="0 0 1200 340" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%"><path d="{{ bars.before }}" fill="#C4205A"/></svg>
+<strong style="position: absolute; left: clamp(16px, 3vw, 44px); top: 18px; font-size: 20px">Without the fix</strong>
+<div style="position: absolute; inset: 0; clip-path: {{ clip }}; background: #F4F1F8">
+<svg aria-hidden="true" viewBox="0 0 1200 340" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%"><path d="{{ bars.after }}" fill="#A88FB0"/><path d="{{ bars.attack }}" fill="{{ r.atk }}" stroke="#C4205A" stroke-width="2" stroke-dasharray="{{ r.dash }}" vector-effect="non-scaling-stroke"/></svg>
+<div style="position: absolute; right: clamp(16px, 3vw, 44px); top: 18px; text-align: right"><strong style="font-size: 20px">With the fix</strong><span style="display: block; color: #C4205A; font-weight: 600">{{ r.key }}</span></div>
+</div>
+<input class="wipe" type="range" min="0" max="100" step="0.5" value="{{ wipe }}" onInput="{{ slide }}" onChange="{{ slide }}" aria-label="Compare alerts without and with the fix">
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 40px 64px; padding: 36px clamp(16px, 3vw, 44px) 64px">
+<div style="overflow-x: auto; min-width: 0">
+<table class="t" style="font-variant-numeric: tabular-nums">
+<thead><tr style="color: #6A4B70"><th scope="col" style="width: 40%; font-weight: 500">Check</th><th scope="col" style="width: 20%; font-weight: 500">Without</th><th scope="col" style="width: 20%; font-weight: 500">With</th><th scope="col" style="width: 20%; font-weight: 500">Result</th></tr></thead>
+<tbody><sc-for list="{{ checks }}" as="c" hint-placeholder-count="4"><tr><th scope="row" style="font-weight: 600">{{ c.name }}</th><td>{{ c.a }}</td><td>{{ c.b }}</td><td><strong style="display: inline-block; min-width: 72px; text-align: center; padding: 4px 10px; border-radius: 3px; background: {{ c.bg }}; color: #F4F1F8">{{ c.res }}</strong></td></tr></sc-for></tbody>
+</table>
+</div>
+<div style="min-width: 0">
+<h2 style="margin: 0 0 12px; font-size: 20px">{{ r.file }}</h2>
+<div style="border: 1px solid #D3CADD; font-size: 16px; overflow-x: auto">
+<div style="padding: 12px 16px; background: #F3D9E3; white-space: nowrap"><span style="font-weight: 700">Removed</span>&nbsp;&nbsp; {{ r.old }}</div>
+<div style="padding: 12px 16px; background: #D5EAE5; white-space: nowrap"><span style="font-weight: 700">Added</span>&nbsp;&nbsp; {{ r.neu }}</div>
+</div>
+<p style="margin: 18px 0 0">{{ r.next }}</p>
+<sc-if value="{{ good }}" hint-placeholder-val="{{ true }}"><button type="button" style="margin-top: 18px; min-height: 48px; padding: 0 24px; border: 0; border-radius: 3px; background: #34103A; color: #F4F1F8; font-size: 17px; font-weight: 600">Review on GitHub</button></sc-if>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props); this.state = { fix: 0, wipe: 42 };
+    let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, bar = (i, h) => 'M' + (i * 20 + 3) + ' 340v-' + h.toFixed(0) + 'h14v' + h.toFixed(0) + 'z';
+    const atk = [25, 27, 28, 31, 34, 35, 39, 43, 46]; let b = '', a = '', k = '';
+    for (let i = 0; i < 60; i++) { const n = 12 + r() * 18, hot = i > 17 ? 110 + r() * 85 : 0; b += bar(i, n + hot); if (atk.includes(i)) k += bar(i, 86 + r() * 30); else a += bar(i, n); }
+    this.bars = { before: b, after: a, attack: k };
+  }
+  renderVals() {
+    const S = this.state, good = S.fix === 0, ok = '#0C7263', no = '#C4205A';
+    const r = good ? { bg: ok, title: 'Attacker still caught', text: 'The false alerts are gone and all nine attack alerts stay. This fix may be merged once you approve it.', atk: '#C4205A', dash: 'none', key: 'Nine attack alerts, all still here', file: 'Change in adapters/payments.yml', old: 'pay_currency: pay_currency', neu: 'pay_currency: [pay_currency, currency_paid]', next: 'You approve in GitHub, and nowhere else. Affected payments are scored again after the release.' }
+      : { bg: no, title: 'This hides the attacker', text: 'The spike disappears, and so does the attack. GitHub will not allow this fix to be merged.', atk: 'none', dash: '6 5', key: 'Nine attack alerts, all lost', file: 'Change in config/scoring.yml', old: 'alert_limit: 0.92', neu: 'alert_limit: 0.99', next: 'Nothing to approve. The gate blocked this change because one check failed.' };
+    const ck = [['False alerts are gone', '271', good ? '8' : '0', 1], ['Attack is still found', '9 of 9', good ? '9 of 9' : '0 of 9', good], ['No payment is lost', '84,000', '84,000', 1], ['Older incidents still pass', '42 of 42', '42 of 42', 1]];
+    return { good, r, bars: this.bars, wipe: S.wipe, slide: (e) => this.setState({ wipe: +e.target.value }), clip: 'inset(0 0 0 ' + S.wipe + '%)',
+      checks: ck.map(([name, a, b, p]) => ({ name, a, b, res: p ? 'Pass' : 'Fail', bg: p ? ok : no })),
+      fixes: [['Read the renamed field', 'Proposed by the fix bot'], ['Raise the alert limit', 'Tried by hand, for comparison']].map(([name, by], i) => ({ name, by, on: S.fix === i, bg: S.fix === i ? '#34103A' : 'transparent', fg: S.fix === i ? '#F4F1F8' : '#34103A', go: () => this.setState({ fix: i }) })) };
+  }
+}
+</script>
+</body>
+</html>

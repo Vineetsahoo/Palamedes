@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>System</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:Commissioner;src:url(/_blob/771ce09cc86a110ef4b41131a8c895a1) format("woff2");font-weight:100 900;font-display:swap}
+body{margin:0;background:#F4F1F8}
+a{color:#2249CF}a:hover{color:#34103A}
+button{font-family:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #2249CF;outline-offset:3px}
+.cut{font-weight:800;font-variation-settings:"FLAR" 100,"VOLM" 100;letter-spacing:-.03em;line-height:.96;margin:0}
+@media(max-width:760px){.lane{grid-template-columns:1fr!important}}
+</style>
+</helmet>
+<div style="font-family: Commissioner, system-ui, sans-serif; font-size: 17px; line-height: 1.45; color: #34103A; background: #F4F1F8; min-height: 1000px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 32px; padding: 6px clamp(16px, 3vw, 44px); border-bottom: 1px solid #D3CADD">
+<a href="Main.dc.html" class="cut" style="font-size: 24px; color: #34103A; text-decoration: none; padding: 12px 0">Palamedes</a>
+<nav aria-label="Console" style="display: flex; gap: 24px; font-weight: 600; flex: 1"><a href="Incidents.dc.html" style="color: #34103A; padding: 14px 0; text-decoration: none">Incidents</a><a href="System.dc.html" aria-current="page" style="color: #34103A; padding: 14px 0; text-decoration-thickness: 3px; text-underline-offset: 8px">System</a></nav>
+<span style="font-size: 15px; color: #6A4B70">Sample data</span>
+</header>
+<main style="padding: 40px clamp(16px, 3vw, 44px) 64px">
+<h1 class="cut" style="font-size: clamp(38px, 4.6vw, 64px)">{{ title }}</h1>
+<p style="margin: 12px 0 0; font-size: 19px; max-width: 64ch">{{ sub }}</p>
+
+<div style="margin-top: 40px; display: flex; flex-direction: column; gap: 14px">
+<sc-for list="{{ lanes }}" as="l" hint-placeholder-count="4">
+<section class="lane" style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 0 24px; align-items: start">
+<h2 style="margin: 0; padding-top: 8px; font-size: 20px; line-height: 1.2">{{ l.name }}</h2>
+<div style="display: flex; overflow-x: auto; padding: 4px">
+<sc-for list="{{ l.stops }}" as="s" hint-placeholder-count="5">
+<button type="button" onClick="{{ s.pick }}" aria-pressed="{{ s.on }}" style="flex: 1 0 158px; min-height: 124px; border: 0; padding: 0 14px 14px 0; background: {{ s.fill }}; color: {{ s.fg }}; text-align: left; display: flex; flex-direction: column; align-items: flex-start">
+<svg aria-hidden="true" viewBox="0 0 200 40" preserveAspectRatio="none" style="display: block; width: calc(100% + 14px); height: 40px; color: {{ s.line }}"><path d="{{ s.d }}" fill="none" stroke="currentColor" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+<strong style="padding: 6px 0 0 14px; font-size: 17px; line-height: 1.2">{{ s.name }}</strong>
+<span style="padding: 4px 0 0 14px; font-size: 15px; font-variant-numeric: tabular-nums">{{ s.val }}</span>
+</button>
+</sc-for>
+</div>
+</section>
+</sc-for>
+</div>
+
+<section aria-live="polite" style="margin-top: 36px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 24px 48px; border-top: 2px solid #34103A; padding-top: 24px">
+<div><h2 class="cut" style="font-size: 36px">{{ pick.name }}</h2><p style="margin: 10px 0 0">{{ pick.job }}</p></div>
+<div><h3 style="margin: 0; font-size: 18px">Right now</h3><p style="margin: 6px 0 0">{{ pick.now }}</p></div>
+<div><h3 style="margin: 0; font-size: 18px">If it stops</h3><p style="margin: 6px 0 0">{{ pick.fail }}</p></div>
+<div style="display: flex; align-items: flex-start"><button type="button" onClick="{{ toggle }}" style="min-height: 48px; padding: 8px 20px; border: 2px solid #34103A; border-radius: 3px; background: none; font-size: 16px; font-weight: 600">{{ toggleText }}</button></div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1020}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props); this.state = { pick: 'Elasticsearch', off: { Elasticsearch: true } };
+    this.lanes = [
+      ['Payments', [['Replayer', '1,400 a second', 'Sends stored payments in time order.', 'The stream stops, then restarts from the last one sent.'], ['Validator', '31% invalid', 'Checks every payment and counts the broken ones.', 'Payments wait in Kafka. None are lost.'], ['Scorer', 'Model 1.3', 'Gives each payment a fraud score.', 'The queue grows. No scores are lost.'], ['Sink', '84,000 rows an hour', 'Writes payments and scores.', 'It tries again, and repeats are ignored.'], ['PostgreSQL', '6.1 GB', 'Stores payments, scores and incidents.', 'The sink waits, and Kafka keeps the payments.']]],
+      ['Evidence', [['dbt', '2 tests failed', 'Builds and tests the tables.', 'Verdicts stay preliminary.'], ['Filebeat', '9 services', 'Collects log lines from every service.', 'Log evidence is shown as missing, not as zero.'], ['Elasticsearch', '1.2 GB', 'Stores the logs so they can be searched.', 'Log evidence is shown as missing, not as zero. Verdicts use the other signals.'], ['Kibana', 'Ready', 'Shows logs and dashboards.', 'The console still works. Log links do not open.']]],
+      ['Verdict', [['Drift detector', '0.21', 'Compares new scores with recent ones.', 'Four other triggers can still open an incident.'], ['Collector', '60 an hour', 'Puts all signals for one window together.', 'The incident stays open as undetermined.'], ['Classifier', '1 open', 'Names the cause and gives reasons.', 'Simple rules take over.'], ['Notifier', '0 waiting', 'Sends one alert per incident.', 'Alerts wait in a queue and go out later.']]],
+      ['Release', [['Fix bot', '1 proposal', 'Opens a pull request from a fixed list of repairs.', 'A person writes the fix.'], ['Replay gate', '11 minutes', 'Replays the incident and blocks harmful fixes.', 'No fix can be merged.'], ['Your approval', 'Waiting', 'You decide in GitHub if a release goes live.', 'Nothing is released.'], ['Kind', 'Version 0.9.2', 'Runs the services on your laptop.', 'The old version keeps running.']]]];
+  }
+  renderVals() {
+    const S = this.state, all = 'M0 10H200M0 17H200M0 24H200M0 31H200', gap = 'M0 10H40M0 17H62M0 24H48M0 31H70', none = '';
+    let pick = {}; const down = Object.keys(S.off).filter((k) => S.off[k]);
+    const lanes = this.lanes.map(([name, st]) => { let cut = false; return { name, stops: st.map(([n, val, job, fail]) => {
+      const off = !!S.off[n], d = off ? gap : cut ? none : all; const wait = cut && !off; if (off) cut = true;
+      const on = S.pick === n; if (on) pick = { name: n, job, fail, now: off ? 'Silent for 26 minutes. It wrote no error, it just stopped answering.' : wait ? 'Working, but nothing arrives from the step before it.' : 'Working. ' + val + '.' };
+      return { name: n, val: off ? 'Silent' : wait ? 'Nothing arriving' : val, d, on, fill: on ? '#34103A' : off ? '#D3CADD' : 'transparent', fg: on ? '#F4F1F8' : '#34103A', line: on ? '#F4F1F8' : '#34103A', pick: () => this.setState({ pick: n }) }; }) }; });
+    return { lanes, pick, title: down.length === 0 ? 'Everything is flowing' : down.length === 1 ? down[0] + ' has gone quiet' : down.length + ' parts have gone quiet',
+      sub: down.length ? 'The lines stop where the flow stops. Detection keeps working without this part.' : 'Each row is one path through Palamedes. Choose a step to see what it does.',
+      toggle: () => this.setState({ off: { ...S.off, [S.pick]: !S.off[S.pick] } }), toggleText: S.off[S.pick] ? 'Show it working' : 'See what happens if it stops' };
+  }
+}
+</script>
+</body>
+</html>

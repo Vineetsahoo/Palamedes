@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Palamedes website</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:Commissioner;src:url(/_blob/771ce09cc86a110ef4b41131a8c895a1) format("woff2");font-weight:100 900;font-display:swap}
+body{margin:0}
+a{color:#2249CF}a:hover{color:#34103A}
+button{font-family:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #2249CF;outline-offset:3px}
+.dark :focus-visible{outline-color:#F5C431}
+.cut{font-weight:800;font-variation-settings:"FLAR" 100,"VOLM" 100;letter-spacing:-.035em;line-height:.94;margin:0}
+.play{appearance:none;-webkit-appearance:none;display:block;width:100%;height:56px;margin:0;background:none;cursor:ew-resize;touch-action:pan-y}
+.play::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:56px;border:0;border-radius:3px;background:linear-gradient(90deg,transparent 11px,#F5C431 11px 19px,transparent 19px)}
+.play::-moz-range-thumb{width:30px;height:56px;border:0;border-radius:3px;background:linear-gradient(90deg,transparent 11px,#F5C431 11px 19px,transparent 19px)}
+.play.ink::-webkit-slider-thumb{background:#34103A;width:44px}.play.ink::-moz-range-thumb{background:#34103A;width:44px}
+.wipe{height:100%}.wipe::-webkit-slider-thumb{height:420px;width:44px;background:linear-gradient(90deg,transparent 18px,#34103A 18px 26px,transparent 26px)}.wipe::-moz-range-thumb{height:420px;width:44px;background:linear-gradient(90deg,transparent 18px,#34103A 18px 26px,transparent 26px)}
+.panel{transition:flex-grow .5s cubic-bezier(.2,.8,.2,1)}
+@media(max-width:760px){.reel{flex-direction:column;height:auto!important}.panel{min-height:120px;flex-basis:auto!important}.panel.open{min-height:420px}.row{grid-template-columns:1fr auto!important}.row>.plot{grid-column:1/-1;grid-row:2}.axis{padding:0!important}.topnav{display:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</helmet>
+<div style="font-family: Commissioner, system-ui, sans-serif; font-size: 18px; line-height: 1.5; color: #34103A; background: #F4F1F8; overflow: hidden">
+
+<header style="display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 0 clamp(20px, 3.2vw, 48px); min-height: 64px">
+<span class="cut" style="font-size: 26px">Palamedes</span>
+<nav class="topnav" aria-label="Main" style="display: flex; gap: 32px; font-size: 16px; font-weight: 600">
+<a href="#causes" style="color: #34103A; padding: 12px 0">Four causes</a>
+<a href="#call" style="color: #34103A; padding: 12px 0">You make the call</a>
+<a href="#proof" style="color: #34103A; padding: 12px 0">The proof</a>
+</nav>
+<a href="Incidents.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; background: #34103A; color: #F4F1F8; border-radius: 3px; font-size: 16px; font-weight: 600; text-decoration: none">Open the console</a>
+</header>
+
+<section aria-label="A day of payments">
+<sc-for list="{{ upper }}" as="s" hint-placeholder-count="3">
+<div aria-hidden="true" style="height: {{ s.h }}; overflow: hidden; background: {{ look.strip }}; color: {{ look.ink }}; transition: background-color .35s, color .35s">
+<div ref="{{ s.ref }}" style="display: flex; width: max-content; height: 100%; align-items: center; white-space: nowrap; font-size: {{ s.size }}; font-weight: 700; letter-spacing: -.03em; will-change: transform">
+<sc-for list="{{ s.pays }}" as="p" hint-placeholder-count="8"><span style="padding-right: .55em">{{ p.a }} <span style="font-weight: 500; opacity: .5">{{ p.c }}</span></span></sc-for>
+</div>
+</div>
+</sc-for>
+
+<div style="background: {{ look.words }}; transition: background-color .35s; padding: 44px clamp(20px, 3.2vw, 48px) 40px; min-height: 236px" aria-live="polite">
+<sc-if value="{{ is0 }}" hint-placeholder-val="{{ true }}">
+<h1 class="cut" style="font-size: clamp(56px, 9vw, 164px)">Watch the money move</h1>
+<p style="margin: 20px 0 0; font-size: 22px; line-height: 1.35; max-width: 46ch">Palamedes reads every payment. When fraud alerts jump, it finds out why.</p>
+</sc-if>
+<sc-if value="{{ is1 }}" hint-placeholder-val="{{ false }}">
+<h1 class="cut" style="font-size: clamp(56px, 9vw, 164px)">Then alerts jump 5x</h1>
+<p style="margin: 20px 0 0; font-size: 22px; line-height: 1.35; max-width: 46ch">An attack, a sales rush, broken data and a bad release can all look like this.</p>
+</sc-if>
+<sc-if value="{{ is2 }}" hint-placeholder-val="{{ false }}">
+<h1 class="cut" style="font-size: clamp(56px, 9vw, 164px)">Stop the clock</h1>
+<p style="margin: 20px 0 0; font-size: 22px; line-height: 1.35; max-width: 46ch">One question decides everything: what moved first?</p>
+</sc-if>
+<sc-if value="{{ is3 }}" hint-placeholder-val="{{ false }}">
+<h1 class="cut" style="font-size: clamp(56px, 9vw, 164px)">Now play it again</h1>
+<p style="margin: 20px 0 0; font-size: 22px; line-height: 1.35; max-width: 46ch">The same payments run a second time, with the fix in place.</p>
+</sc-if>
+</div>
+
+<sc-for list="{{ lower }}" as="s" hint-placeholder-count="2">
+<div aria-hidden="true" style="height: {{ s.h }}; overflow: hidden; background: {{ look.strip }}; color: {{ look.ink }}; transition: background-color .35s, color .35s">
+<div ref="{{ s.ref }}" style="display: flex; width: max-content; height: 100%; align-items: center; white-space: nowrap; font-size: {{ s.size }}; font-weight: 700; letter-spacing: -.03em; will-change: transform">
+<sc-for list="{{ s.pays }}" as="p" hint-placeholder-count="8"><span style="padding-right: .55em">{{ p.a }} <span style="font-weight: 500; opacity: .5">{{ p.c }}</span></span></sc-for>
+</div>
+</div>
+</sc-for>
+
+<div class="dark" style="background: #34103A; color: #F4F1F8">
+<div style="position: relative">
+<svg aria-hidden="true" viewBox="0 0 1200 56" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 56px"><path d="{{ ruler }}" fill="none" stroke="#8E6F95" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+<input class="play" type="range" min="-0.5" max="3.5" step="0.01" value="{{ clock }}" onInput="{{ drag }}" onChange="{{ drag }}" aria-label="Speed of the day" aria-valuetext="{{ look.name }}" style="position: relative">
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0">
+<sc-for list="{{ stops }}" as="b" hint-placeholder-count="4"><button type="button" onClick="{{ b.go }}" aria-pressed="{{ b.on }}" style="min-height: 56px; border: 0; background: {{ b.bg }}; color: {{ b.fg }}; font-size: clamp(14px, 1.3vw, 18px); font-weight: 600; padding: 8px 6px">{{ b.name }}</button></sc-for>
+</div>
+</div>
+</section>
+
+<section id="causes" style="padding-top: clamp(72px, 8vw, 120px)">
+<div style="display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 24px 64px; padding: 0 clamp(20px, 3.2vw, 48px) 40px">
+<h2 class="cut" style="font-size: clamp(48px, 7vw, 104px)">Same spike, four causes</h2>
+<p style="margin: 0; max-width: 38ch; font-size: 20px; line-height: 1.4">The alert count rises the same way each time. The payments behind it do not. Open each one.</p>
+</div>
+<div class="reel" style="display: flex; height: 640px; gap: 0">
+<sc-for list="{{ causes }}" as="c" hint-placeholder-count="4">
+<button type="button" class="{{ c.cls }}" onClick="{{ c.open }}" aria-expanded="{{ c.on }}" style="flex: {{ c.grow }} 1 0; min-width: 0; border: 0; padding: 0; background: {{ c.bg }}; color: {{ c.fg }}; text-align: left; display: flex; flex-direction: column; overflow: hidden; outline-offset: -8px">
+<svg aria-hidden="true" viewBox="0 0 1200 400" preserveAspectRatio="none" style="display: block; width: 100%; flex: 1 1 0; min-height: 0"><path d="{{ c.d }}" fill="none" stroke="currentColor" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+<span style="display: block; padding: 8px clamp(16px, 2vw, 32px) 28px">
+<span class="cut" style="display: block; font-size: {{ c.size }}; padding-bottom: .12em">{{ c.name }}</span>
+<sc-if value="{{ c.on }}" hint-placeholder-val="{{ false }}"><span style="display: block; font-size: 20px; line-height: 1.4; max-width: 44ch; min-height: 56px">{{ c.text }}</span></sc-if>
+</span>
+</button>
+</sc-for>
+</div>
+</section>
+
+<section id="call" style="padding: clamp(72px, 8vw, 120px) clamp(20px, 3.2vw, 48px)">
+<div style="display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 24px 64px; padding-bottom: 40px">
+<h2 class="cut" style="font-size: clamp(48px, 7vw, 104px)">You make the call</h2>
+<p style="margin: 0; max-width: 40ch; font-size: 20px; line-height: 1.4">It is 10:00 and all is calm. Pull the dark handle to let the hour run, then name the cause. Sample data.</p>
+</div>
+<div style="border-top: 2px solid #34103A">
+<sc-for list="{{ threads }}" as="t" hint-placeholder-count="5">
+<div class="row" style="display: grid; grid-template-columns: 230px minmax(0, 1fr) 150px; align-items: center; min-height: 68px; border-bottom: 1px solid #D3CADD">
+<span style="font-weight: 600">{{ t.name }}</span>
+<svg class="plot" aria-hidden="true" viewBox="0 0 1000 68" preserveAspectRatio="none" style="display: block; width: 100%; height: 68px"><path d="{{ t.d }}" fill="none" stroke="{{ t.ink }}" stroke-width="{{ t.w }}" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><path d="{{ t.head }}" stroke="#34103A" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+<span style="text-align: right; font-variant-numeric: tabular-nums"><strong style="font-size: 24px; color: {{ t.ink }}">{{ t.val }}</strong><span style="display: block; font-size: 14px; color: #6A4B70">{{ t.note }}</span></span>
+</div>
+</sc-for>
+<div class="axis" style="padding: 0 150px 0 230px">
+<input class="play ink" type="range" min="0" max="100" step="0.5" value="{{ time }}" onInput="{{ scrub }}" onChange="{{ scrub }}" aria-label="Time between 10:00 and 11:00" aria-valuetext="{{ clockText }}" style="background: #D3CADD">
+<div style="display: flex; justify-content: space-between; padding-top: 8px; font-size: 15px; color: #6A4B70; font-variant-numeric: tabular-nums"><span>10:00</span><strong style="color: #34103A">{{ clockText }}</strong><span>11:00</span></div>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 32px 64px; padding-top: 40px; align-items: start">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{ guesses }}" as="g" hint-placeholder-count="4"><button type="button" onClick="{{ g.pick }}" aria-pressed="{{ g.on }}" style="min-height: 64px; border: 2px solid #34103A; border-radius: 3px; background: {{ g.bg }}; color: {{ g.fg }}; font-size: 18px; font-weight: 600; padding: 10px">{{ g.name }}</button></sc-for>
+</div>
+<div aria-live="polite" style="min-height: 140px">
+<p class="{{ answer.cls }}" style="margin: 0; font-size: clamp(28px, 3vw, 42px); font-weight: {{ answer.weight }}; line-height: 1.08">{{ answer.title }}</p>
+<p style="margin: 12px 0 0; max-width: 52ch; font-size: 19px; line-height: 1.45">{{ answer.text }}</p>
+</div>
+</div>
+</section>
+
+<section id="proof">
+<div style="display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 24px 64px; padding: 0 clamp(20px, 3.2vw, 48px) 40px">
+<h2 class="cut" style="font-size: clamp(48px, 7vw, 104px)">Attacker still caught</h2>
+<p style="margin: 0; max-width: 40ch; font-size: 20px; line-height: 1.4">A fix is easy if you just switch off the alarm. So every fix is replayed. Pull the bar across the same hour.</p>
+</div>
+<div style="position: relative; height: 420px; overflow: hidden; background: #C4205A; color: #F4F1F8">
+<svg aria-hidden="true" viewBox="0 0 1200 420" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%"><path d="{{ barsA }}" fill="#F4F1F8"/></svg>
+<div style="position: absolute; left: clamp(20px, 3.2vw, 48px); top: 28px"><strong style="font-size: 26px; line-height: 1.2">Without the fix</strong><span style="display: block; max-width: 24ch; line-height: 1.35">Every minute shouts. The attack is in here somewhere.</span></div>
+<div style="position: absolute; inset: 0; clip-path: {{ clip }}; background: #0C7263">
+<svg aria-hidden="true" viewBox="0 0 1200 420" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%"><path d="{{ barsB }}" fill="#F4F1F8"/><path d="{{ barsC }}" fill="#F5C431"/></svg>
+<div style="position: absolute; right: clamp(20px, 3.2vw, 48px); top: 28px; text-align: right"><strong style="font-size: 26px; line-height: 1.2">With the fix</strong><span style="display: block; max-width: 24ch; line-height: 1.35">False alerts are gone. The yellow ones are the attacker.</span></div>
+</div>
+<input class="play wipe" type="range" min="0" max="100" step="0.5" value="{{ wipe }}" onInput="{{ slide }}" onChange="{{ slide }}" aria-label="Compare the hour without and with the fix" style="position: absolute; inset: 0">
+</div>
+</section>
+
+<section class="dark" style="background: #34103A; color: #F4F1F8; padding: clamp(72px, 8vw, 120px) clamp(20px, 3.2vw, 48px)">
+<h2 style="margin: 0 0 32px; font-size: 22px; font-weight: 600">Who does what, in order</h2>
+<ol style="list-style: none; margin: 0; padding: 0; font-size: clamp(30px, 5vw, 72px); line-height: 1.12; letter-spacing: -.03em; font-weight: 500; color: #B79ABD">
+<li><strong class="cut" style="color: #F4F1F8">Kafka</strong> carries the payment</li>
+<li><strong class="cut" style="color: #F4F1F8">XGBoost</strong> scores it</li>
+<li><strong class="cut" style="color: #F4F1F8">PostgreSQL</strong> remembers it</li>
+<li><strong class="cut" style="color: #F4F1F8">dbt</strong> checks the data</li>
+<li><strong class="cut" style="color: #F4F1F8">Elasticsearch</strong> keeps the logs</li>
+<li><strong class="cut" style="color: #F4F1F8">GitHub Actions</strong> replays the fix</li>
+<li><strong class="cut" style="color: #F5C431">You</strong> decide if it goes live</li>
+</ol>
+</section>
+
+<section style="background: #F5C431; padding: clamp(64px, 7vw, 104px) clamp(20px, 3.2vw, 48px)">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 40px 64px; align-items: end">
+<h2 class="cut" style="font-size: clamp(48px, 7vw, 104px)">He looked twice</h2>
+<div>
+<p style="margin: 0; font-size: 21px; line-height: 1.45; max-width: 52ch">Odysseus pretended to be mad to escape a war, and ploughed his field like a madman. Palamedes put his baby son in front of the plough. Odysseus turned aside, and the act was over. One look was not enough. A second kind of evidence was.</p>
+<a href="Incidents.dc.html" style="display: inline-flex; align-items: center; min-height: 52px; margin-top: 28px; padding: 0 28px; background: #34103A; color: #F4F1F8; border-radius: 3px; font-weight: 600; text-decoration: none">Open the console</a>
+</div>
+</div>
+</section>
+
+<footer style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 40px; padding: 28px clamp(20px, 3.2vw, 48px); font-size: 16px">
+<span>Palamedes is being built. It is a research project, not a compliance product.</span><span>All payments are synthetic.</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":4790}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { clock: 0, cause: 0, time: 38, guess: null, wipe: 46 };
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const cur = ['US Dollar', 'Euro', 'Rupee', 'Yen', 'Swiss Franc', 'Real'], way = ['Cheque', 'Wire', 'ACH', 'Card', 'Cash'];
+    this.runs = [];
+    const strip = (h, size, v) => {
+      const half = Array.from({ length: 11 }, () => ({ a: (rnd() ** 3 * 90000 + 12).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), c: cur[rnd() * 6 | 0] + ', ' + way[rnd() * 5 | 0] }));
+      const r = { el: null, v, x: -200 - rnd() * 900, w: 0 }; this.runs.push(r);
+      return { h: h + 'px', size: size + 'px', pays: half.concat(half), ref: (el) => { r.el = el; r.w = 0; } };
+    };
+    this.upper = [strip(56, 32, 60), strip(100, 72, -44), strip(60, 36, 92)];
+    this.lower = [strip(72, 46, -66), strip(112, 84, 38)];
+    this.speed = 1; this.kick = 0;
+    let d = 'M0 55H1200'; for (let i = 0; i <= 96; i++) d += 'M' + i * 12.5 + ' 55V' + (i % 24 === 12 ? 14 : i % 4 === 0 ? 34 : 44); this.ruler = d;
+    this.shapes = ['attack', 'rush', 'fault', 'release'].map((k) => this.shape(k));
+    const bar = (i, h) => 'M' + (i * 20 + 3) + ' 420v-' + h.toFixed(0) + 'h14v' + h.toFixed(0) + 'z';
+    let A = '', B = '', C = ''; const atk = [25, 27, 28, 31, 34, 35, 39, 43, 46];
+    for (let i = 0; i < 60; i++) { const n = 16 + rnd() * 22, hot = i > 17 ? 140 + rnd() * 105 : 0; A += bar(i, n + hot); if (atk.includes(i)) C += bar(i, 92 + rnd() * 34); else B += bar(i, n); }
+    this.bars = [A, B, C];
+  }
+  shape(k) {
+    let d = '';
+    for (let i = 0; i < 20; i++) {
+      const y0 = 24 + i * 352 / 19, c = 200; let pen = false; const a = .4 + (i * 7 % 5) * .025;
+      for (let j = 0; j <= 60; j++) {
+        const t = j / 60; let y = y0;
+        if (k === 'attack') y = y0 + (c - y0) * .97 / (1 + Math.exp(-(t - .5) * 16));
+        if (k === 'rush') y = c + (y0 - c) * (1 - .62 / (1 + Math.exp(-(t - .42) * 14)));
+        if (k === 'fault') { if (t > a && t < a + .13) { pen = false; continue; } y = t <= a ? y0 : y0 + 9; }
+        if (k === 'release') y = c + (y0 - c) * .5 + (t < .55 ? 82 : -82);
+        d += (pen ? 'L' : 'M') + (t * 1200).toFixed(0) + ' ' + y.toFixed(1); pen = true;
+      }
+    }
+    return d;
+  }
+  componentDidMount() {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)'); let last = performance.now(), y = window.scrollY;
+    const step = (now) => {
+      this.raf = requestAnimationFrame(step);
+      const dt = Math.min(now - last, 50) / 1000; last = now;
+      const dy = window.scrollY - y; y = window.scrollY; this.kick += (Math.max(-1, Math.min(1, dy / 60)) - this.kick) * .15;
+      const pts = [1, 9, 0, -10], v = Math.max(0, Math.min(3, this.state.clock)), i = Math.min(2, Math.floor(v));
+      const goal = mq.matches ? 0 : pts[i] + (pts[i + 1] - pts[i]) * (v - i);
+      this.speed += (goal - this.speed) * Math.min(1, dt * 6);
+      for (const r of this.runs) {
+        if (!r.el) continue; if (!r.w) r.w = r.el.scrollWidth / 2; if (!r.w) continue;
+        const s = mq.matches ? 0 : this.speed + Math.sign(this.speed || 1) * Math.abs(this.kick) * 5;
+        r.x += r.v * s * dt; r.x = ((r.x % r.w) + r.w) % r.w - r.w;
+        r.el.style.transform = 'translate3d(' + r.x.toFixed(1) + 'px,0,0) skewX(' + (-Math.sign(r.v) * Math.max(-1, Math.min(1, s / 9)) * 14).toFixed(2) + 'deg)';
+      }
+    };
+    this.raf = requestAnimationFrame(step);
+    if (document.fonts) document.fonts.ready.then(() => this.runs.forEach((r) => { r.w = 0; }));
+  }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); }
+  renderVals() {
+    const S = this.state, scene = Math.max(0, Math.min(3, Math.round(S.clock)));
+    const names = ['An ordinary day', 'The spike', 'Stop', 'Replay'];
+    const looks = [['#F4F1F8', '#34103A', '#F5C431'], ['#C4205A', '#F4F1F8', '#F4F1F8'], ['#34103A', '#A88FB0', '#F5C431'], ['#C4205A', '#F4F1F8', '#D3CADD']];
+    const cs = [['Attack', '#C4205A', '#F4F1F8', 'Many accounts send to one destination. Call the fraud team and keep the evidence.'], ['Sales rush', '#F5C431', '#34103A', 'More of everything, in the usual shape. Add reviewers and block nobody.'], ['Pipeline fault', '#34103A', '#F4F1F8', 'The data broke before the model saw it. Repair the path and score again.'], ['Bad release', '#2249CF', '#F4F1F8', 'A change went live and alerts followed. Test the older version, then roll back.']];
+    const T = S.time / 100, late = S.time >= 60;
+    const raw = [['Invalid payments', .23, '0.1%', '31%', '#34103A', '10:14'], ['Alert rate', .30, '1.0x', '5.2x', '#C4205A', '10:18'], ['Top ten accounts', .42, '6%', '44%', '#C4205A', '10:25'], ['Failed data tests', .55, '0', '2', '#34103A', '10:33'], ['Payment volume', 9, '1.0x', '1.0x', '#34103A', '']];
+    const threads = raw.map(([name, at, a, b, hot, when], k) => {
+      let d = ''; const end = Math.max(.004, T);
+      for (let x = 0; x <= end + .0001; x += .004) { const up = 1 / (1 + Math.exp(-(x - at - .02) * 160)); const y = 54 - up * 38 + Math.sin(x * 90 + k * 2) * (k === 3 ? .4 : 2.4) + Math.sin(x * 41 + k) * (k === 3 ? 0 : 1.6); d += (x ? 'L' : 'M') + (x * 1000).toFixed(0) + ' ' + y.toFixed(1); }
+      const moved = T > at + .015;
+      return { name, d, head: 'M' + (T * 1000).toFixed(1) + ' 0V68', ink: moved ? hot : '#6A4B70', w: moved ? 5 : 2.5, val: moved ? b : a, note: moved ? 'moved at ' + when : at > 1 && late ? 'never moved' : 'normal' };
+    });
+    const gs = ['Attack', 'Sales rush', 'Broken data', 'Bad release'];
+    const plain = (title, text) => ({ title, text, cls: '', weight: 500 }), fin = (title, text) => ({ title, text, cls: 'cut', weight: 800 });
+    let answer = plain('What moved first?', 'Pick a cause when you think you know. You can change your mind.');
+    if (S.guess !== null) answer = !late ? plain('Too early to say', 'Some signals have not moved yet. Pull the handle past 10:36 and look again.')
+      : S.guess === 0 ? fin('Half right', 'There is an attack: 44% of alerts hit the same ten accounts. But invalid payments moved first, at 10:14. The data broke as well.')
+      : S.guess === 2 ? fin('Half right', 'Invalid payments moved first, at 10:14, so the data did break. But 44% of alerts hit the same ten accounts. Somebody is using the noise as cover.')
+      : S.guess === 1 ? fin('Not this time', 'Payment volume never moved, so nobody is shopping more than usual. Look at the two signals that rose at 10:14 and 10:25.')
+      : fin('No release to blame', 'Nothing was released before 10:14. Look at the two signals that rose at 10:14 and 10:25.');
+    const mins = Math.round(T * 60);
+    return {
+      upper: this.upper, lower: this.lower, ruler: this.ruler, clock: S.clock,
+      look: { strip: looks[scene][0], ink: looks[scene][1], words: looks[scene][2], name: names[scene] },
+      is0: scene === 0, is1: scene === 1, is2: scene === 2, is3: scene === 3,
+      drag: (e) => this.setState({ clock: +e.target.value }),
+      stops: names.map((name, i) => ({ name, on: i === scene, bg: i === scene ? '#F5C431' : 'transparent', fg: i === scene ? '#34103A' : '#F4F1F8', go: () => this.setState({ clock: i }) })),
+      causes: cs.map(([name, bg, fg, text], i) => ({ name, bg, fg, text, d: this.shapes[i], on: i === S.cause, grow: i === S.cause ? 5 : 1, cls: i === S.cause ? 'panel open' : 'panel', size: i === S.cause ? 'clamp(52px, 8vw, 132px)' : 'clamp(22px, 1.8vw, 30px)', open: () => this.setState({ cause: i }) })),
+      threads, time: S.time, scrub: (e) => this.setState({ time: +e.target.value }),
+      clockText: mins === 60 ? '11:00' : '10:' + String(mins).padStart(2, '0'),
+      guesses: gs.map((name, i) => ({ name, on: S.guess === i, bg: S.guess === i ? '#34103A' : 'transparent', fg: S.guess === i ? '#F4F1F8' : '#34103A', pick: () => this.setState({ guess: i }) })),
+      answer, wipe: S.wipe, slide: (e) => this.setState({ wipe: +e.target.value }), clip: 'inset(0 0 0 ' + S.wipe + '%)',
+      barsA: this.bars[0], barsB: this.bars[1], barsC: this.bars[2]
+    };
+  }
+}
+</script>
+</body>
+</html>

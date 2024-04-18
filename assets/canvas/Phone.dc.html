@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Incident on a phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:Commissioner;src:url(/_blob/771ce09cc86a110ef4b41131a8c895a1) format("woff2");font-weight:100 900;font-display:swap}
+body{margin:0}
+a{color:#2249CF}a:hover{color:#34103A}
+button{font-family:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #2249CF;outline-offset:3px}
+.cut{font-weight:800;font-variation-settings:"FLAR" 100,"VOLM" 100;letter-spacing:-.03em;line-height:.96;margin:0}
+.time{appearance:none;-webkit-appearance:none;display:block;width:100%;height:48px;margin:0;background:#D3CADD;touch-action:pan-y}
+.time::-webkit-slider-thumb{-webkit-appearance:none;width:44px;height:48px;border:0;border-radius:3px;background:#34103A}
+.time::-moz-range-thumb{width:44px;height:48px;border:0;border-radius:3px;background:#34103A}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; font-family: Commissioner, system-ui, sans-serif; font-size: 16px; line-height: 1.4; color: #34103A; background: #F4F1F8">
+<div style="background: #34103A; color: #F4F1F8; padding: 24px 20px 22px">
+<svg aria-hidden="true" viewBox="0 0 350 56" style="display: block; width: 100%; height: 56px; opacity: .6"><path d="M0 4H150M200 4H350M0 16H172M222 16H350M0 28H138M188 28H350M0 40H164M214 40H350M0 52H146M196 52H350" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+<h1 class="cut" style="font-size: 48px; margin-top: 18px">Pipeline fault</h1>
+<p style="margin: 10px 0 0">Final since 10:34. Invalid payments moved first.</p>
+</div>
+<div style="background: #C4205A; color: #F4F1F8; padding: 16px 20px 18px">
+<strong class="cut" style="display: block; font-size: 28px">Possible attack</strong>
+<p style="margin: 6px 0 0">44% of alerts hit the same ten accounts.</p>
+</div>
+<div style="padding: 6px 20px 0; flex: 1">
+<sc-for list="{{ rows }}" as="t" hint-placeholder-count="4">
+<div style="border-bottom: 1px solid #D3CADD; padding: 9px 0 2px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-weight: 600"><span>{{ t.name }}</span><span style="color: {{ t.ink }}; font-variant-numeric: tabular-nums">{{ t.val }}</span></div>
+<svg aria-hidden="true" viewBox="0 0 350 38" preserveAspectRatio="none" style="display: block; width: 100%; height: 50px"><path d="{{ t.d }}" fill="none" stroke="{{ t.ink }}" stroke-width="{{ t.w }}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><path d="{{ head }}" stroke="#34103A" stroke-width="2"/></svg>
+</div>
+</sc-for>
+<input class="time" type="range" min="0" max="100" value="{{ time }}" onInput="{{ scrub }}" onChange="{{ scrub }}" aria-label="Time in this incident" aria-valuetext="{{ clock }}">
+<div style="display: flex; justify-content: space-between; padding-top: 4px; font-size: 14px; color: #6A4B70"><span>10:00</span><strong style="color: #34103A">{{ clock }}</strong><span>11:00</span></div>
+</div>
+<p style="margin: 0; padding: 0 20px">P1 alert. You accepted it at 10:21.</p>
+<div style="padding: 12px 20px 20px; display: flex; gap: 12px">
+<a href="Repair.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; min-height: 50px; background: #34103A; color: #F4F1F8; border-radius: 3px; font-weight: 600; text-decoration: none">Review the replay</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { time: 88 }; }
+  renderVals() {
+    const T = this.state.time / 100, m = Math.round(T * 60);
+    const rows = [['Invalid payments', .23, '0.1%', '31% since 10:14', '#34103A'], ['Alert rate', .30, '1.0x', '5.2x since 10:18', '#C4205A'], ['Top ten accounts', .42, '6%', '44% since 10:25', '#C4205A'], ['Failed data tests', .55, '0', '2 since 10:33', '#34103A']].map(([name, at, a, b, hot], k) => {
+      let d = ''; for (let x = 0; x <= Math.max(.01, T) + .0001; x += .01) d += (x ? 'L' : 'M') + (x * 350).toFixed(1) + ' ' + (32 - 24 / (1 + Math.exp(-(x - at - .02) * 150)) + (k === 3 ? 0 : Math.sin(x * 90 + k) * 1.4)).toFixed(1);
+      const moved = T > at + .015; return { name, d, ink: moved ? hot : '#6A4B70', w: moved ? 4 : 2, val: moved ? b : a };
+    });
+    return { rows, time: this.state.time, clock: m === 60 ? '11:00' : '10:' + String(m).padStart(2, '0'), head: 'M' + (T * 350).toFixed(1) + ' 0V38', scrub: (e) => this.setState({ time: +e.target.value }) };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Incidents</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:Commissioner;src:url(/_blob/771ce09cc86a110ef4b41131a8c895a1) format("woff2");font-weight:100 900;font-display:swap}
+body{margin:0;background:#F4F1F8}
+a{color:#2249CF}a:hover{color:#34103A}
+button{font-family:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #2249CF;outline-offset:3px}
+.cut{font-weight:800;font-variation-settings:"FLAR" 100,"VOLM" 100;letter-spacing:-.03em;line-height:.96;margin:0}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%;min-width:760px}
+.t th,.t td{text-align:left;padding:16px 16px 16px 0;border-bottom:1px solid #D3CADD;vertical-align:middle}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="font-family: Commissioner, system-ui, sans-serif; font-size: 17px; line-height: 1.45; color: #34103A; background: #F4F1F8; min-height: 1000px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 32px; padding: 6px clamp(16px, 3vw, 44px); border-bottom: 1px solid #D3CADD">
+<a href="Main.dc.html" class="cut" style="font-size: 24px; color: #34103A; text-decoration: none; padding: 12px 0">Palamedes</a>
+<nav aria-label="Console" style="display: flex; gap: 24px; font-weight: 600; flex: 1"><a href="Incidents.dc.html" aria-current="page" style="color: #34103A; padding: 14px 0; text-decoration-thickness: 3px; text-underline-offset: 8px">Incidents</a><a href="System.dc.html" style="color: #34103A; padding: 14px 0; text-decoration: none">System</a></nav>
+<span style="font-size: 15px; color: #6A4B70">Sample data, replay time</span>
+</header>
+
+<main style="padding: 40px clamp(16px, 3vw, 44px) 64px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 20px 40px">
+<div><h1 class="cut" style="font-size: clamp(38px, 4.6vw, 64px)">{{ day.title }}</h1><p style="margin: 12px 0 0; font-size: 19px">{{ day.sub }}</p></div>
+<div role="group" aria-label="Day" style="display: flex; border: 2px solid #34103A; border-radius: 3px">
+<sc-for list="{{ days }}" as="d" hint-placeholder-count="3"><button type="button" onClick="{{ d.go }}" aria-pressed="{{ d.on }}" style="min-height: 44px; padding: 0 18px; border: 0; background: {{ d.bg }}; color: {{ d.fg }}; font-size: 16px; font-weight: 600">{{ d.name }}</button></sc-for>
+</div>
+</div>
+
+<div style="margin: 36px 0 0; overflow-x: auto">
+<div style="min-width: 760px">
+<div style="position: relative; height: 230px; background: #E6E0EC; overflow: hidden">
+<svg aria-hidden="true" viewBox="0 0 1440 230" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%"><path d="{{ day.bars }}" fill="#B5A8C2"/></svg>
+<sc-for list="{{ cuts }}" as="c" hint-placeholder-count="4">
+<button type="button" onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" aria-label="{{ c.label }}" style="position: absolute; top: {{ c.top }}; bottom: 0; left: {{ c.left }}; width: {{ c.width }}; min-width: 44px; border: 0; padding: 0; background: {{ c.bg }}; color: {{ c.fg }}; overflow: hidden; outline-offset: -6px">
+<svg aria-hidden="true" viewBox="0 0 120 230" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%"><path d="{{ c.d }}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+</button>
+</sc-for>
+<div aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: {{ day.now }}; right: 0; background: #F4F1F8; border-left: 3px solid #34103A"></div>
+<span style="position: absolute; top: 12px; left: {{ day.now }}; padding-left: 16px; font-weight: 600; display: {{ day.nowShow }}">Now, 11:00</span>
+</div>
+<div aria-hidden="true" style="display: flex; justify-content: space-between; padding-top: 8px; font-size: 14px; color: #6A4B70; font-variant-numeric: tabular-nums"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+</div>
+</div>
+
+<sc-if value="{{ quiet }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 40px; max-width: 60ch"><h2 style="margin: 0; font-size: 24px">Nothing needed a person</h2><p style="margin: 8px 0 0">All five triggers stayed below their limits. An incident would appear on the strip above, at the minute it started.</p></div>
+</sc-if>
+
+<sc-if value="{{ busy }}" hint-placeholder-val="{{ true }}">
+<div>
+<section aria-live="polite" style="display: flex; flex-wrap: wrap; margin-top: 28px; background: {{ pick.bg }}; color: {{ pick.fg }}">
+<div style="flex: 1 1 420px; padding: 26px 28px"><h2 class="{{ pick.cls }}" style="margin: 0; font-size: clamp(30px, 3.4vw, 48px); font-weight: {{ pick.weight }}; line-height: 1">{{ pick.name }}</h2><p style="margin: 12px 0 0; font-size: 18px; max-width: 58ch">{{ pick.why }}</p></div>
+<sc-if value="{{ pick.attack }}" hint-placeholder-val="{{ true }}"><div style="flex: 0 1 300px; padding: 26px 28px; background: #C4205A; color: #F4F1F8"><strong style="font-size: 22px">Possible attack</strong><p style="margin: 8px 0 0">44% of alerts hit the same ten accounts.</p></div></sc-if>
+<div style="flex: 0 0 auto; display: flex; align-items: center; padding: 26px 28px"><a href="Incident.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; background: #F4F1F8; color: #34103A; border-radius: 3px; font-weight: 600; text-decoration: none">Open incident</a></div>
+</section>
+
+<div style="overflow-x: auto; margin-top: 28px">
+<table class="t" style="font-variant-numeric: tabular-nums">
+<thead><tr style="color: #6A4B70"><th scope="col" style="width: 16%; font-weight: 500">Time</th><th scope="col" style="width: 34%; font-weight: 500">Verdict</th><th scope="col" style="width: 14%; font-weight: 500">Stage</th><th scope="col" style="width: 10%; font-weight: 500">Priority</th><th scope="col" style="width: 26%; font-weight: 500">Alert</th></tr></thead>
+<tbody>
+<sc-for list="{{ cuts }}" as="c" hint-placeholder-count="4">
+<tr><td>{{ c.time }}</td><th scope="row" style="font-weight: 600"><span style="display: flex; align-items: center; gap: 12px"><svg aria-hidden="true" width="44" height="28" viewBox="0 0 120 230" preserveAspectRatio="none" style="flex: none; background: {{ c.bg }}; color: {{ c.fg }}"><path d="{{ c.d }}" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><button type="button" onClick="{{ c.pick }}" style="border: 0; background: none; padding: 10px 0; font-size: 17px; font-weight: 600; text-align: left; text-decoration: underline; text-decoration-color: #A88FB0; text-underline-offset: 4px">{{ c.full }}</button></span></th><td>{{ c.stage }}</td><td>{{ c.p }}</td><td>{{ c.alert }}</td></tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</div>
+</sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1140}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props); this.state = { day: 2, pick: 3 };
+    const C = { attack: ['#C4205A', '#F4F1F8'], rush: ['#F5C431', '#34103A'], fault: ['#34103A', '#F4F1F8'], release: ['#2249CF', '#F4F1F8'], unknown: ['#D3CADD', '#34103A'] };
+    const mk = (k, name, a, b, time, stage, p, alert, why, attack) => ({ k, name, a, b, time, stage, p, alert, why, attack, bg: C[k][0], fg: C[k][1], d: this.shape(k) });
+    this.data = [
+      { name: '4 Sep', title: 'One attack, handled', sub: '4 September. The alert was accepted in two minutes.', now: 1440, list: [mk('attack', 'Attack', 845, 920, '14:05 to 15:20', 'Final', 'P1', 'Closed by you at 15:20', 'Twelve accounts paid one account 214 times in an hour. The data was clean and nothing had been released.', false)] },
+      { name: '5 Sep', title: 'A quiet day', sub: '5 September. No incidents and no alerts.', now: 1440, list: [] },
+      { name: '6 Sep', title: 'One incident needs you', sub: '6 September. Three others closed by themselves.', now: 660, list: [
+        mk('rush', 'Sales rush', 90, 175, '01:30 to 02:55', 'Final', 'P4', 'Nobody called', 'Payments tripled while the alert rate stayed normal. A payday looks like this.', false),
+        mk('unknown', 'Undetermined', 268, 318, '04:28 to 05:18', 'Final', 'P3', 'Sent, not accepted', 'The alert rate rose for 50 minutes. No cause passed its limit, so none was named.', false),
+        mk('release', 'Bad release', 415, 500, '06:55 to 08:20', 'Final', 'P2', 'Accepted by you at 07:01', 'Model 1.4 went live at 06:50. On model 1.3 the extra alerts disappear, so the release caused them.', false),
+        mk('fault', 'Pipeline fault', 614, 660, '10:14 to now', 'Final', 'P1', 'Accepted by you at 10:21', 'Invalid payments moved first. A currency field arrived under a new name, and the model scored empty values.', true)] }];
+    let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    this.data.forEach((D) => { let d = ''; for (let m = 0; m < 1440; m += 8) { const base = 46 + 34 * Math.sin((m - 420) / 1440 * 6.283) + r() * 16; d += 'M' + m + ' 230v-' + Math.max(12, base).toFixed(0) + 'h5v' + Math.max(12, base).toFixed(0) + 'z'; } D.bars = d; });
+  }
+  shape(k) {
+    let d = '';
+    for (let i = 0; i < 11; i++) {
+      const y0 = 14 + i * 20.2; let pen = false;
+      for (let j = 0; j <= 24; j++) { const t = j / 24, g = 1 / (1 + Math.exp(-(t - .5) * 14)); let y = y0;
+        if (k === 'attack') y = y0 + (115 - y0) * .95 * g;
+        if (k === 'rush') y = 115 + (y0 - 115) * (1 - .55 * g);
+        if (k === 'fault') { const a = .34 + (i * 7 % 5) * .05; if (t > a && t < a + .2) { pen = false; continue; } }
+        if (k === 'release') y = 115 + (y0 - 115) * .5 + (t < .5 ? 48 : -48);
+        if (k === 'unknown') y = y0 + Math.sin(t * 9 + i * 1.7) * 8;
+        d += (pen ? 'L' : 'M') + (t * 120).toFixed(1) + ' ' + y.toFixed(1); pen = true; } }
+    return d;
+  }
+  renderVals() {
+    const S = this.state, D = this.data[S.day], n = Math.min(S.pick, D.list.length - 1);
+    const cuts = D.list.map((c, i) => ({ ...c, on: i === n, full: c.name + (c.attack ? ' and possible attack' : ''), label: c.name + ', ' + c.time, left: c.a / 14.4 + '%', width: (c.b - c.a) / 14.4 + '%', top: i === n ? '0px' : '64px', pick: () => this.setState({ pick: i }) }));
+    const p = D.list[n] || {};
+    return {
+      day: { title: D.title, sub: D.sub, bars: D.bars, now: D.now / 14.4 + '%', nowShow: D.now < 1440 ? 'block' : 'none' }, cuts, quiet: !D.list.length, busy: !!D.list.length,
+      days: this.data.map((d, i) => ({ name: d.name, on: i === S.day, bg: i === S.day ? '#34103A' : 'transparent', fg: i === S.day ? '#F4F1F8' : '#34103A', go: () => this.setState({ day: i, pick: 9 }) })),
+      pick: { ...p, cls: 'cut', weight: 800 }
+    };
+  }
+}
+</script>
+</body>
+</html>
