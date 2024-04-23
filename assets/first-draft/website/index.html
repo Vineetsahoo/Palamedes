@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Palamedes: watch the money move</title>
+<style>
+@font-face{font-family:Commissioner;src:url(fonts/commissioner-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{
+  --wine:#34103A;--salt:#F4F1F8;--ash:#D3CADD;--barley:#F5C431;--murex:#C4205A;--aegean:#2249CF;--verdigris:#0C7263;--ink-soft:#6A4B70;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box;margin:0}
+body{font:400 1.0625rem/1.55 Commissioner,"Segoe UI",sans-serif;background:var(--salt);color:var(--wine);-webkit-font-smoothing:antialiased;overflow-x:clip}
+.cut{font-variation-settings:"FLAR" 100,"VOLM" 100}
+h1,h2,h3{font-weight:800;line-height:.92;letter-spacing:-.035em}
+:focus-visible{outline:3px solid var(--aegean);outline-offset:3px}
+
+/* The film: horizontal strips of payments, one wide strip for the words. */
+.film{position:relative;height:100svh;overflow:hidden;display:grid;grid-template-rows:.7fr 1.25fr .8fr minmax(0,4.1fr) 1.1fr .7fr 1.5fr;background:var(--salt);--tilt:0deg}
+.strip{position:relative;overflow:hidden;background:var(--s);color:var(--t);--s:var(--salt);--t:var(--wine);container-type:size}
+.run{position:absolute;inset:0 auto 0 0;display:flex;align-items:center;white-space:nowrap;font-weight:700;font-size:72cqh;letter-spacing:-.03em;will-change:transform}
+.run span{padding-right:.55em}
+.run em{font-style:normal;opacity:.38;font-weight:500}
+.words{position:relative;overflow:hidden;background:var(--barley);color:var(--wine);container-type:inline-size}
+.cap{position:absolute;inset:0;padding-inline:clamp(1.25rem,3.2vw,3rem);display:flex;flex-direction:column;justify-content:center;visibility:hidden}
+.cap:first-child{visibility:visible}
+.cap :is(h1,h2){font-size:min(10cqw,31svh);white-space:nowrap;padding-bottom:.17em}
+.cap p{font-size:clamp(1.05rem,1.7cqw,1.6rem);max-width:46ch;line-height:1.35}
+.bar{position:absolute;inset-inline:0;height:9svh;background:var(--wine);z-index:3;transform:scaleY(0)}
+.bar.a{top:0;transform-origin:top}.bar.b{bottom:0;transform-origin:bottom}
+.fixed-side{position:absolute;inset:0;z-index:2;clip-path:inset(0 0 0 100%);background:var(--verdigris);display:grid;grid-template-rows:inherit}
+.fixed-side .strip{--s:var(--verdigris);--t:var(--salt)}
+.fixed-side .words{background:var(--salt)}
+
+/* Four causes, one straight track */
+.track{height:100svh;overflow:hidden}
+.reel{display:flex;height:100%;width:max-content;will-change:transform}
+.panel{width:100vw;height:100%;display:grid;grid-template-rows:1fr auto;background:var(--p);color:var(--o);overflow:hidden}
+.panel svg{width:100%;height:100%;display:block}
+.panel path{fill:none;stroke:currentColor;stroke-width:3;vector-effect:non-scaling-stroke}
+.panel div{padding:0 clamp(1.25rem,3.2vw,3rem) clamp(4.5rem,9svh,6.5rem);display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:1rem 3rem}
+.panel h3{font-size:clamp(3.4rem,13vw,13.5rem);padding-bottom:.1em}
+.panel p{font-size:clamp(1.05rem,1.5vw,1.4rem);max-width:30ch;line-height:1.35;padding-bottom:.4em}
+
+/* Scene bar: the only navigation */
+.scenes{position:fixed;inset:auto 0 0;z-index:10;display:flex;background:var(--wine);color:var(--salt)}
+.scenes a{flex:1;color:inherit;z-index:0;position:relative;padding:.7rem 1rem;min-height:44px;text-decoration:none;font-weight:600;font-size:.95rem;border-left:1px solid #ffffff2b;overflow:hidden}
+.scenes a:first-child{border:0;font-weight:800;flex:.9}
+.scenes i{position:absolute;inset:0;background:var(--barley);transform:scaleX(0);transform-origin:left;z-index:-1}
+.scenes a[aria-current]{color:var(--wine)}
+.scenes a[aria-current] i{transform:none}
+.scenes :focus-visible{outline-color:var(--barley);outline-offset:-4px}
+
+/* Console */
+.console{padding:clamp(4rem,8vw,7rem) clamp(1.25rem,3.2vw,3rem) 9rem}
+.console h2{font-size:clamp(2.6rem,7.4vw,7rem)}
+.console>p{max-width:38rem;margin:1.25rem 0 3rem}
+.band{display:grid;grid-template-columns:auto 1fr auto;gap:1.5rem;align-items:center;background:var(--aegean);color:var(--salt);padding:1.5rem 1.75rem}
+.also{background:var(--murex);margin:-1.5rem -1.75rem -1.5rem 0;padding:1.5rem 1.75rem;align-self:stretch;display:grid;align-content:center}
+.band h3{font-size:clamp(1.8rem,3.6vw,3.2rem)}
+.band small{font-size:.95rem;font-weight:500}
+.glyph{width:64px;height:64px}.glyph path{fill:none;stroke:currentColor;stroke-width:4}
+.strata{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.strata th,.strata td{text-align:left;padding:.7rem 1rem .7rem 0;border-bottom:1px solid var(--ash)}
+.strata thead th{font-weight:500;color:var(--ink-soft)}
+.strata tbody th{font-weight:600;white-space:nowrap}
+.strata .num{text-align:right;width:6.5rem;padding-right:1.75rem}
+.strata .line{width:46%}
+.strata svg{display:block;width:100%;height:40px}
+.strata path{fill:none;stroke:var(--wine);stroke-width:2.5;vector-effect:non-scaling-stroke}
+.hot path{stroke:var(--aegean)!important;stroke-width:4}.atk path{stroke:var(--murex)!important;stroke-width:4}.missing{color:var(--ink-soft)}
+.acts{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.75rem}
+.btn{font:600 1rem Commissioner,sans-serif;padding:.8rem 1.25rem;min-height:44px;border-radius:3px;border:2px solid var(--wine);background:none;color:var(--wine);cursor:pointer}
+.btn.main{background:var(--wine);color:var(--salt)}
+.scroll{overflow-x:auto}
+
+@media(max-width:760px){
+  .cap :is(h1,h2){font-size:20cqw;white-space:normal}.scenes a{padding:.7rem .35rem;font-size:.72rem;text-align:center}
+  .band{grid-template-columns:auto 1fr}.also{grid-column:1/-1;margin:0 -1.75rem -1.5rem}.strata{min-width:640px}
+}
+@media(prefers-reduced-motion:reduce){
+  .film{height:auto;display:block}.film .strip,.bar,.fixed-side{display:none}
+  .words{background:none}.cap{position:static;visibility:visible;padding-block:3.5rem}
+  .cap:nth-child(1){background:var(--barley)}.cap:nth-child(2){background:var(--murex);color:var(--salt)}.cap:nth-child(3){background:var(--wine);color:var(--salt)}
+  .rewind .cap:nth-child(1){background:var(--ash)}.rewind .cap:nth-child(2){background:var(--verdigris)}
+  .track{height:auto}.reel{display:block;width:auto}.panel{height:auto;grid-template-rows:14rem auto}
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="film" id="opening" aria-label="A day of payments">
+    <div class="strip"></div><div class="strip"></div><div class="strip"></div>
+    <div class="words">
+      <div class="cap"><h1 class="cut">Watch the money move</h1><p>Palamedes reads every payment. When fraud alerts jump, it finds out why.</p></div>
+      <div class="cap"><h2 class="cut" id="spike">Then alerts jump 5x</h2><p>An attack, a sales rush, broken data and a bad release can all look like this.</p></div>
+      <div class="cap"><h2 class="cut" id="stop">Stop the clock</h2><p>One question decides everything: what moved first?</p></div>
+    </div>
+    <div class="strip"></div><div class="strip"></div><div class="strip"></div>
+    <div class="bar a"></div><div class="bar b"></div>
+  </section>
+
+  <section class="track" id="causes" aria-label="The four causes"><div class="reel"></div></section>
+
+  <section class="film rewind" id="proof" aria-label="The replay">
+    <div class="strip"></div><div class="strip"></div><div class="strip"></div>
+    <div class="words">
+      <div class="cap"><h2 class="cut">Now play it again</h2><p>The same payments run a second time, with the fix in place.</p></div>
+      <div class="cap"><h2 class="cut">Attacker still caught</h2><p>The false alerts are gone and the real one stays. Only then can the fix go live.</p></div>
+    </div>
+    <div class="strip"></div><div class="strip"></div><div class="strip"></div>
+    <div class="fixed-side" aria-hidden="true"><div class="strip"></div><div class="strip"></div><div class="strip"></div><div class="words"></div><div class="strip"></div><div class="strip"></div><div class="strip"></div></div>
+  </section>
+
+  <section class="console" id="console">
+    <h2 class="cut">One incident, one clock</h2>
+    <p>Every signal shares the same timeline, so you can see what moved first. The numbers here are sample data.</p>
+    <div class="band">
+      <svg class="glyph" viewBox="0 0 64 64" aria-hidden="true"><path d="M2 24H24M40 40H62M24 16V32M40 32V48"/></svg>
+      <div><h3 class="cut">Pipeline fault</h3><small>Final verdict, 4 signals agree</small></div>
+      <div class="also"><strong>Possible attack</strong><small>Alerts sit in few accounts</small></div>
+    </div>
+    <div class="scroll" tabindex="0" role="region" aria-label="Evidence table"><table class="strata">
+      <thead><tr><th scope="col">Signal</th><th scope="col">Last 3 hours</th><th scope="col" class="num">Now</th><th scope="col" class="num">Normal</th><th scope="col">Points to</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="acts"><button class="btn main">Review the fix</button><button class="btn">Open logs in Kibana</button><button class="btn">Mark verdict wrong</button></div>
+  </section>
+</main>
+<nav class="scenes" aria-label="Scenes">
+  <a href="#opening" aria-current="true"><i></i>Palamedes</a><a href="#causes"><i></i>Four causes</a><a href="#proof"><i></i>The replay</a><a href="#console"><i></i>Console</a>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script><script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
+<script>
+gsap.registerPlugin(ScrollTrigger);
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const C=k=>getComputedStyle(document.documentElement).getPropertyValue("--"+k).trim();
+
+/* ---- strips of payments: speed = drift x clock + scroll velocity ---- */
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const CUR=["US Dollar","Euro","Rupee","Yen","Swiss Franc","Real"],WAY=["Cheque","Wire","ACH","Card","Cash"];
+const pay=()=>`<span>${(rnd()**3*90000+12).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})} <em>${CUR[rnd()*6|0]}, ${WAY[rnd()*5|0]}</em></span>`;
+const films=[];let kick=0;
+function film(root){
+  const f={clock:1,on:false,runs:[]};films.push(f);
+  $$(".strip",root).forEach((s,i)=>{const half=Array.from({length:9},pay).join("");s.innerHTML=`<div class="run" aria-hidden="true">${half+half}</div>`;
+    f.runs.push({e:s.firstChild,x:-rnd()*900,v:[60,-42,95,-70,38,-110][i%6]})});
+  new IntersectionObserver(e=>{f.on=e[0].isIntersecting}).observe(root);return f}
+/* each headline fills its strip exactly */
+const fit=()=>$$(".cap h1,.cap h2").forEach(h=>{h.style.fontSize="";if(innerWidth<=760)return;const room=h.parentElement.clientWidth-2*parseFloat(getComputedStyle(h.parentElement).paddingLeft);h.style.display="inline-block";h.style.alignSelf="start";const z=parseFloat(getComputedStyle(h).fontSize);h.style.fontSize=Math.min(z*room/h.offsetWidth,innerHeight*.33)+"px"});
+const measure=()=>films.forEach(f=>f.runs.forEach(r=>r.w=r.e.scrollWidth/2));
+
+/* ---- cause panels ---- */
+const N=22,P=60;
+const shape=(k,i)=>{const y0=20+i*360/(N-1),c=200;let d="";for(let j=0;j<=P;j++){const t=j/P,x=t*1200;let y=y0;
+  if(k==="attack")y=y0+(c-y0)*.97/(1+Math.exp(-(t-.5)*16));
+  if(k==="rush")y=c+(y0-c)*(1-.62/(1+Math.exp(-(t-.42)*14)));
+  if(k==="fault"){if(t>.46&&t<.56)continue;y=t<.5?y0:y0+44}
+  if(k==="release")y=c+(y0-c)*.5+(t<.55?82:-82);
+  const cut=k==="fault"&&j===Math.ceil(P*.56);d+=(d&&!cut?"L":"M")+x.toFixed(0)+" "+y.toFixed(1)}return d};
+[["attack","Attack","murex","salt","Many accounts, one destination. Call the fraud team."],
+ ["rush","Sales rush","barley","wine","More of everything, in the usual shape. Block nobody."],
+ ["fault","Pipeline fault","aegean","salt","The data broke before the model saw it. Repair the path."],
+ ["release","Bad release","verdigris","salt","A change went live and alerts followed. Roll it back."]].forEach(([k,n,p,o,t])=>{
+  const a=document.createElement("article");a.className="panel";a.style=`--p:var(--${p});--o:var(--${o})`;
+  a.innerHTML=`<svg viewBox="0 0 1200 400" preserveAspectRatio="none" aria-hidden="true">${Array.from({length:N},(_,i)=>`<path d="${shape(k,i)}"/>`).join("")}</svg><div><h3 class="cut">${n}</h3><p>${t}</p></div>`;$(".reel").append(a)});
+
+/* ---- evidence rows ---- */
+const plot=f=>{let d="";for(let x=0;x<=300;x+=6)d+=(x?"L":"M")+x+" "+(36-32*f(x/300)).toFixed(1);return d},st=(a,at,b)=>t=>t<at?a+.03*Math.sin(t*60):b+.03*Math.sin(t*50);
+[["Invalid payments",st(.05,.55,.85),"31%","0.1%","Pipeline fault","hot"],["Data tests failed",t=>t<.7?.05:.9,"2","0","Pipeline fault","hot"],["Alert rate",st(.1,.6,.8),"5.2x","1x","Fault or attack","hot"],["Alerts in top accounts",st(.1,.6,.7),"44%","6%","Attack","atk"],["Payment volume",st(.45,2,0),"1.0x","1x","Nothing",""],["Error logs",null,"No data","1x","Cannot tell","missing"]].forEach(([n,f,a,b,w,c])=>{
+  const tr=document.createElement("tr");tr.className=c;tr.innerHTML=`<th scope="row">${n}</th><td class="line">${f?`<svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path d="${plot(f)}"/></svg>`:"Elasticsearch is not answering"}</td><td class="num">${a}</td><td class="num">${b}</td><td>${w}</td>`;$("#rows").append(tr)});
+
+/* ---- direction ---- */
+gsap.matchMedia().add("(prefers-reduced-motion: no-preference)",()=>{
+  const A=film($("#opening")),B=film($("#proof"));measure();addEventListener("resize",measure);document.fonts.ready.then(measure);gsap.set("#opening .strip",{"--s":C("salt"),"--t":C("wine")});gsap.set(".panel svg",{scaleX:1.14});
+  const swap=(tl,a,b,at)=>tl.to(a,{yPercent:-105,duration:.35,ease:"power3.in"},at).set(b,{autoAlpha:1},at+.12).fromTo(b,{yPercent:105},{yPercent:0,duration:.45,ease:"power3.out",immediateRender:false},at+.12).set(a,{autoAlpha:0},at+.4);
+
+  /* Scene 1: an ordinary day, the spike, the freeze */
+  const a=$$("#opening .cap"),s=$$("#opening .strip"),w=$("#opening .words");
+  const t1=gsap.timeline({defaults:{ease:"none"},scrollTrigger:{trigger:"#opening",start:"top top",end:"+=320%",pin:true,scrub:.6}});
+  t1.to(A,{clock:9,duration:1,ease:"power2.in"},.3).to(s,{"--s":C("murex"),"--t":C("salt"),duration:.35,stagger:{each:.09,from:"random"}},.55);
+  swap(t1,a[0],a[1],.8);t1.to(w,{backgroundColor:C("salt"),duration:.3},.85)
+    .to(A,{clock:0,duration:.18,ease:"power4.out"},2.0).to("#opening .bar",{scaleY:1,duration:.22,ease:"power3.out"},2.0)
+    .to(s,{"--s":C("wine"),"--t":"#8E6F95",duration:.2},2.0).to(w,{backgroundColor:C("barley"),duration:.2},2.0);
+  swap(t1,a[1],a[2],2.0);t1.to({}, {duration:.7},2.6);
+
+  /* Scene 2: one straight track; the lines lean with scroll speed */
+  const reel=$(".reel");
+  gsap.to(reel,{x:()=>-(reel.scrollWidth-innerWidth),ease:"none",scrollTrigger:{trigger:"#causes",start:"top top",end:()=>"+="+(reel.scrollWidth-innerWidth),pin:true,scrub:.5,invalidateOnRefresh:true}});
+  const lean=gsap.quickTo(".panel svg","skewX",{duration:.5,ease:"power3"});
+
+  /* Scene 3: rewind, then the wipe between without and with the fix */
+  const b=$$("#proof .cap"),side=$(".fixed-side");
+  gsap.set("#proof>.strip",{"--s":C("murex"),"--t":C("salt")});gsap.set("#proof>.words",{backgroundColor:C("ash")});B.clock=0;
+  const t3=gsap.timeline({defaults:{ease:"none"},scrollTrigger:{trigger:"#proof",start:"top top",end:"+=260%",pin:true,scrub:.6}});
+  t3.to(B,{clock:-10,duration:.7,ease:"power2.in"},0).to(B,{clock:1.4,duration:.5,ease:"power2.out"},.8).to(side,{clipPath:"inset(0 0 0 0%)",duration:.9,ease:"power1.inOut"},1.1);
+  swap(t3,b[0],b[1],1.35);t3.set("#proof>.words",{zIndex:3,backgroundColor:C("salt")},1.62).to({}, {duration:.6},2.1);
+
+  ScrollTrigger.create({start:0,end:"max",onUpdate:u=>{kick=gsap.utils.clamp(-1,1,u.getVelocity()/4000);lean(kick*-14)}});
+  gsap.ticker.add((_,ms)=>{const dt=Math.min(ms,50)/1000;kick*=.93;if(Math.abs(kick)<.01){kick=0;lean(0)}
+    for(const f of films)if(f.on)for(const r of f.runs){r.x+=r.v*f.clock*(1+Math.abs(kick)*3)*dt;r.x=gsap.utils.wrap(-r.w,0,r.x);
+      r.e.style.transform=`translate3d(${r.x.toFixed(1)}px,0,0) skewX(${(-Math.sign(r.v)*Math.max(-1,Math.min(1,f.clock/9+kick*.5))*16).toFixed(2)}deg)`}});
+});
+document.fonts.ready.then(fit);addEventListener("resize",fit);
+/* Scene bar */
+const links=$$(".scenes a"),mark=i=>links.forEach((l,j)=>j===i?l.setAttribute("aria-current","true"):l.removeAttribute("aria-current"));
+links.forEach((l,i)=>ScrollTrigger.create({trigger:l.getAttribute("href"),start:"top 55%",onEnter:()=>mark(i),onLeaveBack:()=>i&&mark(i-1)}));
+addEventListener("load",()=>ScrollTrigger.refresh());
+</script>
+</body>
+</html>
