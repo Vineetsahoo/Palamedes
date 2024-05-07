@@ -1,0 +1,6 @@
+# Artwork is binary or generated. Keep it out of diffs and language counts.
+assets/**/*.webp binary
+assets/**/*.jpg binary
+assets/**/*.png binary
+assets/**/*.woff2 binary
+assets/** linguist-documentation
