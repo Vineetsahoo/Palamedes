@@ -1,0 +1,32 @@
+name: "build"
+
+"on":
+  push:
+    branches:
+      - "main"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-images:
+    name: "Build service images and record digests"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        service: ["replayer", "validator", "scorer", "sink", "detector", "classifier", "notifier", "fixbot", "console"]
+    steps:
+      - name: "Checkout code"
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: "Build container image"
+        env:
+          SERVICE_NAME: "${{ matrix.service }}"
+        run: |
+          DOCKERFILE="services/${SERVICE_NAME}/Dockerfile"
+          if [ "$SERVICE_NAME" = "console" ]; then
+            DOCKERFILE="console/Dockerfile"
+          fi
+          docker build -f "$DOCKERFILE" -t "ghcr.io/${GITHUB_REPOSITORY}/${SERVICE_NAME}:${GITHUB_SHA}" .

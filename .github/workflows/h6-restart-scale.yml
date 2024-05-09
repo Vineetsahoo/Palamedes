@@ -1,0 +1,23 @@
+name: "h6-restart-scale"
+
+"on":
+  workflow_dispatch:
+    inputs:
+      service:
+        description: "Service to restart or scale"
+        required: true
+        default: "scorer"
+
+permissions:
+  contents: read
+
+jobs:
+  restart-or-scale:
+    name: "H6 approved restart/scale"
+    runs-on: ubuntu-24.04
+    environment: "production"
+    steps:
+      - name: "Record approved H6 action"
+        env:
+          TARGET_SERVICE: "${{ github.event.inputs.service }}"
+        run: echo "Approved H6 restart/scale for ${TARGET_SERVICE}"
