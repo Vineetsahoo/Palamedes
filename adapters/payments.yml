@@ -1,0 +1,58 @@
+# Payment event adapter mapping (Task 3.2, 17.1)
+# Fix bot templates H3, H4, H5 are allowed to edit this file.
+schema_version: 1
+accepted_schema_versions:
+  - 1
+field_aliases:
+  event_id:
+    - "event_id"
+  schema_version:
+    - "schema_version"
+  event_time:
+    - "event_time"
+  from_bank:
+    - "from_bank"
+  from_account:
+    - "from_account"
+  to_bank:
+    - "to_bank"
+  to_account:
+    - "to_account"
+  amount_paid:
+    - "amount_paid"
+  pay_currency:
+    - "pay_currency"
+  amount_received:
+    - "amount_received"
+  receiving_currency:
+    - "receiving_currency"
+  pay_format:
+    - "pay_format"
+# Time-bounded unit conversion fixes (template H4)
+unit_conversions: []
+# Content-based deduplication beyond event_id (template H5)
+content_dedup_enabled: false
+allowed_currencies:
+  - "US Dollar"
+  - "Euro"
+  - "UK Pound"
+  - "Swiss Franc"
+  - "Yen"
+  - "Yuan"
+  - "Rupee"
+  - "Real"
+  - "Australian Dollar"
+  - "Canadian Dollar"
+  - "Bitcoin"
+  - "Mexican Peso"
+  - "Saudi Riyal"
+  - "Ruble"
+  - "Shekel"
+allowed_formats:
+  - "Cheque"
+  - "Wire"
+  - "ACH"
+  - "Credit Card"
+  - "Cash"
+  - "Bitcoin"
+  - "Reinvestment"
