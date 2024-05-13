@@ -1,0 +1,17 @@
+# Cause classifier rule thresholds (Task 9.3)
+# Starting guesses from PLAN section 7.5, tuned on development incidents only.
+schema_version: 1
+fault_limits:
+  invalid_rate: 0.01
+  duplicate_rate: 0.01
+  lag_ratio: 3.0
+  error_ratio: 3.0
+  dbt_failed: 1
+  missing_signal: 1
+alerts_removed_threshold: 0.80
+top_account_share_threshold: 0.30
+alert_rate_ratio_threshold: 2.0
+volume_ratio_threshold: 1.5
+volume_alert_rate_max_threshold: 1.5
+calm_windows_to_close: 2
+release_lookback_hours: 2

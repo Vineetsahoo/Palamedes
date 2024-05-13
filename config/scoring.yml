@@ -1,0 +1,13 @@
+# Scoring and release configuration (Task 2.4, 3.3, 18.1-18.3)
+# Starting thresholds tuned on development incidents only.
+schema_version: 1
+active_model_version: "xgb-hi-small-v1.0"
+shadow_model_version: null
+canary_model_version: null
+canary_pct: 0
+# Alert probability limit chosen on validation set for minority-class F1
+alert_limit: 0.72
+# Auto-rollback guardrails during canary (Task 18.3)
+canary_max_drift_jsd: 0.15
+canary_max_alert_rate_ratio: 2.5
+canary_max_error_rate: 0.02

@@ -1,0 +1,13 @@
+# SAMM drift detector configuration (Task 5.1, 5.3)
+# Window sizes keep the 1:6 proportion from SAMM adapted to 10-day HI-Small.
+schema_version: 1
+target_window_hours: 1
+reference_window_hours: 6
+target_events: 2500
+reference_events: 15000
+percentile: 95
+history_size: 2000
+check_every: 200
+hold_count: 5
+warmup_samples: 100
+seasonal_lookback_days: 3

@@ -1,0 +1,30 @@
+# On-call alert routing for Jira Service Management (Task 10.2, 10.3)
+schema_version: 1
+routes:
+  attack:
+    team: "fraud"
+    priority: "P1"
+    escalate_after_minutes: 5
+    auto_close: false
+  pipeline_fault:
+    team: "data"
+    priority: "P2"
+    escalate_after_minutes: 15
+    auto_close: true
+  bad_release:
+    team: "data"
+    priority: "P2"
+    escalate_after_minutes: 15
+    auto_close: true
+  undetermined:
+    team: "fraud"
+    priority: "P3"
+    escalate_after_minutes: null
+    auto_close: true
+  sales_rush:
+    team: "fraud"
+    priority: "P4"
+    escalate_after_minutes: null
+    auto_close: true
+poll_interval_seconds: 30
+watchdog_silence_minutes: 10
