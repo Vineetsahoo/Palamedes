@@ -1,0 +1,63 @@
+"""Idempotent database sink handler (ON CONFLICT DO NOTHING, commit offset after DB commit)."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Protocol
+
+
+class DbConnection(Protocol):
+    """Minimal DBAPI-like protocol so sink tests work with Postgres or in-memory fakes."""
+
+    def execute(self, sql: str, params: tuple[object, ...]) -> None: ...
+    def commit(self) -> None: ...
+
+
+INSERT_TX_SQL = """
+INSERT INTO raw.transactions (
+    event_id, event_time, from_bank, from_account, to_bank, to_account,
+    amount_paid, pay_currency, amount_recv, recv_currency, pay_format
+) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+ON CONFLICT (event_id) DO NOTHING
+"""
+
+INSERT_SCORE_SQL = """
+INSERT INTO ops.scores (
+    event_id, revision, event_time, score, is_alert, model_version, is_shadow
+) VALUES (%s, %s, %s, %s, %s, %s, %s)
+ON CONFLICT (event_id, revision, model_version) DO NOTHING
+"""
+
+
+def write_transaction_idempotent(conn: DbConnection, event: Mapping[str, object]) -> None:
+    """Persist one validated event safely and commit before Kafka offset commit."""
+    params = (
+        event["event_id"],
+        event["event_time"],
+        event["from_bank"],
+        event["from_account"],
+        event["to_bank"],
+        event["to_account"],
+        event["amount_paid"],
+        event["pay_currency"],
+        event["amount_received"],
+        event["receiving_currency"],
+        event["pay_format"],
+    )
+    conn.execute(INSERT_TX_SQL, params)
+    conn.commit()
+
+
+def write_score_idempotent(conn: DbConnection, score: Mapping[str, object]) -> None:
+    """Persist one score revision safely without overwriting prior revisions."""
+    params = (
+        score["event_id"],
+        int(score.get("revision", 1)),
+        score["event_time"],
+        float(score["score"]),
+        bool(score["is_alert"]),
+        score["model_version"],
+        bool(score.get("is_shadow", False)),
+    )
+    conn.execute(INSERT_SCORE_SQL, params)
+    conn.commit()
