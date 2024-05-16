@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Palamedes{% endblock %}</title>
+  <link rel="stylesheet" href="/static/palamedes.css">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="console-header">
+    <a href="/" class="console-brand">PALAMEDES</a>
+    <nav aria-label="Console" class="console-nav">
+      <a href="/" {% if active_nav == "story" %}aria-current="page"{% endif %}>Story &amp; Lab</a>
+      <a href="/incidents" {% if active_nav == "incidents" %}aria-current="page"{% endif %}>Incidents</a>
+      <a href="/system" {% if active_nav == "system" %}aria-current="page"{% endif %}>System</a>
+    </nav>
+    <span class="console-meta">Synthetic data, replay time</span>
+  </header>
+
+  <main class="console-main">
+    {% block content %}{% endblock %}
+  </main>
+
+  <div aria-hidden="true" class="grain-layer" style="opacity: 0.22;"></div>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

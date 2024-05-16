@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% set active_nav = "system" %}
+{% block title %}System Health — Palamedes Console{% endblock %}
+
+{% block content %}
+<section style="padding: 36px var(--s5) 24px; border-bottom: var(--line-strong);">
+  <h1 class="loud" style="margin: 0; font-size: clamp(2.8rem, 6vw, 5.2rem); line-height: 0.96;">System</h1>
+  <p style="margin: 12px 0 0; max-width: 64ch; color: var(--ink-soft);">
+    Each lane is one flow through Palamedes. Select any component to inspect its health signal, failure mode, or simulate a silent service.
+  </p>
+</section>
+
+<section style="padding: 28px var(--s5); display: flex; flex-direction: column; gap: 18px;">
+  {% for lane in lanes %}
+  <div style="display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; align-items: start; border-bottom: var(--line); padding-bottom: 18px;">
+    <h2 style="margin: 0; font-size: 1.25rem; padding-top: 8px;">{{ lane.name }}</h2>
+    <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+      {% for stop in lane.stops %}
+      <button
+        type="button"
+        class="sys-stop"
+        data-name="{{ stop.name }}"
+        data-job="{{ stop.job }}"
+        data-fail="{{ stop.fail }}"
+        data-state="{{ stop.state }}"
+        data-val="{{ stop.value }}"
+        style="flex: 1 1 165px; min-height: 112px; padding: 14px; text-align: left; border: var(--line-strong); background: {% if stop.state == 'silent' %}var(--rule){% elif stop.state == 'waiting' %}var(--bone){% else %}var(--bone){% endif %}; color: var(--ink);">
+        <strong style="display: block; font-size: 1.05rem;">{{ stop.name }}</strong>
+        <span style="display: block; margin-top: 6px; font-size: 0.95rem; color: {% if stop.state == 'silent' %}var(--red){% else %}var(--ink-soft){% endif %};">{{ stop.value }}</span>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</section>
+
+<section id="sys-inspector" aria-live="polite" style="padding: 24px var(--s5) 64px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; border-top: var(--line-strong);">
+  <div>
+    <h2 id="insp-name" class="loud" style="margin: 0; font-size: 2.2rem;">Validator</h2>
+    <p id="insp-job" style="margin: 8px 0 0;">Checks schema, maps aliases, counts repeats.</p>
+  </div>
+  <div>
+    <h3 style="margin: 0; font-size: 1.1rem;">Right now</h3>
+    <p id="insp-now" style="margin: 8px 0 0; color: var(--ink-soft);">Working. 31% invalid.</p>
+  </div>
+  <div>
+    <h3 style="margin: 0; font-size: 1.1rem;">If it stops</h3>
+    <p id="insp-fail" style="margin: 8px 0 0; color: var(--ink-soft);">Events wait in Kafka. None are lost.</p>
+  </div>
+  <div style="display: flex; align-items: start;">
+    <button type="button" id="insp-toggle" class="btn">Simulate silent stop</button>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let selectedName = "Validator";
+const inspName = document.getElementById("insp-name");
+const inspJob = document.getElementById("insp-job");
+const inspNow = document.getElementById("insp-now");
+const inspFail = document.getElementById("insp-fail");
+const inspToggle = document.getElementById("insp-toggle");
+
+function selectStop(btn) {
+  selectedName = btn.dataset.name;
+  inspName.textContent = selectedName;
+  inspJob.textContent = btn.dataset.job;
+  inspFail.textContent = btn.dataset.fail;
+  inspNow.textContent = btn.dataset.state === "silent"
+    ? "Silent: stopped answering without throwing an error."
+    : `Working: ${btn.dataset.val}`;
+  inspToggle.textContent = btn.dataset.state === "silent" ? "Restore component" : "Simulate silent stop";
+}
+
+document.querySelectorAll(".sys-stop").forEach((btn) => {
+  btn.addEventListener("click", () => selectStop(btn));
+});
+
+inspToggle?.addEventListener("click", async () => {
+  await fetch(`/api/system/toggle?name=${encodeURIComponent(selectedName)}`, { method: "POST" });
+  window.location.reload();
+});
+</script>
+{% endblock %}

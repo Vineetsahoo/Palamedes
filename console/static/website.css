@@ -1,0 +1,312 @@
+/* Scrollytelling 11-scene layout + Wireframe & Hyperframe Lab (DESIGN_SYSTEM.md) */
+
+.story-shell {
+  position: relative;
+  width: 100%;
+  overflow-x: clip;
+  padding-bottom: 56px;
+}
+
+.scene-stage {
+  position: relative;
+  width: 100%;
+  min-height: 92svh;
+  height: clamp(620px, 92svh, 960px);
+  overflow: hidden;
+  border-bottom: 2px solid var(--ink);
+  --vel: 0;
+  --lean: 0deg;
+  --p1: 0px;
+  --p2: 0px;
+  --p3: 0px;
+  --p4: 0px;
+  --p5: 0px;
+}
+
+.scene-canvas {
+  position: relative;
+  width: 1440px;
+  height: 900px;
+  transform-origin: top left;
+}
+
+/* Layer speeds: 0.2, 0.4, 0.6, 1.0, 1.6 */
+.l1 { transform: translate3d(0, var(--p1), 0); will-change: transform; }
+.l2 { transform: translate3d(0, var(--p2), 0); will-change: transform; }
+.l3 {
+  transform: translate3d(0, var(--p3), 0) skewX(var(--lean));
+  transition: transform var(--settle) var(--ease-out);
+  will-change: transform;
+}
+.l4 { transform: translate3d(0, var(--p4), 0); will-change: transform; }
+.l5 { transform: translate3d(0, var(--p5), 0); will-change: transform; }
+
+.scene-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.scene-draft {
+  position: absolute;
+  inset: 0;
+  width: 1440px;
+  height: 900px;
+  pointer-events: none;
+}
+
+.poster-word {
+  position: absolute;
+  margin: 0;
+  font-family: var(--loud);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  transform-origin: 0 0;
+}
+
+.scene-caption {
+  position: absolute;
+  margin: 0;
+  font-family: var(--quiet);
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+}
+
+.scene-badge {
+  position: absolute;
+  right: 36px;
+  top: 28px;
+  padding: 6px 14px;
+  font-family: var(--quiet);
+  font-size: 0.95rem;
+  border: 1px solid currentColor;
+  background: transparent;
+  z-index: 15;
+}
+
+.cut-shadow {
+  filter: var(--shadow-cut);
+}
+
+/* Specific scene choreography */
+@keyframes clothWave {
+  0%, 100% { transform: rotate(-9deg) translate3d(0, 0, 0); }
+  50% { transform: rotate(-6deg) translate3d(12px, -6px, 0); }
+}
+
+.cloth-ripple {
+  animation: clothWave 5.2s ease-in-out infinite;
+}
+
+.coin-spin {
+  transition: transform 120ms linear, filter 180ms linear;
+}
+
+.clock-hand-sweep {
+  transform-origin: 100% 50%;
+  transform: rotate(-42deg);
+  transition: transform var(--snap) var(--ease-hit);
+}
+
+.scene-stage.is-active .clock-hand-sweep {
+  transform: rotate(-7deg);
+}
+
+.pawn-slide-left {
+  transform: translate3d(-140px, 0, 0);
+  transition: transform 650ms var(--ease-out);
+}
+
+.pawn-slide-right {
+  transform: translate3d(140px, 0, 0);
+  transition: transform 650ms var(--ease-out);
+}
+
+.scene-stage.is-active .pawn-slide-left,
+.scene-stage.is-active .pawn-slide-right {
+  transform: translate3d(0, 0, 0);
+}
+
+.clapper-snap {
+  transform: rotate(-18deg) scale(1.04);
+  transition: transform var(--snap) var(--ease-hit);
+}
+
+.scene-stage.is-active .clapper-snap {
+  transform: rotate(-7deg) scale(1);
+}
+
+.glass-case-drop {
+  transform: translate3d(0, -180px, 0);
+  transition: transform var(--snap) var(--ease-hit);
+}
+
+.scene-stage.is-active .glass-case-drop {
+  transform: translate3d(0, 0, 0);
+}
+
+.blindfold-pull {
+  transform: translate3d(0, 0, 0) rotate(18deg);
+  transition: transform 680ms var(--ease-out);
+}
+
+.scene-stage.is-active .blindfold-pull {
+  transform: translate3d(70px, -28px, 0) rotate(24deg);
+}
+
+.b-letter-fall {
+  transform: rotate(-2deg) scaleY(1.2);
+  transform-origin: 0 100%;
+  transition: transform var(--snap) var(--ease-hit);
+}
+
+.scene-stage.is-active .b-letter-fall {
+  transform: rotate(-14deg) scaleY(1.2);
+}
+
+.goth-wall {
+  position: absolute;
+  left: -160px;
+  top: -90px;
+  margin: 0;
+  font-family: var(--twice);
+  font-weight: 800;
+  font-size: 300px;
+  line-height: 0.78;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  transform: rotate(-9deg);
+  pointer-events: none;
+}
+
+/* Bottom scene rail */
+.scene-rail {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 50;
+  display: flex;
+  overflow-x: auto;
+  background: var(--ink);
+  color: var(--bone);
+  border-top: 2px solid var(--bone);
+}
+
+.scene-rail a {
+  flex: 1 0 auto;
+  min-height: 46px;
+  padding: 10px 14px;
+  color: var(--bone);
+  text-decoration: none;
+  font-size: 0.92rem;
+  border-left: 1px solid rgba(239, 230, 218, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.scene-rail a:first-child {
+  border-left: 0;
+}
+
+.scene-rail a[aria-current="true"] {
+  background: var(--red);
+  color: var(--bone);
+}
+
+.scene-rail a.act-two[aria-current="true"] {
+  background: var(--blue);
+}
+
+/* Wireframe & Hyperframe Interactive Section */
+.lab-section {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 64px var(--s5) 88px;
+  background: var(--bone);
+  color: var(--ink);
+}
+
+.wireframe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 14px;
+  margin-top: 24px;
+}
+
+.wf-node {
+  border: var(--line-strong);
+  padding: 16px;
+  background: var(--bone);
+  color: var(--ink);
+  text-align: left;
+  position: relative;
+  min-height: 118px;
+  transition: transform var(--quick) var(--ease-out), background-color var(--quick) var(--ease-out);
+}
+
+.wf-node:hover {
+  transform: translateY(-2px);
+}
+
+.wf-node[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bone);
+}
+
+.wf-node.is-new {
+  border-color: var(--blue);
+}
+
+.wf-node.is-new[aria-pressed="true"] {
+  background: var(--blue);
+  color: var(--bone);
+}
+
+.hyperframe-strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 16px 0;
+}
+
+.hf-step {
+  flex: 0 0 185px;
+  border: var(--line-strong);
+  padding: 12px 14px;
+  background: var(--bone);
+  color: var(--ink);
+  text-align: left;
+  min-height: 96px;
+}
+
+.hf-step[aria-pressed="true"] {
+  background: var(--blue);
+  color: var(--bone);
+  border-color: var(--blue);
+}
+
+@media (max-width: 760px) {
+  .lab-section {
+    padding: 36px 20px 80px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloth-ripple,
+  .coin-spin,
+  .clock-hand-sweep,
+  .pawn-slide-left,
+  .pawn-slide-right,
+  .clapper-snap,
+  .glass-case-drop,
+  .blindfold-pull,
+  .b-letter-fall,
+  .l1, .l2, .l3, .l4, .l5 {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

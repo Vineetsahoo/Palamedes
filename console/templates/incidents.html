@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% set active_nav = "incidents" %}
+{% block title %}Incidents — Palamedes Console{% endblock %}
+
+{% block content %}
+<section style="padding: 36px var(--s5) 20px; border-bottom: var(--line-strong); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; align-items: end;">
+  <div>
+    <h1 class="loud" style="margin: 0; font-size: clamp(2.8rem, 6vw, 5.2rem); line-height: 0.96;">Incidents</h1>
+    <p style="margin: 10px 0 0; color: var(--ink-soft);">One incident per episode. Technical causes never hide a possible attack.</p>
+  </div>
+  <form method="get" action="/incidents" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+    <label for="verdict-filter" style="font-size: 1rem;">Filter verdict</label>
+    <select id="verdict-filter" name="verdict" style="min-height: 44px; padding: 0 12px; border: var(--line-strong); background: var(--bone); font-family: var(--quiet); font-size: 1rem;">
+      <option value="" {% if not filter_verdict %}selected{% endif %}>All causes</option>
+      <option value="attack" {% if filter_verdict == "attack" %}selected{% endif %}>Attack / Possible attack</option>
+      <option value="pipeline_fault" {% if filter_verdict == "pipeline_fault" %}selected{% endif %}>Pipeline fault</option>
+      <option value="bad_release" {% if filter_verdict == "bad_release" %}selected{% endif %}>Bad release</option>
+      <option value="sales_rush" {% if filter_verdict == "sales_rush" %}selected{% endif %}>Sales rush</option>
+      <option value="undetermined" {% if filter_verdict == "undetermined" %}selected{% endif %}>Undetermined</option>
+    </select>
+    <button type="submit" class="btn">Filter</button>
+  </form>
+</section>
+
+<section style="padding: 24px var(--s5); border-bottom: var(--line); background: var(--bone);">
+  <h2 style="margin: 0 0 12px; font-size: 1.25rem;">Inject &amp; simulate incident</h2>
+  <form id="sim-form" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
+    <label for="sim-type" style="font-size: 1rem;">Recipe</label>
+    <select id="sim-type" name="incident_type" style="min-height: 44px; padding: 0 12px; border: var(--line-strong); background: var(--bone); font-family: var(--quiet); font-size: 1rem;">
+      <option value="M1">M1: Fault during attack (P4 + A1)</option>
+      <option value="A1">A1: Fan-out attack</option>
+      <option value="A2">A2: Fan-in attack</option>
+      <option value="A3">A3: Cycle attack</option>
+      <option value="A4">A4: Scatter-gather attack</option>
+      <option value="R1">R1: Even sales rush</option>
+      <option value="R3">R3: Payday rush</option>
+      <option value="P1">P1: Empty currency fault</option>
+      <option value="P4">P4: Renamed field fault</option>
+      <option value="P7">P7: Slow consumer</option>
+      <option value="P8">P8: Silent service</option>
+      <option value="D1">D1: Bad model release</option>
+      <option value="D4">D4: Innocent release + attack</option>
+    </select>
+    <label for="sim-seed" style="font-size: 1rem;">Seed</label>
+    <input id="sim-seed" type="number" name="seed" value="7" min="1" max="99999" style="min-height: 44px; width: 92px; padding: 0 10px; border: var(--line-strong); background: var(--bone); font-family: var(--quiet); font-size: 1rem;">
+    <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 1rem;">
+      <input id="sim-es-down" type="checkbox" name="es_down"> Elasticsearch down
+    </label>
+    <button type="submit" class="btn btn-main">Run simulation</button>
+    <span id="sim-status" role="status" aria-live="polite" style="font-size: 1rem; color: var(--ink-soft);"></span>
+  </form>
+</section>
+
+<section class="evidence-wrap" style="padding-bottom: 64px;">
+  {% if incidents %}
+  <table class="evidence-table" data-testid="incidents-table">
+    <thead>
+      <tr>
+        <th scope="col">Time</th>
+        <th scope="col">Verdict</th>
+        <th scope="col">Stage</th>
+        <th scope="col">Priority</th>
+        <th scope="col">Alert status</th>
+        <th scope="col">Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for inc in incidents %}
+      <tr>
+        <td class="tabular">{{ inc.opened_at }}</td>
+        <th scope="row">
+          <div style="display: flex; align-items: center; gap: 14px;">
+            <img src="/assets/objects/{{ inc.verdict_object }}" alt="" style="width: 44px; height: 44px; object-fit: contain;">
+            <div>
+              <a href="/incidents/{{ inc.incident_id }}" style="font-weight: 700; text-underline-offset: 4px;">
+                {{ inc.verdict.replace("_", " ") | capitalize }}
+              </a>
+              {% if inc.possible_attack %}
+              <span style="display: inline-block; margin-left: 8px; padding: 2px 8px; background: var(--red); color: var(--bone); font-size: 0.85rem;">Possible attack</span>
+              {% endif %}
+            </div>
+          </div>
+        </th>
+        <td>{{ inc.stage | capitalize }}</td>
+        <td class="tabular">{{ inc.priority }}</td>
+        <td>{{ inc.alert_status_text }}</td>
+        <td><a class="btn" href="/incidents/{{ inc.incident_id }}" style="min-height: 44px; padding: 0 16px; font-size: 1rem;">Open incident</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div style="padding: 40px 0;">
+    <h2 style="margin: 0;">No incidents match this filter</h2>
+    <p style="color: var(--ink-soft);">Clear the filter or run a simulation above to inspect an incident.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const simForm = document.getElementById("sim-form");
+const simStatus = document.getElementById("sim-status");
+if (simForm) {
+  simForm.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    simStatus.textContent = "Running injector and classifier...";
+    const payload = {
+      incident_type: document.getElementById("sim-type").value,
+      seed: Number(document.getElementById("sim-seed").value || 7),
+      es_down: document.getElementById("sim-es-down").checked,
+    };
+    const resp = await fetch("/api/simulate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (resp.ok) {
+      const data = await resp.json();
+      window.location.href = data.console_url;
+    } else {
+      simStatus.textContent = "Simulation failed. Check server logs.";
+    }
+  });
+}
+</script>
+{% endblock %}

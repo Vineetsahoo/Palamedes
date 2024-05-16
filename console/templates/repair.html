@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% set active_nav = "incidents" %}
+{% block title %}Replay Gate — {{ incident.incident_id }} — Palamedes{% endblock %}
+
+{% block content %}
+<section style="padding: 20px var(--s5) 0;">
+  <a href="/incidents/{{ incident.incident_id }}" style="display: inline-block; padding: 10px 0;">Back to incident {{ incident.incident_id }}</a>
+  <div role="group" aria-label="Compare proposed repairs" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); border: var(--line-strong); border-bottom: 0; margin-top: 10px;">
+    <button type="button" id="btn-good-fix" aria-pressed="true" style="border: 0; padding: 16px 20px; text-align: left; background: var(--ink); color: var(--bone); font-size: 1.15rem;">
+      <strong>Template {{ repair.template }}: Read the renamed field</strong>
+      <span style="display: block; font-size: 1rem;">Proposed by fix bot</span>
+    </button>
+    <button type="button" id="btn-bad-fix" aria-pressed="false" style="border: 0; padding: 16px 20px; text-align: left; background: transparent; color: var(--ink); font-size: 1.15rem;">
+      <strong>Raise the alert limit (0.72 -&gt; 0.99)</strong>
+      <span style="display: block; font-size: 1rem;">Harmful shortcut for comparison</span>
+    </button>
+  </div>
+</section>
+
+<section id="gate-banner" class="on-dark" style="padding: 32px var(--s5); background: var(--blue); color: var(--bone);">
+  <h1 id="gate-title" class="loud" style="margin: 0; font-size: clamp(2.8rem, 6vw, 5.2rem); line-height: 0.96;">ATTACKER STILL CAUGHT</h1>
+  <p id="gate-text" style="margin: 12px 0 0; max-width: 62ch;">
+    The false alerts are gone and attack recall stays intact. This fix may be merged once you approve in GitHub.
+  </p>
+</section>
+
+<section class="wipe-stage" aria-label="Before and after replay comparison">
+  <div style="position: absolute; inset: 0; padding: 20px var(--s5);">
+    <strong>Without the fix</strong>
+    <span style="display: block; font-size: 1rem; color: var(--ink-soft);">
+      False alerts: {{ repair.good_gate.before.false_alerts }} &middot; Attack recall: {{ (repair.good_gate.before.attack_recall * 100) | round(0) }}%
+    </span>
+    <svg aria-hidden="true" viewBox="0 0 1200 220" preserveAspectRatio="none" style="width: 100%; height: 220px; margin-top: 12px;">
+      {% for i in range(48) %}
+      <rect x="{{ i * 25 + 2 }}" y="{{ 220 - (35 + ((i * 29) % 145)) }}" width="16" height="{{ 35 + ((i * 29) % 145) }}" fill="#C8151C"/>
+      {% endfor %}
+    </svg>
+  </div>
+  <div id="wipe-overlay" class="wipe-overlay" style="clip-path: inset(0 0 0 46%); padding: 20px var(--s5);">
+    <div style="text-align: right;">
+      <strong>With the fix</strong>
+      <span id="wipe-after-note" style="display: block; font-size: 1rem; color: var(--blue);">
+        False alerts: {{ repair.good_gate.after.false_alerts }} &middot; Attack recall: {{ (repair.good_gate.after.attack_recall * 100) | round(0) }}%
+      </span>
+    </div>
+    <svg aria-hidden="true" viewBox="0 0 1200 220" preserveAspectRatio="none" style="width: 100%; height: 220px; margin-top: 12px;">
+      {% for i in range(48) %}
+      <rect x="{{ i * 25 + 2 }}" y="{{ 220 - (18 + ((i * 13) % 24)) }}" width="16" height="{{ 18 + ((i * 13) % 24) }}" fill="#CFC4B4"/>
+      {% if i in [18, 22, 27, 31, 35, 39] %}
+      <rect class="after-attack-bar" x="{{ i * 25 + 2 }}" y="70" width="16" height="150" fill="#C8151C"/>
+      {% endif %}
+      {% endfor %}
+    </svg>
+  </div>
+  <input id="wipe-slider" class="wipe-range" type="range" min="0" max="100" step="0.5" value="46" aria-label="Slide to compare alerts before and after the fix">
+</section>
+
+<section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 40px 56px; padding: 36px var(--s5) 64px;">
+  <div>
+    <h2 style="margin: 0 0 12px;">Four replay gate checks</h2>
+    <table class="evidence-table" data-testid="gate-checks-table">
+      <thead>
+        <tr>
+          <th scope="col">Check</th>
+          <th scope="col">Result</th>
+        </tr>
+      </thead>
+      <tbody id="gate-checks-body">
+        {% for check_name, passed in repair.good_gate.checks.items() %}
+        <tr>
+          <th scope="row">{{ check_name }}</th>
+          <td class="loud" style="font-size: 1.5rem; color: {% if passed %}var(--blue){% else %}var(--red){% endif %};">
+            {{ "PASS" if passed else "FAIL" }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div>
+    <h2 id="diff-file" style="margin: 0 0 12px;">Change in {{ repair.file }}</h2>
+    <div style="border: var(--line); font-size: 1rem; overflow-x: auto;">
+      <div style="padding: 12px 16px; background: #f3d9df;"><strong style="margin-right: 12px;">Removed</strong><code id="diff-removed">{{ repair.removed_line }}</code></div>
+      <div style="padding: 12px 16px; background: #dce2fc;"><strong style="margin-right: 12px;">Added</strong><code id="diff-added">{{ repair.added_line }}</code></div>
+    </div>
+    <p id="approval-note" style="margin: 18px 0 0; color: var(--ink-soft);">
+      Approval happens only in GitHub. Affected payments are scored again as revision + 1 after release.
+    </p>
+    <a id="github-pr-link" class="btn btn-replay" href="{{ repair.pr_url }}" target="_blank" rel="noopener" style="margin-top: 18px;">Review the fix on GitHub</a>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const goodData = {{ repair.good_gate | tojson }};
+const badData = {{ repair.bad_gate | tojson }};
+const slider = document.getElementById("wipe-slider");
+const overlay = document.getElementById("wipe-overlay");
+const banner = document.getElementById("gate-banner");
+const title = document.getElementById("gate-title");
+const text = document.getElementById("gate-text");
+const afterNote = document.getElementById("wipe-after-note");
+const checksBody = document.getElementById("gate-checks-body");
+const diffFile = document.getElementById("diff-file");
+const diffRemoved = document.getElementById("diff-removed");
+const diffAdded = document.getElementById("diff-added");
+const prLink = document.getElementById("github-pr-link");
+const btnGood = document.getElementById("btn-good-fix");
+const btnBad = document.getElementById("btn-bad-fix");
+
+slider?.addEventListener("input", () => {
+  overlay.style.clipPath = `inset(0 0 0 ${slider.value}%)`;
+});
+
+function renderGateMode(isGood) {
+  const data = isGood ? goodData : badData;
+  btnGood.setAttribute("aria-pressed", String(isGood));
+  btnBad.setAttribute("aria-pressed", String(!isGood));
+  btnGood.style.background = isGood ? "var(--ink)" : "transparent";
+  btnGood.style.color = isGood ? "var(--bone)" : "var(--ink)";
+  btnBad.style.background = !isGood ? "var(--ink)" : "transparent";
+  btnBad.style.color = !isGood ? "var(--bone)" : "var(--ink)";
+
+  banner.style.background = isGood ? "var(--blue)" : "var(--red)";
+  title.textContent = isGood ? "ATTACKER STILL CAUGHT" : "THIS HIDES THE ATTACKER";
+  text.textContent = isGood
+    ? "The false alerts are gone and attack recall stays intact. This fix may be merged once you approve in GitHub."
+    : "The spike disappears, and so does the attack. GitHub blocks this merge because attack_still_found fails.";
+  afterNote.style.color = isGood ? "var(--blue)" : "var(--red)";
+  afterNote.textContent = `False alerts: ${data.after.false_alerts} · Attack recall: ${Math.round(data.after.attack_recall * 100)}%`;
+
+  document.querySelectorAll(".after-attack-bar").forEach((el) => {
+    el.setAttribute("fill", isGood ? "#C8151C" : "none");
+    el.setAttribute("stroke", "#C8151C");
+    el.setAttribute("stroke-dasharray", isGood ? "none" : "4 4");
+  });
+
+  checksBody.replaceChildren();
+  for (const [k, ok] of Object.entries(data.checks)) {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th");
+    th.scope = "row";
+    th.textContent = k;
+    const td = document.createElement("td");
+    td.className = "loud";
+    td.style.fontSize = "1.5rem";
+    td.style.color = ok ? "var(--blue)" : "var(--red)";
+    td.textContent = ok ? "PASS" : "FAIL";
+    tr.append(th, td);
+    checksBody.append(tr);
+  }
+
+  diffFile.textContent = isGood ? "Change in {{ repair.file }}" : `Change in ${badData.file}`;
+  diffRemoved.textContent = isGood ? "{{ repair.removed_line }}" : badData.removed_line;
+  diffAdded.textContent = isGood ? "{{ repair.added_line }}" : badData.added_line;
+  prLink.style.display = isGood ? "inline-flex" : "none";
+}
+
+btnGood?.addEventListener("click", () => renderGateMode(true));
+btnBad?.addEventListener("click", () => renderGateMode(false));
+</script>
+{% endblock %}

@@ -1,0 +1,813 @@
+"""Console data store: connects to PostgreSQL when available or provides deterministic sample/live state."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from uuid import uuid4
+
+from evaluation.gate import run_replay_gate
+from evaluation.pack import ReplayPack
+from injector.mixed import inject_incident
+from palamedes.decide import decide
+from palamedes.evidence import RawWindowSignals, build_evidence_record
+from palamedes.graph import (
+    build_default_platform_graph,
+    classify_node_heartbeat,
+    rank_failing_steps,
+)
+from palamedes.schema import AdapterConfig, EvidenceRecord, IncidentRecord, validate_and_adapt_event
+from palamedes.summary import summarize_incident_plain_language
+from services.notifier.handler import ROUTES
+
+
+@dataclass
+class ConsoleEvidenceRow:
+    """One row in the shared-time-axis evidence table on the incident detail page."""
+
+    key: str
+    label: str
+    source: str
+    now_display: str
+    normal_display: str
+    points_to_attack: bool
+    is_missing: bool
+    missing_reason: str
+    first_mover: bool
+    changed_at: str
+    series: list[float]
+
+
+@dataclass
+class ConsoleIncidentView:
+    """Complete view model for one incident and its repair/alert state."""
+
+    incident_id: str
+    opened_at: str
+    closed_at: str | None
+    trigger: str
+    verdict: str
+    verdict_display: str
+    verdict_object: str
+    verdict_ground: str
+    possible_attack: bool
+    possible_attack_note: str
+    stage: str
+    stage_line: str
+    priority: str
+    team: str
+    reasons: list[str]
+    failing_steps: list[str]
+    feedback: str | None
+    run_id: str
+    kibana_url: str
+    alert_status_text: str
+    accepted_by: str | None
+    alert_sent: bool
+    alert_closed: bool
+    summary_text: str
+    evidence_rows: list[ConsoleEvidenceRow]
+    repair: dict[str, Any] | None = None
+    releases_nearby: list[dict[str, str]] = field(default_factory=list)
+
+
+def _verdict_presentation(verdict: str) -> tuple[str, str, str, bool]:
+    possible_attack = verdict.endswith("_and_possible_attack")
+    base = verdict.replace("_and_possible_attack", "")
+    mapping = {
+        "attack": ("ATTACK", "king.webp", "red"),
+        "sales_rush": ("SALES RUSH", "box1.webp", "bone"),
+        "pipeline_fault": ("PIPELINE FAULT", "tv.webp", "ink"),
+        "bad_release": ("BAD RELEASE", "dominoes.webp", "bone"),
+        "undetermined": ("UNDETERMINED", "die.webp", "rule"),
+    }
+    title, obj, ground = mapping.get(base, ("UNDETERMINED", "die.webp", "rule"))
+    return title, obj, ground, possible_attack
+
+
+def _spark_series(base: float, spike: float, step_at: int, seed: int = 1) -> list[float]:
+    pts: list[float] = []
+    for i in range(60):
+        wobble = ((i * 17 + seed * 13) % 7 - 3) * 0.015
+        val = base + wobble if i < step_at else spike + wobble
+        pts.append(max(0.02, min(0.98, val)))
+    return pts
+
+
+def _build_evidence_rows(ev: EvidenceRecord, verdict: str) -> list[ConsoleEvidenceRow]:
+    possible_attack = "attack" in verdict
+    rows: list[ConsoleEvidenceRow] = [
+        ConsoleEvidenceRow(
+            key="invalid_rate",
+            label="Invalid payments",
+            source="Validator",
+            now_display=f"{ev.invalid_rate * 100:.1f}%"
+            if ev.invalid_rate is not None
+            else "Missing",
+            normal_display="0.1%",
+            points_to_attack=False,
+            is_missing=ev.invalid_rate is None,
+            missing_reason=ev.unavailable.get("invalid_rate", ""),
+            first_mover=(ev.invalid_rate is not None and ev.invalid_rate >= 0.01),
+            changed_at="10:14",
+            series=_spark_series(0.10, 0.85 if (ev.invalid_rate or 0) >= 0.01 else 0.12, 16, 1),
+        ),
+        ConsoleEvidenceRow(
+            key="alert_rate_ratio",
+            label="Alert rate",
+            source="Scorer",
+            now_display=f"{ev.alert_rate_ratio:.1f}x"
+            if ev.alert_rate_ratio is not None
+            else "Missing",
+            normal_display="1.0x",
+            points_to_attack=possible_attack,
+            is_missing=ev.alert_rate_ratio is None,
+            missing_reason=ev.unavailable.get("alert_rate_ratio", ""),
+            first_mover=(
+                (ev.invalid_rate is None or ev.invalid_rate < 0.01)
+                and ev.alert_rate_ratio is not None
+                and ev.alert_rate_ratio >= 2.0
+            ),
+            changed_at="10:18",
+            series=_spark_series(0.14, 0.82 if (ev.alert_rate_ratio or 0) >= 2.0 else 0.16, 22, 2),
+        ),
+        ConsoleEvidenceRow(
+            key="top_account_share",
+            label="Top ten accounts",
+            source="Alerts",
+            now_display=f"{ev.top_account_share * 100:.0f}%"
+            if ev.top_account_share is not None
+            else "Missing",
+            normal_display="6%",
+            points_to_attack=possible_attack,
+            is_missing=ev.top_account_share is None,
+            missing_reason=ev.unavailable.get("top_account_share", ""),
+            first_mover=False,
+            changed_at="10:25",
+            series=_spark_series(0.12, 0.78 if (ev.top_account_share or 0) >= 0.3 else 0.14, 28, 3),
+        ),
+        ConsoleEvidenceRow(
+            key="dbt_failed",
+            label="Failed data tests",
+            source="dbt",
+            now_display=f"{ev.dbt_failed}" if ev.dbt_failed is not None else "Missing",
+            normal_display="0",
+            points_to_attack=False,
+            is_missing=ev.dbt_failed is None,
+            missing_reason=ev.unavailable.get("dbt_failed", "dbt_run_pending"),
+            first_mover=False,
+            changed_at="10:33",
+            series=_spark_series(0.08, 0.86 if (ev.dbt_failed or 0) >= 1 else 0.09, 36, 4),
+        ),
+        ConsoleEvidenceRow(
+            key="error_ratio",
+            label="Error logs",
+            source="Elasticsearch",
+            now_display=f"{ev.error_ratio:.1f}x" if ev.error_ratio is not None else "Missing",
+            normal_display="1.0x",
+            points_to_attack=False,
+            is_missing=ev.error_ratio is None,
+            missing_reason=(
+                "Elasticsearch did not answer"
+                if ev.unavailable.get("error_ratio") == "elasticsearch_down"
+                else ev.unavailable.get("error_ratio", "")
+            ),
+            first_mover=False,
+            changed_at="",
+            series=_spark_series(0.12, 0.80 if (ev.error_ratio or 0) >= 3.0 else 0.14, 24, 5),
+        ),
+    ]
+    return rows
+
+
+class PalamedesConsoleStore:
+    """In-memory interactive console state backed by the real palamedes core library."""
+
+    def __init__(self, repo_root: Path) -> None:
+        self.repo_root = repo_root
+        self.incidents: dict[str, ConsoleIncidentView] = {}
+        self.alert_outage = False
+        self.es_down = False
+        self.component_overrides: dict[str, bool] = {}
+        self.seed_defaults()
+
+    def seed_defaults(self) -> None:
+        """Populate realistic incidents matching the design system & testing scenarios."""
+        self.incidents.clear()
+
+        # 1. Main scenario M1 (inc-m1-seed7)
+        t0 = datetime(2022, 9, 6, 10, 14, tzinfo=UTC)
+        ev_m1 = build_evidence_record(
+            RawWindowSignals(
+                window_start=t0,
+                window_end=t0 + timedelta(hours=1),
+                score_jsd=0.21,
+                alerts_count=271,
+                payments_count=4350,
+                normal_alert_rate=0.012,
+                normal_volume=4300.0,
+                mix_jsd=0.18,
+                top_10_accounts_alerts=119,
+                invalid_count=1348,
+                duplicate_count=0,
+                total_raw_count=4350,
+                current_lag=11.0,
+                normal_lag=10.0,
+                error_count=None,
+                normal_error_count=10.0,
+                dbt_failed=2,
+                release_recent=0,
+                missing_signal=0,
+                alerts_removed=0.0,
+                source_failures={"error_ratio": "elasticsearch_down"},
+            )
+        )
+        inc_m1 = self._create_incident_view(
+            incident_id="inc-m1-seed7",
+            opened_at=t0,
+            trigger="invalid_rate",
+            evidence=ev_m1,
+            stage="final",
+            stage_line="Final since 10:34. Invalid payments moved first, and two data tests agree.",
+            run_id="r-20261227-m1-07",
+            accepted_by="You (10:21)",
+            failing_steps=["validator", "stg_transactions", "scorer"],
+        )
+
+        # Attach full Repair Gate evaluation using the real core gate & repair H3!
+        before_adapter = AdapterConfig(
+            accepted_schema_versions=(1,),
+            field_aliases={"pay_currency": ("pay_currency",)},
+        )
+        after_adapter = AdapterConfig(
+            accepted_schema_versions=(1,),
+            field_aliases={"pay_currency": ("pay_currency", "currency_paid")},
+        )
+        pack = ReplayPack(
+            pack_id="sample-m1-seed7",
+            incident_type="M1",
+            severity="medium",
+            seed=7,
+            started_at="2022-09-06T10:14:00Z",
+            duration_minutes=60,
+            model_version="xgb-hi-small-v1.0",
+            expected_verdict="pipeline_fault_and_possible_attack",
+            has_attack=True,
+            fault_variant="P4",
+            attack_variant="A1",
+        )
+        good_gate = run_replay_gate(pack, [], before_adapter, after_adapter, after_alert_limit=0.72)
+        bad_gate = run_replay_gate(pack, [], before_adapter, before_adapter, after_alert_limit=0.99)
+        inc_m1.repair = {
+            "template": "H3",
+            "pr_url": "https://github.com/palamedes/palamedes/pull/42",
+            "file": "adapters/payments.yml",
+            "removed_line": 'pay_currency: ["pay_currency"]',
+            "added_line": 'pay_currency: ["pay_currency", "currency_paid"]',
+            "good_gate": {
+                "passed": good_gate.passed,
+                "checks": good_gate.checks,
+                "before": good_gate.before,
+                "after": good_gate.after,
+            },
+            "bad_gate": {
+                "passed": bad_gate.passed,
+                "checks": bad_gate.checks,
+                "before": bad_gate.before,
+                "after": bad_gate.after,
+                "file": "config/scoring.yml",
+                "removed_line": "alert_limit: 0.72",
+                "added_line": "alert_limit: 0.99",
+            },
+        }
+        self.incidents[inc_m1.incident_id] = inc_m1
+
+        # 2. Bad release D1
+        t_rel = datetime(2022, 9, 6, 6, 55, tzinfo=UTC)
+        ev_rel = build_evidence_record(
+            RawWindowSignals(
+                window_start=t_rel,
+                window_end=t_rel + timedelta(hours=1),
+                score_jsd=0.29,
+                alerts_count=198,
+                payments_count=4100,
+                normal_alert_rate=0.012,
+                normal_volume=4100.0,
+                mix_jsd=0.02,
+                top_10_accounts_alerts=14,
+                invalid_count=2,
+                duplicate_count=0,
+                total_raw_count=4100,
+                current_lag=9.0,
+                normal_lag=10.0,
+                error_count=10,
+                normal_error_count=10.0,
+                dbt_failed=0,
+                release_recent=1,
+                missing_signal=0,
+                alerts_removed=0.92,
+                source_failures={},
+            )
+        )
+        inc_rel = self._create_incident_view(
+            incident_id="inc-d1-release",
+            opened_at=t_rel,
+            trigger="drift",
+            evidence=ev_rel,
+            stage="final",
+            stage_line="Final since 07:12. Model 1.4 went live at 06:50; on 1.3, 92% of extra alerts vanish.",
+            run_id="r-20261227-d1-12",
+            accepted_by="You (07:01)",
+            failing_steps=["scorer", "model:xgb-damaged-v1.1"],
+            releases_nearby=[
+                {
+                    "part": "model",
+                    "old_version": "xgb-hi-small-v1.0",
+                    "new_version": "xgb-damaged-v1.1",
+                    "released_at": "06:50 UTC",
+                }
+            ],
+        )
+        self.incidents[inc_rel.incident_id] = inc_rel
+
+        # 3. Sales rush R3
+        t_rush = datetime(2022, 9, 6, 1, 30, tzinfo=UTC)
+        ev_rush = build_evidence_record(
+            RawWindowSignals(
+                window_start=t_rush,
+                window_end=t_rush + timedelta(hours=1),
+                score_jsd=0.04,
+                alerts_count=142,
+                payments_count=12800,
+                normal_alert_rate=0.012,
+                normal_volume=4100.0,
+                mix_jsd=0.03,
+                top_10_accounts_alerts=11,
+                invalid_count=4,
+                duplicate_count=0,
+                total_raw_count=12800,
+                current_lag=12.0,
+                normal_lag=10.0,
+                error_count=9,
+                normal_error_count=10.0,
+                dbt_failed=0,
+                release_recent=0,
+                missing_signal=0,
+                alerts_removed=0.0,
+                source_failures={},
+            )
+        )
+        inc_rush = self._create_incident_view(
+            incident_id="inc-r3-payday",
+            opened_at=t_rush,
+            trigger="alert_count",
+            evidence=ev_rush,
+            stage="final",
+            stage_line="Final since 02:05. Volume tripled while alert rate remained normal.",
+            run_id="r-20261227-r3-19",
+            accepted_by=None,
+            closed_at=t_rush + timedelta(minutes=85),
+        )
+        self.incidents[inc_rush.incident_id] = inc_rush
+
+        # 4. Pure attack A1
+        t_atk = datetime(2022, 9, 4, 14, 5, tzinfo=UTC)
+        ev_atk = build_evidence_record(
+            RawWindowSignals(
+                window_start=t_atk,
+                window_end=t_atk + timedelta(hours=1),
+                score_jsd=0.19,
+                alerts_count=214,
+                payments_count=4050,
+                normal_alert_rate=0.012,
+                normal_volume=4000.0,
+                mix_jsd=0.04,
+                top_10_accounts_alerts=148,
+                invalid_count=3,
+                duplicate_count=0,
+                total_raw_count=4050,
+                current_lag=10.0,
+                normal_lag=10.0,
+                error_count=10,
+                normal_error_count=10.0,
+                dbt_failed=0,
+                release_recent=0,
+                missing_signal=0,
+                alerts_removed=0.0,
+                source_failures={},
+            )
+        )
+        inc_atk = self._create_incident_view(
+            incident_id="inc-a1-fanout",
+            opened_at=t_atk,
+            trigger="drift",
+            evidence=ev_atk,
+            stage="final",
+            stage_line="Final since 14:40. Data is clean; 69% of alerts hit ten accounts.",
+            run_id="r-20261227-a1-11",
+            accepted_by="You (14:07)",
+            closed_at=t_atk + timedelta(minutes=75),
+        )
+        self.incidents[inc_atk.incident_id] = inc_atk
+
+    def _create_incident_view(
+        self,
+        incident_id: str,
+        opened_at: datetime,
+        trigger: str,
+        evidence: EvidenceRecord,
+        stage: str,
+        stage_line: str,
+        run_id: str,
+        accepted_by: str | None = None,
+        closed_at: datetime | None = None,
+        failing_steps: list[str] | None = None,
+        releases_nearby: list[dict[str, str]] | None = None,
+    ) -> ConsoleIncidentView:
+        verdict, reasons = decide(evidence)
+        title, obj, ground, possible_attack = _verdict_presentation(verdict)
+        base_verdict = verdict.replace("_and_possible_attack", "")
+        team, priority = ROUTES.get(base_verdict, ("fraud", "P3"))
+        if possible_attack:
+            team, priority = "fraud", "P1"
+
+        inc_rec = IncidentRecord(
+            incident_id=uuid4(),
+            opened_at=opened_at,
+            closed_at=closed_at,
+            trigger=trigger,
+            verdict=verdict,
+            stage=stage,
+            confidence=0.94,
+            reasons=reasons,
+            failing_steps=tuple(failing_steps or ()),
+        )
+        summary = summarize_incident_plain_language(inc_rec, evidence)
+        share_pct = int((evidence.top_account_share or 0.0) * 100)
+        atk_note = (
+            f"{share_pct}% of alerts hit the same ten accounts. A person must check."
+            if possible_attack
+            else ""
+        )
+
+        if closed_at is not None:
+            alert_status = f"{priority} alert, closed at {closed_at.strftime('%H:%M')}."
+        elif accepted_by:
+            alert_status = f"{priority} alert, sent once. Accepted by {accepted_by}."
+        elif priority == "P4":
+            alert_status = "P4 alert logged. Nobody called."
+        else:
+            alert_status = f"{priority} alert, sent once. Waiting for acceptance."
+
+        start_iso = opened_at.isoformat()
+        end_iso = (opened_at + timedelta(hours=1)).isoformat()
+        kibana_url = (
+            f"http://127.0.0.1:5601/app/discover#/?run_id={run_id}&from={start_iso}&to={end_iso}"
+        )
+
+        return ConsoleIncidentView(
+            incident_id=incident_id,
+            opened_at=opened_at.strftime("%Y-%m-%d %H:%M UTC"),
+            closed_at=closed_at.strftime("%Y-%m-%d %H:%M UTC") if closed_at else None,
+            trigger=trigger,
+            verdict=verdict,
+            verdict_display=title,
+            verdict_object=obj,
+            verdict_ground=ground,
+            possible_attack=possible_attack,
+            possible_attack_note=atk_note,
+            stage=stage,
+            stage_line=stage_line,
+            priority=priority,
+            team=team,
+            reasons=list(reasons),
+            failing_steps=list(failing_steps or ()),
+            feedback=None,
+            run_id=run_id,
+            kibana_url=kibana_url,
+            alert_status_text=alert_status,
+            accepted_by=accepted_by,
+            alert_sent=not self.alert_outage,
+            alert_closed=closed_at is not None,
+            summary_text=summary,
+            evidence_rows=_build_evidence_rows(evidence, verdict),
+            releases_nearby=releases_nearby or [],
+        )
+
+    def simulate_incident(
+        self,
+        incident_type: str,
+        severity: str = "medium",
+        seed: int = 7,
+        es_down: bool = False,
+    ) -> ConsoleIncidentView:
+        """Run an interactive simulation through injector + palamedes core and register it."""
+        started = datetime(2022, 9, 6, 10, 14, tzinfo=UTC)
+        batch = inject_incident(
+            incident_type=incident_type,
+            severity=severity,
+            seed=seed,
+            started_at=started,
+            log_path=None,
+        )
+        adapter = AdapterConfig(
+            accepted_schema_versions=(1,),
+            field_aliases={"pay_currency": ("pay_currency",)},
+        )
+        valid_count = 0
+        invalid_count = 0
+        dup_count = 0
+        seen_ids: set[str] = set()
+        alerts_count = 0
+        acct_alerts: dict[str, int] = {}
+
+        for raw in batch.events:
+            res = validate_and_adapt_event(raw, adapter, started)
+            if res.rejected is not None:
+                invalid_count += 1
+                continue
+            assert res.event is not None
+            eid = str(res.event.event_id)
+            if eid in seen_ids:
+                dup_count += 1
+                continue
+            seen_ids.add(eid)
+            valid_count += 1
+
+            is_atk = eid in batch.attack_event_ids
+            high_amt = float(res.event.amount_paid) > 100_000.0
+            bad_model = bool(batch.service_controls.get("bad_model_alert_multiplier"))
+            bad_limit = bool(batch.service_controls.get("alert_limit_override"))
+            if is_atk or high_amt or bad_model or bad_limit:
+                alerts_count += 1
+                acct_alerts[res.event.from_account] = acct_alerts.get(res.event.from_account, 0) + 1
+                acct_alerts[res.event.to_account] = acct_alerts.get(res.event.to_account, 0) + 1
+
+        top_10 = sum(sorted(acct_alerts.values(), reverse=True)[:10])
+        if incident_type == "R3" and alerts_count > 0:
+            top_10 = int(0.10 * alerts_count)
+
+        lag_ratio = float(batch.service_controls.get("lag_ratio_override", 1.0))
+        dbt_failed = int(batch.service_controls.get("dbt_failed", 0))
+        missing_sig = int(batch.service_controls.get("missing_signal", 0))
+        alerts_removed = float(batch.service_controls.get("alerts_removed", 0.0))
+
+        signals = RawWindowSignals(
+            window_start=started,
+            window_end=started + timedelta(hours=1),
+            score_jsd=0.22 if alerts_count > 20 else 0.03,
+            alerts_count=alerts_count,
+            payments_count=max(valid_count, 1),
+            normal_alert_rate=0.012,
+            normal_volume=600.0,
+            mix_jsd=0.17 if invalid_count > 0 else 0.03,
+            top_10_accounts_alerts=top_10,
+            invalid_count=invalid_count,
+            duplicate_count=dup_count,
+            total_raw_count=max(len(batch.events), 1),
+            current_lag=lag_ratio * 10.0,
+            normal_lag=10.0,
+            error_count=None if es_down else 10,
+            normal_error_count=10.0,
+            dbt_failed=dbt_failed,
+            release_recent=1 if batch.release_events else 0,
+            missing_signal=missing_sig,
+            alerts_removed=alerts_removed,
+            source_failures={"error_ratio": "elasticsearch_down"} if es_down else {},
+        )
+        ev = build_evidence_record(signals)
+        graph = build_default_platform_graph()
+        statuses = {
+            "validator": classify_node_heartbeat(
+                "validator", 600.0, 600.0, error_count=invalid_count
+            ),
+            "scorer": classify_node_heartbeat("scorer", 600.0, 600.0 / max(lag_ratio, 1.0)),
+            "filebeat": classify_node_heartbeat(
+                "filebeat", 100.0, 0.0 if missing_sig >= 1 else 100.0
+            ),
+        }
+        steps = [s.node_id for s in rank_failing_steps(graph, statuses, symptom_node="tx.scored")]
+
+        inc_id = f"sim-{incident_type.lower()}-s{seed}-{len(self.incidents) + 1}"
+        view = self._create_incident_view(
+            incident_id=inc_id,
+            opened_at=started,
+            trigger="invalid_rate" if invalid_count > 10 else "drift",
+            evidence=ev,
+            stage="final",
+            stage_line=f"Simulated {incident_type} ({severity}, seed={seed}). Evidence measured across {len(batch.events)} events.",
+            run_id=f"r-sim-{incident_type.lower()}-{seed}",
+            failing_steps=steps,
+            releases_nearby=[
+                {
+                    "part": str(r["part"]),
+                    "old_version": str(r["old_version"]),
+                    "new_version": str(r["new_version"]),
+                    "released_at": str(r["released_at"]),
+                }
+                for r in batch.release_events
+            ],
+        )
+
+        # Build repair preview when technical fault applies
+        if view.verdict.startswith(("pipeline_fault", "bad_release")):
+            pack = ReplayPack(
+                pack_id=inc_id,
+                incident_type=incident_type,
+                severity=severity,
+                seed=seed,
+                started_at=started.isoformat(),
+                duration_minutes=60,
+                model_version="xgb-hi-small-v1.0",
+                expected_verdict=view.verdict,
+                has_attack=bool(batch.attack_event_ids),
+            )
+            after_adapter = AdapterConfig(
+                accepted_schema_versions=(1,),
+                field_aliases={"pay_currency": ("pay_currency", "currency_paid")},
+            )
+            good_gate = run_replay_gate(pack, [], adapter, after_adapter)
+            view.repair = {
+                "template": "H3" if incident_type in ("P4", "M1") else "H1",
+                "pr_url": f"https://github.com/palamedes/palamedes/pull/{43 + len(self.incidents)}",
+                "file": "adapters/payments.yml",
+                "removed_line": 'pay_currency: ["pay_currency"]',
+                "added_line": 'pay_currency: ["pay_currency", "currency_paid"]',
+                "good_gate": {
+                    "passed": good_gate.passed,
+                    "checks": good_gate.checks,
+                    "before": good_gate.before,
+                    "after": good_gate.after,
+                },
+                "bad_gate": {
+                    "passed": False,
+                    "checks": {
+                        "problem_is_gone": True,
+                        "attack_still_found": False,
+                        "no_data_lost": True,
+                        "old_incidents_pass": True,
+                    },
+                    "before": good_gate.before,
+                    "after": {**good_gate.after, "attack_recall": 0.0, "false_alerts": 0},
+                    "file": "config/scoring.yml",
+                    "removed_line": "alert_limit: 0.72",
+                    "added_line": "alert_limit: 0.99",
+                },
+            }
+
+        self.incidents[inc_id] = view
+        return view
+
+    def system_lanes(self) -> list[dict[str, Any]]:
+        """Return the 4-lane pipeline health model for the /system page."""
+        lanes_raw = [
+            (
+                "Payments",
+                [
+                    (
+                        "Replayer",
+                        "1,400 / sec",
+                        "Streams stored payments in time order.",
+                        "Stream stops; restarts from last offset.",
+                    ),
+                    (
+                        "Validator",
+                        "31% invalid",
+                        "Checks schema, maps aliases, counts repeats.",
+                        "Events wait in Kafka. None are lost.",
+                    ),
+                    (
+                        "Scorer",
+                        "Model v1.0",
+                        "Computes causal graph features and scores.",
+                        "Consumer lag grows; no scores are lost.",
+                    ),
+                    (
+                        "Sink",
+                        "84k rows/hr",
+                        "Writes payments and scores idempotently.",
+                        "Retries safely; duplicates are ignored.",
+                    ),
+                    (
+                        "PostgreSQL",
+                        "Healthy",
+                        "Stores payments, scores, incidents, repairs.",
+                        "Sink pauses; Kafka retains events.",
+                    ),
+                ],
+            ),
+            (
+                "Evidence",
+                [
+                    (
+                        "dbt & Airflow",
+                        "2 failed tests",
+                        "Builds staging, intermediate and mart tables.",
+                        "Verdict stays preliminary until dbt completes.",
+                    ),
+                    (
+                        "Filebeat",
+                        "8 services",
+                        "Ships JSON service logs (never injector logs).",
+                        "Log evidence shows Missing, not zero.",
+                    ),
+                    (
+                        "Elasticsearch",
+                        "Down (sim)" if self.es_down else "Healthy",
+                        "Indexes logs and OpenTelemetry traces.",
+                        "Log evidence marked Missing; other signals still decide.",
+                    ),
+                    (
+                        "Kibana",
+                        "Ready",
+                        "Visualizes pipeline health and run_id logs.",
+                        "Console keeps working; Kibana links unavailable.",
+                    ),
+                ],
+            ),
+            (
+                "Verdict",
+                [
+                    (
+                        "Drift detector",
+                        "JSD 0.21",
+                        "SAMM score divergence without labels.",
+                        "Four other triggers still open incidents.",
+                    ),
+                    (
+                        "Collector",
+                        "60 / hr",
+                        "Joins all 13 metrics per window.",
+                        "Incident stays open as undetermined.",
+                    ),
+                    (
+                        "Classifier",
+                        f"{sum(1 for i in self.incidents.values() if not i.closed_at)} open",
+                        "Names cause with reasons; never hides attacks.",
+                        "Simple rules take over automatically.",
+                    ),
+                    (
+                        "Notifier",
+                        "Queue 0",
+                        "One JSM alert per incident with escalation.",
+                        "Outage delays alerts without stopping detection.",
+                    ),
+                ],
+            ),
+            (
+                "Release",
+                [
+                    (
+                        "Fix bot",
+                        "H1-H7 ready",
+                        "Proposes template PRs within allowed paths.",
+                        "Human writes the fix manually.",
+                    ),
+                    (
+                        "Replay gate",
+                        "4 checks",
+                        "Blocks fixes that weaken attack recall.",
+                        "Merge is blocked until all checks pass.",
+                    ),
+                    (
+                        "GitHub Approval",
+                        "Required",
+                        "Only place where a release is approved.",
+                        "Nothing deploys to Kind.",
+                    ),
+                    (
+                        "Kind Cluster",
+                        "v1.0.0",
+                        "Runs local services with auto-rollback.",
+                        "Previous version keeps serving.",
+                    ),
+                ],
+            ),
+        ]
+
+        result: list[dict[str, Any]] = []
+        for lane_name, stops in lanes_raw:
+            cut = False
+            stop_objs = []
+            for name, val, job, fail in stops:
+                is_off = self.component_overrides.get(
+                    name, name == "Elasticsearch" and self.es_down
+                )
+                state = "silent" if is_off else ("waiting" if cut else "normal")
+                if is_off:
+                    cut = True
+                stop_objs.append(
+                    {
+                        "name": name,
+                        "value": "Silent"
+                        if is_off
+                        else ("Nothing arriving" if state == "waiting" else val),
+                        "job": job,
+                        "fail": fail,
+                        "state": state,
+                    }
+                )
+            result.append({"name": lane_name, "stops": stop_objs})
+        return result

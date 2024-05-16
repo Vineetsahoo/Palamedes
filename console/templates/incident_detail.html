@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% set active_nav = "incidents" %}
+{% block title %}{{ incident.verdict_display }} — Palamedes Console{% endblock %}
+
+{% block content %}
+<section class="verdict-band">
+  <div class="verdict-panel ground-{{ incident.verdict_ground }} {% if incident.verdict_ground in ['ink', 'red'] %}on-dark{% endif %}">
+    <img src="/assets/objects/{{ incident.verdict_object }}" alt="" class="verdict-art">
+    <h1 data-testid="verdict" class="verdict-title">
+      {% if incident.possible_attack and incident.verdict_display == "PIPELINE FAULT" %}Pipeline fault and possible attack{% elif incident.possible_attack and incident.verdict_display == "BAD RELEASE" %}Bad release and possible attack{% else %}{{ incident.verdict.replace("_", " ") | capitalize }}{% endif %}
+    </h1>
+    <p style="margin: 14px 0 0; position: relative; z-index: 2; max-width: 58ch;">
+      {{ incident.summary_text }}
+    </p>
+  </div>
+
+  {% if incident.possible_attack %}
+  <div data-testid="possible-attack" class="possible-attack-panel on-red">
+    <img src="/assets/objects/king.webp" alt="" class="possible-attack-art">
+    <h2>POSSIBLE<br>ATTACK</h2>
+    <p>{{ incident.possible_attack_note }}</p>
+  </div>
+  {% endif %}
+</section>
+
+<p data-testid="stage" class="stage-line">{{ incident.stage_line }}</p>
+
+{% if incident.failing_steps %}
+<section style="padding: 16px var(--s5); border-bottom: var(--line); display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
+  <strong style="font-size: 1rem;">Ranked failing steps:</strong>
+  {% for step in incident.failing_steps %}
+  <span style="padding: 4px 12px; border: 1px solid var(--ink); font-size: 0.95rem;">{{ loop.index }}. {{ step }}</span>
+  {% endfor %}
+  {% for rel in incident.releases_nearby %}
+  <span style="padding: 4px 12px; background: var(--blue); color: var(--bone); font-size: 0.95rem;">Release {{ rel.part }}: {{ rel.old_version }} -&gt; {{ rel.new_version }} ({{ rel.released_at }})</span>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section aria-label="Evidence" class="evidence-wrap">
+  <table class="evidence-table" data-testid="evidence-table">
+    <thead>
+      <tr>
+        <th scope="col" style="width: 22%;">Signal</th>
+        <th scope="col" style="width: 50%;">Shared timeline (event time)</th>
+        <th scope="col" style="width: 15%; text-align: right;">Now</th>
+        <th scope="col" style="width: 13%; text-align: right;">Normal</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in incident.evidence_rows %}
+      <tr>
+        <th scope="row">
+          <div>{{ row.label }}</div>
+          <div style="font-size: 0.95rem; font-weight: 400; color: var(--ink-soft);">{{ row.source }}</div>
+        </th>
+        <td class="evidence-chart-cell">
+          {% if row.is_missing %}
+          <span style="color: var(--ink-soft);">{{ row.missing_reason or "Signal did not answer" }}</span>
+          {% else %}
+          <div style="position: relative;">
+            <svg aria-hidden="true" viewBox="0 0 600 56" preserveAspectRatio="none" style="display: block; width: 100%; height: 56px;">
+              <path
+                d="{% for val in row.series %}{% if loop.first %}M{% else %} L{% endif %}{{ (loop.index0 * 10) }} {{ (52 - val * 44) | round(1) }}{% endfor %}"
+                fill="none"
+                stroke="{% if row.points_to_attack %}#C8151C{% else %}#0E0C0C{% endif %}"
+                stroke-width="{% if row.first_mover %}5{% else %}3.5{% endif %}"
+                vector-effect="non-scaling-stroke"
+                stroke-linejoin="round" />
+            </svg>
+            {% if row.first_mover %}
+            <span class="first-mover-tag" style="position: absolute; top: 0; left: 22%;">First, {{ row.changed_at }}</span>
+            {% elif row.changed_at %}
+            <span style="position: absolute; top: 0; left: 34%; font-size: 0.9rem; color: var(--ink);">{{ row.changed_at }}</span>
+            {% endif %}
+          </div>
+          {% endif %}
+        </td>
+        <td class="evidence-value {% if row.is_missing %}is-missing{% elif row.points_to_attack %}is-attack{% endif %}">
+          {{ row.now_display }}
+        </td>
+        <td class="evidence-normal">{{ row.normal_display }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="actions-bar">
+  <p data-testid="alert-status" id="alert-status-text" style="margin: 0; flex: 1 1 320px;">{{ incident.alert_status_text }}</p>
+  <button type="button" class="btn" id="btn-feedback-wrong">Mark verdict wrong</button>
+  <button type="button" class="btn" id="btn-feedback-right">Mark verdict right</button>
+  <button type="button" class="btn" id="btn-accept-alert">Accept alert</button>
+  {% if not incident.closed_at %}
+  <button type="button" class="btn" id="btn-close-incident">Close incident</button>
+  {% endif %}
+  <a class="btn" href="{{ incident.kibana_url }}" target="_blank" rel="noopener">Open logs in Kibana</a>
+  {% if incident.repair %}
+  <a class="btn btn-replay" href="/incidents/{{ incident.incident_id }}/repair">Review the replay</a>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const incidentId = {{ incident.incident_id | tojson }};
+const alertEl = document.getElementById("alert-status-text");
+const stageEl = document.querySelector('[data-testid="stage"]');
+
+document.getElementById("btn-feedback-wrong")?.addEventListener("click", async () => {
+  await fetch(`/api/incidents/${incidentId}/feedback`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ feedback: "wrong" }),
+  });
+  alertEl.textContent = "Feedback saved: marked wrong.";
+});
+
+document.getElementById("btn-feedback-right")?.addEventListener("click", async () => {
+  await fetch(`/api/incidents/${incidentId}/feedback`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ feedback: "right" }),
+  });
+  alertEl.textContent = "Feedback saved: marked right.";
+});
+
+document.getElementById("btn-accept-alert")?.addEventListener("click", async () => {
+  const resp = await fetch(`/api/incidents/${incidentId}/accept`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ accepted_by: "You" }),
+  });
+  if (resp.ok) {
+    const data = await resp.json();
+    alertEl.textContent = `Alert accepted by ${data.accepted_by}.`;
+  }
+});
+
+document.getElementById("btn-close-incident")?.addEventListener("click", async () => {
+  const resp = await fetch(`/api/incidents/${incidentId}/close`, { method: "POST" });
+  if (resp.ok) {
+    const data = await resp.json();
+    alertEl.textContent = `Incident and alert closed at ${data.closed_at}.`;
+  }
+});
+
+// Live update polling without reloading the page or moving buttons
+setInterval(async () => {
+  try {
+    const resp = await fetch(`/api/incidents/${incidentId}`);
+    if (!resp.ok) return;
+    const data = await resp.json();
+    if (stageEl && data.stage_line) stageEl.textContent = data.stage_line;
+    if (alertEl && data.alert_status_text) alertEl.textContent = data.alert_status_text;
+  } catch (_) {}
+}, 4000);
+</script>
+{% endblock %}
