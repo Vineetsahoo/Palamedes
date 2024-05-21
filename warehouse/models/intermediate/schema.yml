@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: int_account_hour
+    description: "Hourly incoming and outgoing volume and counterparty counts per account."
+    columns:
+      - name: account_hour_key
+        description: "Deterministic surrogate key of account_id and hour_start."
+        tests:
+          - unique
+          - not_null
+      - name: account_id
+        tests:
+          - not_null
+      - name: hour_start
+        tests:
+          - not_null

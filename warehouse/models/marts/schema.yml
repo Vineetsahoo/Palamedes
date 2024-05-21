@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: mart_hourly_health
+    description: "Hourly payment volume, broken field counts, and latest-revision alert rates."
+    columns:
+      - name: hour_start
+        description: "Hour bucket in simulated UTC event_time."
+        tests:
+          - unique
+          - not_null
+      - name: payment_count
+        tests:
+          - not_null
+
+  - name: mart_incident_timeline
+    description: "Incidents joined with releases occurring in the two hours prior."
+    columns:
+      - name: incident_id
+        description: "Unique incident identifier."
+        tests:
+          - unique
+          - not_null
+      - name: verdict
+        tests:
+          - not_null

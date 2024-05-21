@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  - name: stg_transactions
+    description: "Staging view casting and normalizing raw payment events without filtering."
+    columns:
+      - name: event_id
+        description: "Unique payment identifier."
+        tests:
+          - unique
+          - not_null
+      - name: event_time
+        description: "Simulated UTC payment timestamp."
+        tests:
+          - not_null
+      - name: pay_currency
+        description: "Currency used by sender."
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - "US Dollar"
+                - "Euro"
+                - "UK Pound"
+                - "Swiss Franc"
+                - "Yen"
+                - "Yuan"
+                - "Rupee"
+                - "Real"
+                - "Australian Dollar"
+                - "Canadian Dollar"
+                - "Bitcoin"
+                - "Mexican Peso"
+                - "Saudi Riyal"
+                - "Ruble"
+                - "Shekel"
+      - name: pay_format
+        description: "Payment rail format."
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - "Cheque"
+                - "Wire"
+                - "ACH"
+                - "Credit Card"
+                - "Cash"
+                - "Bitcoin"
+                - "Reinvestment"
