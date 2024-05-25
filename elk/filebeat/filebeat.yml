@@ -1,0 +1,23 @@
+# Filebeat configuration: ships service JSON logs to Kafka ops.logs.
+# Injector logs (logs/injector*.log) are explicitly excluded to prevent answer leakage.
+filebeat.inputs:
+  - type: filestream
+    id: palamedes-service-logs
+    enabled: true
+    paths:
+      - /var/log/palamedes/*.jsonl
+    exclude_files:
+      - ".*injector.*"
+    parsers:
+      - ndjson:
+          keys_under_root: true
+          overwrite_keys: true
+          add_error_key: true
+
+output.kafka:
+  hosts: ["kafka:9092"]
+  topic: "ops.logs"
+  required_acks: 1
+  compression: gzip
+
+logging.level: warning

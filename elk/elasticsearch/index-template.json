@@ -1,0 +1,30 @@
+{
+  "index_patterns": ["palamedes-logs-*"],
+  "priority": 200,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "index.lifecycle.name": "palamedes-logs-ilm",
+      "index.lifecycle.rollover_alias": "palamedes-logs"
+    },
+    "mappings": {
+      "dynamic": "strict",
+      "properties": {
+        "@timestamp": { "type": "date" },
+        "ts": { "type": "date" },
+        "event_time": { "type": "date" },
+        "service": { "type": "keyword" },
+        "level": { "type": "keyword" },
+        "run_id": { "type": "keyword" },
+        "event_type": { "type": "keyword" },
+        "message": { "type": "text" },
+        "field": { "type": "keyword" },
+        "trace_id": { "type": "keyword" },
+        "incident_id": { "type": "keyword" },
+        "count": { "type": "long" },
+        "latency_ms": { "type": "float" }
+      }
+    }
+  }
+}

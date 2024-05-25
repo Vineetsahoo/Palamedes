@@ -1,0 +1,16 @@
+{
+  "size": 0,
+  "query": {
+    "bool": {
+      "filter": [
+        { "term": { "level": "ERROR" } },
+        { "range": { "ts": { "gte": "WINDOW_START", "lte": "WINDOW_END" } } }
+      ]
+    }
+  },
+  "aggs": {
+    "errors_per_service": {
+      "terms": { "field": "service", "size": 50 }
+    }
+  }
+}
