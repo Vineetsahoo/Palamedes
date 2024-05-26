@@ -1,0 +1,11 @@
+{
+  "pack_id": "sample-d1-bad-model",
+  "incident_type": "D1",
+  "severity": "medium",
+  "seed": 23,
+  "started_at": "2022-09-06T06:55:00Z",
+  "duration_minutes": 60,
+  "model_version": "xgb-damaged-v1.1",
+  "expected_verdict": "bad_release",
+  "has_attack": false
+}

@@ -1,0 +1,11 @@
+{
+  "pack_id": "sample-r3-payday",
+  "incident_type": "R3",
+  "severity": "medium",
+  "seed": 19,
+  "started_at": "2022-09-06T01:30:00Z",
+  "duration_minutes": 60,
+  "model_version": "xgb-hi-small-v1.0",
+  "expected_verdict": "sales_rush",
+  "has_attack": false
+}

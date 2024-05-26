@@ -1,0 +1,13 @@
+{
+  "pack_id": "sample-m1-seed7",
+  "incident_type": "M1",
+  "severity": "medium",
+  "seed": 7,
+  "started_at": "2022-09-06T10:14:00Z",
+  "duration_minutes": 60,
+  "model_version": "xgb-hi-small-v1.0",
+  "expected_verdict": "pipeline_fault_and_possible_attack",
+  "has_attack": true,
+  "fault_variant": "P4",
+  "attack_variant": "A1"
+}

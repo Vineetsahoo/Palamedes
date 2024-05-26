@@ -1,0 +1,11 @@
+{
+  "pack_id": "sample-a1-fanout",
+  "incident_type": "A1",
+  "severity": "medium",
+  "seed": 11,
+  "started_at": "2022-09-04T14:05:00Z",
+  "duration_minutes": 60,
+  "model_version": "xgb-hi-small-v1.0",
+  "expected_verdict": "attack",
+  "has_attack": true
+}
