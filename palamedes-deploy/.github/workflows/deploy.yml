@@ -1,0 +1,32 @@
+name: "deploy"
+
+"on":
+  repository_dispatch:
+    types: ["deploy"]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-to-kind:
+    name: "Apply to local Kind cluster with automatic rollback"
+    runs-on: self-hosted
+    timeout-minutes: 10
+    steps:
+      - name: "Checkout deploy repository"
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: "Apply Kubernetes manifests and verify smoke test"
+        env:
+          IMAGE_DIGEST: "${{ github.event.client_payload.digest }}"
+          COMMIT_SHA: "${{ github.event.client_payload.commit }}"
+        run: |
+          kubectl apply -k overlays/local
+          if ! kubectl rollout status deployment/local-palamedes-console -n palamedes --timeout=120s; then
+            kubectl rollout undo deployment/local-palamedes-console -n palamedes
+            exit 1
+          fi
+          python ../palamedes/scripts/smoke_test.py || {
+            kubectl rollout undo deployment/local-palamedes-console -n palamedes
+            exit 1
+          }

@@ -1,0 +1,47 @@
+# Chaos Mesh experiments (Stage 19): kill scorer, slow network, fill memory
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: kill-scorer
+  namespace: palamedes
+spec:
+  action: pod-kill
+  mode: one
+  selector:
+    namespaces: ["palamedes"]
+    labelSelectors:
+      app: palamedes-scorer
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: slow-kafka-network
+  namespace: palamedes
+spec:
+  action: delay
+  mode: one
+  selector:
+    namespaces: ["palamedes"]
+    labelSelectors:
+      app: palamedes-scorer
+  delay:
+    latency: "250ms"
+    jitter: "50ms"
+  duration: "3m"
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: memory-stress-validator
+  namespace: palamedes
+spec:
+  mode: one
+  selector:
+    namespaces: ["palamedes"]
+    labelSelectors:
+      app: palamedes-validator
+  stressors:
+    memory:
+      workers: 1
+      size: "192MB"
+  duration: "3m"
