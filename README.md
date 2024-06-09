@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/elements/logo-ink.svg" alt="Palamedes logo" width="96" height="96">
+  <img src="assets/elements/palamedes-logo.jpg" alt="Palamedes logo" width="320">
   <h1>Palamedes</h1>
   <p><strong>Look twice at fraud alert spikes.</strong><br>Detect, explain, and safely repair a streaming payments pipeline without hiding a live attack.</p>
   <p>
