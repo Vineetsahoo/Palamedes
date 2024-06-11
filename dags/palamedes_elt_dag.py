@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
 import json
 import os
-from pathlib import Path
 import subprocess
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 try:
     from airflow import DAG
@@ -42,8 +42,8 @@ def run_dbt_and_store_results(run_id: str | None = None) -> dict[str, object]:
     evidence_out = DBT_PROJECT_DIR / "target" / "latest_dbt_evidence.json"
     evidence_out.parent.mkdir(parents=True, exist_ok=True)
     record = {
-        "run_id": run_id or f"dbt-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}",
-        "executed_at": datetime.now(timezone.utc).isoformat(),
+        "run_id": run_id or f"dbt-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}",
+        "executed_at": datetime.now(UTC).isoformat(),
         "status": "fail" if (proc.returncode != 0 or failed_count > 0) else "pass",
         "failed_count": failed_count,
         "returncode": proc.returncode,
@@ -66,7 +66,7 @@ if DAG is not None and PythonOperator is not None:
         default_args=default_args,
         description="Build dbt warehouse layers and store test results as pipeline evidence",
         schedule=timedelta(minutes=5),
-        start_date=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        start_date=datetime(2026, 1, 1, tzinfo=UTC),
         catchup=False,
         tags=["palamedes", "elt"],
     ) as dag:
