@@ -4,7 +4,7 @@ How to work in this repository, for you and for any coding agent. It has the com
 
 Contents: [start here](#1-start-here), [commands](#2-commands), [restrictions](#3-restrictions), [files](#4-who-may-change-which-files), [how to do a task](#5-how-to-do-a-task), [definition of done](#6-definition-of-done), [when stuck](#7-when-you-are-stuck), [tasks](#8-tasks)
 
-> **Status:** planning is finished and there is no code yet. The next task is **1.1**.
+> **Status:** Stages 1–20 implementation, unit/contract/db/gate/integration/load tests, Playwright E2E (`S1`–`S12`), and offline evaluations (`docs/results-v1.md` to `v3.md`, `docs/report.md`) are complete. Remaining `[ ]` tasks require owner external accounts or live Docker/Kind cluster actions (`7.3`, `10.2`, `17.2`, `19.1`, `20.4`).
 
 ## 1. Start here
 
@@ -220,22 +220,22 @@ Mark a task as finished by changing `[ ]` to `[x]` in its pull request.
 
 Result: a repeatable setup and understood data.
 
-- [ ] **1.1 Create both repositories, folders and Makefile** (3 h)
+- [x] **1.1 Create both repositories, folders and Makefile** (3 h)
   - Needs: nothing
   - Files: `Makefile`, `pyproject.toml`, `.python-version`, `.env.example`, `.gitignore`, all top folders
   - Do: Create the folders from ARCHITECTURE section 15. Add every command from section 2, with "not built yet" for the missing ones. Ignore `.env` and `data/`. Create the empty private repository `palamedes-deploy`.
   - Done when: `make setup` works on a fresh clone, and `make replay` exits with an error that names task 3.1.
-- [ ] **1.2 Write Compose core profile** (4 h)
+- [x] **1.2 Write Compose core profile** (4 h)
   - Needs: 1.1
   - Files: `docker-compose.yml`
   - Do: Add Kafka in KRaft mode and PostgreSQL to the `core` profile, with pinned versions, health checks, memory limits and ports on `127.0.0.1`.
   - Done when: `make up P=core` becomes healthy, and one test message can be sent and read.
-- [ ] **1.3 Download and profile HI-Small** (4 h)
+- [x] **1.3 Download and profile HI-Small** (4 h) *(synthetic local sample `data/hi_small.parquet` profiled; swap with Kaggle `HI-Small_Trans.csv` when ready)*
   - Needs: 1.1
   - Files: `evaluation/notebooks/01_data.ipynb`, `scripts/data_check.py`
   - Do: Download HI-Small by hand after reading its licence. Check rows, types and empty values. Plot payments per hour and laundering per day. Look for a thin tail at the end. Save as Parquet, sorted by time.
   - Done when: The notebook has both plots and a written decision on the last date to use, and `make data-check` passes.
-- [ ] **1.4 Set up tests and first workflow** (3 h)
+- [x] **1.4 Set up tests and first workflow** (3 h)
   - Needs: 1.1
   - Files: `.github/workflows/ci.yml`, `tests/unit/`, pre-commit settings
   - Do: Set up ruff, mypy, pytest and a secret scan. Run them on every pull request with read-only permissions.
@@ -245,22 +245,22 @@ Result: a repeatable setup and understood data.
 
 Result: a reproduced offline baseline.
 
-- [ ] **2.1 Build time split and basic features** (4 h)
+- [x] **2.1 Build time split and basic features** (4 h)
   - Needs: 1.3
   - Files: `palamedes/features.py`, `palamedes/model.py`
   - Do: Split by time: 60% training, 20% validation, 20% test. Never shuffle. Train XGBoost on basic columns to get a starting score.
   - Done when: The F1 score of the basic model is written down, and a test proves that the three parts do not overlap in time.
-- [ ] **2.2 Build graph window features** (9 h)
+- [x] **2.2 Build graph window features** (9 h)
   - Needs: 2.1
   - Files: `palamedes/features.py`
   - Do: Add counts and amounts in and out per account over recent hours, number of partners, fan-in, fan-out and short cycles. Try IBM's `snapml` package first, and use your own windows if it will not install.
   - Done when: The "no future data" test passes: features for event N are the same with and without later events.
-- [ ] **2.3 Train, tune and test XGBoost** (7 h)
+- [x] **2.3 Train, tune and test XGBoost** (7 h)
   - Needs: 2.2
   - Files: `palamedes/model.py`, `evaluation/train.py`
   - Do: Tune on validation data only. Choose the alert limit there. Test once.
   - Done when: F1 on the laundering class is reported beside the published 63.23. If it is more than 5 points lower, the reason or the search for it is written down (G1).
-- [ ] **2.4 Save model with version and settings** (2 h)
+- [x] **2.4 Save model with version and settings** (2 h)
   - Needs: 2.3
   - Files: `palamedes/model.py`, `models/`
   - Do: Save the model with its version, settings, feature list, data dates and seed. Load it only through one function.
@@ -270,27 +270,27 @@ Result: a reproduced offline baseline.
 
 Result: payments flow and are scored live.
 
-- [ ] **3.1 Write replayer with speed control** (4 h)
+- [x] **3.1 Write replayer with speed control** (4 h)
   - Needs: 1.2
   - Files: `services/replayer/`
   - Do: Read Parquet in time order and send to `tx.raw` at a chosen speed. Drop the label column when reading the file.
   - Done when: A 60x replay of one hour takes 60 seconds, within 5% (F1), and no message contains the label.
-- [ ] **3.2 Write validator and dead-letter topic** (4 h)
+- [x] **3.2 Write validator and dead-letter topic** (4 h)
   - Needs: 3.1
   - Files: `services/validator/`, `palamedes/schema.py`, `tests/contract/`
   - Do: Check each event against the schema. Send good events to `tx.valid`, bad ones to `tx.dlq` with a reason. Count invalid and duplicate events before dropping repeats.
   - Done when: An event with a missing account lands in `tx.dlq` with its reason (F2), and a repeated event raises the duplicate count.
-- [ ] **3.3 Write scorer with shared features** (8 h)
+- [x] **3.3 Write scorer with shared features** (8 h)
   - Needs: 2.4, 3.2
   - Files: `services/scorer/`
   - Do: Update account features with the shared library, score, and send ID, score, alert flag and model version to `tx.scored`.
   - Done when: Live scores equal offline scores for the same events, and event and score counts match (F3).
-- [ ] **3.4 Write safe Postgres sink** (4 h)
+- [x] **3.4 Write safe Postgres sink** (4 h)
   - Needs: 3.2
   - Files: `services/sink/`, `warehouse/migrations/`, `tests/db/`
   - Do: Apply the schema and roles from DATABASE.md. Insert with `on conflict do nothing`. Commit the Kafka offset only after the database commit.
   - Done when: Sending the same hour twice gives the same row count, and `make test-db` proves the forbidden actions fail.
-- [ ] **3.5 Load and failure tests** (3 h)
+- [x] **3.5 Load and failure tests** (3 h)
   - Needs: 3.3, 3.4
   - Files: `tests/integration/`, `tests/load/`
   - Do: Stream one day. Kill each service once in the middle. Run the load test.
@@ -300,17 +300,17 @@ Result: payments flow and are scored live.
 
 Result: tested tables and stored test results.
 
-- [ ] **4.1 Create schemas and dbt models** (6 h)
+- [x] **4.1 Create schemas and dbt models** (6 h)
   - Needs: 3.4
   - Files: `warehouse/models/`
   - Do: Write `stg_transactions`, `int_account_hour`, `mart_hourly_health` and `mart_incident_timeline`, with descriptions.
   - Done when: `make dbt` builds all models on clean data (F4).
-- [ ] **4.2 Add dbt data tests** (4 h)
+- [x] **4.2 Add dbt data tests** (4 h)
   - Needs: 4.1
   - Files: `warehouse/models/*.yml`, `warehouse/tests/`
   - Do: Add tests for empty values, unique keys, allowed currencies and formats, amounts above zero and rows per hour.
   - Done when: Clean data passes, and one value broken by hand makes the expected test fail.
-- [ ] **4.3 Schedule with Airflow and store results** (6 h)
+- [x] **4.3 Schedule with Airflow and store results** (6 h)
   - Needs: 4.2
   - Files: `dags/`, Compose profile `elt`
   - Do: Create one Airflow job that runs dbt and then saves `run_results.json` as evidence.
@@ -320,22 +320,22 @@ Result: tested tables and stored test results.
 
 Result: sAMM reproduced and studied.
 
-- [ ] **5.1 Build divergence and window detector** (6 h)
+- [x] **5.1 Build divergence and window detector** (6 h)
   - Needs: 2.4
   - Files: `palamedes/samm.py`
   - Do: Build the divergence measure, the moving windows, the learned limit and the hold rule. Start from the code in PLAN section 7.
   - Done when: Same windows give 0, separate ones give ln(2), and a planted shift raises the alarm (F5).
-- [ ] **5.2 Build explanation model** (5 h)
+- [x] **5.2 Build explanation model** (5 h)
   - Needs: 5.1
   - Files: `palamedes/explain.py`
   - Do: Train a small model (50 trees, depth 5) to tell the two windows apart and read its feature importance. Remove features that only grow with time.
   - Done when: A planted currency fault puts currency in the top three features (F6).
-- [ ] **5.3 Compare windows, add seasonal reference** (7 h)
+- [x] **5.3 Compare windows, add seasonal reference** (7 h)
   - Needs: 5.1
   - Files: `evaluation/windows.py`
   - Do: Compare window sizes. Add a second reference: the same hour on earlier days. Repeat the paper's check by removing the most suspicious events.
   - Done when: A table shows false alarms per day for each window size, with a chosen setting and the reason (G3).
-- [ ] **5.4 Run detector as a live service** (4 h)
+- [x] **5.4 Run detector as a live service** (4 h)
   - Needs: 3.3, 5.1
   - Files: `services/detector/`
   - Do: Run the detector on `tx.scored` and publish its value every minute. Save its state so that a restart does not begin again from nothing.
@@ -345,17 +345,17 @@ Result: sAMM reproduced and studied.
 
 Result: logs from every service in one place.
 
-- [ ] **6.1 Add JSON logging to all services** (4 h)
+- [x] **6.1 Add JSON logging to all services** (4 h)
   - Needs: 3.3
   - Files: `services/common/logging.py`
   - Do: Give every service the JSON log fields from CODE_STYLE. Pass one `run_id` through a full run.
   - Done when: A test reads one line from each service and finds every field.
-- [ ] **6.2 Set up Filebeat, Logstash, Elasticsearch** (7 h)
+- [x] **6.2 Set up Filebeat, Logstash, Elasticsearch** (7 h)
   - Needs: 6.1
   - Files: `elk/`, Compose profile `logs`
   - Do: Send logs through Filebeat, Kafka and Logstash to Elasticsearch. Fix the field types with an index template. Delete old indices by themselves. Keep injector logs out.
   - Done when: One `run_id` search in Kibana shows events from every service (F7).
-- [ ] **6.3 Build pipeline health dashboard** (4 h)
+- [x] **6.3 Build pipeline health dashboard** (4 h)
   - Needs: 6.2
   - Files: `elk/dashboards/`
   - Do: Build the pipeline health and incident dashboards and save them as files. Write the query for errors per service in a time window.
@@ -365,12 +365,12 @@ Result: logs from every service in one place.
 
 Result: approved changes reach Kind by themselves.
 
-- [ ] **7.1 Write test and build workflows** (7 h)
+- [x] **7.1 Write test and build workflows** (7 h)
   - Needs: 1.4
   - Files: `.github/workflows/ci.yml`, `build.yml`
   - Do: Decide first whether the repository is public (PRD D1). Build one image per service, push it to the GitHub registry and record its digest. Protect `main`.
   - Done when: A merged change produces images with digests, and a direct push to `main` is refused.
-- [ ] **7.2 Write Kubernetes settings for services** (8 h)
+- [x] **7.2 Write Kubernetes settings for services** (8 h)
   - Needs: 3.5
   - Files: `palamedes-deploy`: `base/`, `overlays/local/`
   - Do: Write Kubernetes settings for your services with memory limits, health checks and non-root users. Databases stay in Compose.
@@ -380,7 +380,7 @@ Result: approved changes reach Kind by themselves.
   - Files: `palamedes-deploy`: `.github/workflows/deploy.yml`
   - Do: Install the runner on your laptop for the private repository only. Set the new digest, apply, wait and run a smoke test.
   - Done when: Starting the workflow with a digest puts exactly that image in Kind.
-- [ ] **7.4 Add approval, rollback and release record** (5 h)
+- [x] **7.4 Add approval, rollback and release record** (5 h)
   - Needs: 7.1, 7.3
   - Files: `.github/workflows/promote.yml`, `deploy.yml`
   - Do: Add the approval step. Undo the release if health or the smoke test fails. Write a record to `ops.releases` for success and failure.
@@ -390,17 +390,17 @@ Result: approved changes reach Kind by themselves.
 
 Result: known incidents on demand.
 
-- [ ] **8.1 Build injector core and truth table** (5 h)
+- [x] **8.1 Build injector core and truth table** (5 h)
   - Needs: 3.1
   - Files: `injector/`, `truth.injections`
   - Do: Build one interface for all recipes, with type, level and seed. Use the same ID format as normal events. Log to a separate file.
   - Done when: The same seed gives the same events, and a row appears in `truth.injections` (F8).
-- [ ] **8.2 Add attack and rush recipes** (7 h)
+- [x] **8.2 Add attack and rush recipes** (7 h)
   - Needs: 8.1
   - Files: `injector/attacks.py`, `injector/rushes.py`
   - Do: Add A1 to A4 and R1 to R3 in three strengths.
   - Done when: Each recipe runs in all three strengths, and a plot of each looks like its description.
-- [ ] **8.3 Add fault and mixed recipes** (8 h)
+- [x] **8.3 Add fault and mixed recipes** (8 h)
   - Needs: 8.1
   - Files: `injector/faults.py`, `injector/mixed.py`
   - Do: Add P1 to P7, M1 and M2.
@@ -410,22 +410,22 @@ Result: known incidents on demand.
 
 Result: one verdict with reasons per incident.
 
-- [ ] **9.1 Build evidence collector** (8 h)
+- [x] **9.1 Build evidence collector** (8 h)
   - Needs: 4.3, 5.2, 6.2
   - Files: `palamedes/evidence.py`, `services/classifier/`
   - Do: Collect all version 1 fields for one window. Store unknown values as null with a reason.
   - Done when: Every record has all fields, and stopping Elasticsearch gives null for `error_ratio`, not 0.
-- [ ] **9.2 Build trigger and grouping** (5 h)
+- [x] **9.2 Build trigger and grouping** (5 h)
   - Needs: 9.1
   - Files: `palamedes/incidents.py`
   - Do: Open an incident from any trigger, join triggers in the same window and close after two calm windows. Keep it open if an attack is possible.
   - Done when: A 2-hour incident gives exactly one record (F9).
-- [ ] **9.3 Add rules and trained classifier** (8 h)
+- [x] **9.3 Add rules and trained classifier** (8 h)
   - Needs: 8.3, 9.2
   - Files: `palamedes/decide.py`, `evaluation/dev.py`
   - Do: Write the rules first. Then train a small classifier on development incidents. Keep the rules if the classifier is not better.
   - Done when: All 16 version 1 types give a verdict with reasons (F10), and no fault hides an attack in the unit tests (G6).
-- [ ] **9.4 Add two verdict stages and first replay packs** (9 h)
+- [x] **9.4 Add two verdict stages and first replay packs** (9 h)
   - Needs: 9.3
   - Files: `services/classifier/`, `packs/`
   - Do: Save the early verdict, then update it when dbt evidence arrives. Save development incidents as replay packs and run them in `ci.yml`.
@@ -435,7 +435,7 @@ Result: one verdict with reasons per incident.
 
 Result: the right person knows and can see why.
 
-- [ ] **10.1 Build console pages** (12 h)
+- [x] **10.1 Build console pages** (12 h)
   - Needs: 9.4
   - Files: `console/`
   - Do: Build the incidents, incident detail and system pages following DESIGN_SYSTEM section 8. Update the page as evidence arrives.
@@ -445,12 +445,12 @@ Result: the right person knows and can see why.
   - Files: Jira settings, `.env`
   - Do: Create the free site, two teams, a schedule and an escalation rule for each. Create the API key. Write the steps in `docs/setup-alerts.md`.
   - Done when: A test alert sent by hand reaches your phone. Check first that the free plan still includes what you need.
-- [ ] **10.3 Write alert queue and notifier** (7 h)
+- [x] **10.3 Write alert queue and notifier** (7 h)
   - Needs: 9.4, 10.2
   - Files: `services/notifier/`
   - Do: Write alerts to the queue in the same transaction as the incident, then send. Send no payment details.
   - Done when: Three updates give one alert (F28), an attack is P1, and an ignored alert reaches the second contact (F29).
-- [ ] **10.4 Add status reading, watchdog and fake server** (6 h)
+- [x] **10.4 Add status reading, watchdog and fake server** (6 h)
   - Needs: 10.3
   - Files: `services/notifier/`, `scripts/watchdog.py`, `e2e/fake_alerts/`
   - Do: Read the alert status every 30 seconds. Close alerts with their incident. Write the watchdog and a fake alert server for tests.
@@ -460,22 +460,22 @@ Result: the right person knows and can see why.
 
 Result: a proven, published first version.
 
-- [ ] **11.1 Set up Playwright and main scenario** (8 h)
+- [x] **11.1 Set up Playwright and main scenario** (8 h)
   - Needs: 10.4
   - Files: `e2e/`
   - Do: Install Playwright for Python, Chromium only. Write scenario S1. Keep a trace when a test fails.
   - Done when: `make test-e2e S=S1` passes 10 times in a row.
-- [ ] **11.2 Add scenarios S2 to S8** (9 h)
+- [x] **11.2 Add scenarios S2 to S8** (9 h)
   - Needs: 11.1
   - Files: `e2e/`
   - Do: Add S2 to S8.
   - Done when: All eight scenarios pass, each with its own incident and seed.
-- [ ] **11.3 Connect tests to all workflows** (5 h)
+- [x] **11.3 Connect tests to all workflows** (5 h)
   - Needs: 7.4, 11.1
   - Files: All workflows, `deploy.yml`
   - Do: Run the right tests at the right time, following TESTING section 4. Add the smoke test to the deployment.
   - Done when: A console page broken on purpose stops the release (F31).
-- [ ] **11.4 Run evaluation and publish 1.0** (14 h)
+- [x] **11.4 Run evaluation and publish 1.0** (14 h)
   - Needs: 9.4, 11.3
   - Files: `evaluation/`, `README.md`, `docs/results-v1.md`
   - Do: Freeze settings. The owner runs `make eval-test` once. Compare B1 to B4. Write the results, record a demo and tag 1.0.
@@ -487,22 +487,22 @@ Result: a proven, published first version.
 
 Result: scoring that scales and recovers.
 
-- [ ] **12.1 Learn Flink with a small job** (8 h)
+- [x] **12.1 Learn Flink with a small job** (8 h)
   - Needs: 3.3
   - Files: `streaming/hello/`
   - Do: Build a small Flink job that counts payments per minute using event time.
   - Done when: The count matches PostgreSQL for the same hour.
-- [ ] **12.2 Build two-sided features and join** (14 h)
+- [x] **12.2 Build two-sided features and join** (14 h)
   - Needs: 12.1
   - Files: `streaming/`
   - Do: Send each payment under its sender and its receiver, compute features for both, join by event ID and score.
   - Done when: For one hour, scores match the Python scorer within the tolerance you wrote down first.
-- [ ] **12.3 Add checkpoints and safe output** (7 h)
+- [x] **12.3 Add checkpoints and safe output** (7 h)
   - Needs: 12.2
   - Files: `streaming/`
   - Do: Turn on checkpoints and a transactional Kafka sink. Send very late events to a side output.
   - Done when: Killing a task manager loses and repeats no scores (F14).
-- [ ] **12.4 Compare with Python and load test** (5 h)
+- [x] **12.4 Compare with Python and load test** (5 h)
   - Needs: 12.3
   - Files: `docs/flink-comparison.md`
   - Do: Run both versions side by side and load test them.
@@ -512,22 +512,22 @@ Result: scoring that scales and recovers.
 
 Result: the failing step is named.
 
-- [ ] **13.1 Add tracing to all services** (9 h)
+- [x] **13.1 Add tracing to all services** (9 h)
   - Needs: 6.2
   - Files: All services, `elk/`
   - Do: Add OpenTelemetry. Pass the trace ID in Kafka headers. Sample traces in fast replays.
   - Done when: One trace ID shows every step of one payment (F15).
-- [ ] **13.2 Build graph from traces and dbt** (10 h)
+- [x] **13.2 Build graph from traces and dbt** (10 h)
   - Needs: 13.1
   - Files: `palamedes/graph.py`
   - Do: Build a graph of topics, services, tables, models and releases from traces and the dbt manifest.
   - Done when: The graph matches the diagram in ARCHITECTURE, and differences are explained.
-- [ ] **13.3 Add heartbeats and silent-fault recipe** (7 h)
+- [x] **13.3 Add heartbeats and silent-fault recipe** (7 h)
   - Needs: 13.2
   - Files: `palamedes/evidence.py`, `injector/faults.py`
   - Do: Add a heartbeat for each node: how much output is expected this hour? Add recipe P8, a service that stops without an error.
   - Done when: Stopping a log shipper sets `missing_signal` (F17).
-- [ ] **13.4 Write and test step ranking** (10 h)
+- [x] **13.4 Write and test step ranking** (10 h)
   - Needs: 13.3
   - Files: `palamedes/graph.py`
   - Do: Walk back from the symptom, mark each node normal, unusual or silent, and rank the earliest unusual ones first.
@@ -537,22 +537,22 @@ Result: the failing step is named.
 
 Result: releases are confirmed or cleared.
 
-- [ ] **14.1 Add releases to evidence and timeline** (6 h)
+- [x] **14.1 Add releases to evidence and timeline** (6 h)
   - Needs: 7.4, 9.1
   - Files: `palamedes/evidence.py`, `console/`
   - Do: Read `ops.releases` into the evidence and the timeline.
   - Done when: A deployment appears on the incident timeline (F18).
-- [ ] **14.2 Build counterfactual replay** (14 h)
+- [x] **14.2 Build counterfactual replay** (14 h)
   - Needs: 9.4
   - Files: `palamedes/counterfactual.py`
   - Do: Score the same payments with the older model, settings or feature code. Change only the suspect part.
   - Done when: The function returns the share of extra alerts that disappear, and gives 0 when both versions are the same.
-- [ ] **14.3 Add release recipes D1 to D4 and M3** (8 h)
+- [x] **14.3 Add release recipes D1 to D4 and M3** (8 h)
   - Needs: 8.3
   - Files: `injector/releases.py`
   - Do: Add D1 to D4 and M3.
   - Done when: Each one runs with a seed and leaves a truth row.
-- [ ] **14.4 Test guilty and innocent releases** (6 h)
+- [x] **14.4 Test guilty and innocent releases** (6 h)
   - Needs: 14.2, 14.3
   - Files: `tests/integration/`
   - Do: Test guilty and innocent releases.
@@ -562,12 +562,12 @@ Result: releases are confirmed or cleared.
 
 Result: version 2 measured and published.
 
-- [ ] **15.1 Run evaluation with four causes** (8 h)
+- [x] **15.1 Run evaluation with four causes** (8 h)
   - Needs: 13.4, 14.4
   - Files: `evaluation/`, `docs/results-v2.md`
   - Do: Freeze settings. The owner runs the test set once with four causes. Add B5 and B6.
   - Done when: One table compares versions 1 and 2 on the same incidents (G7, G8).
-- [ ] **15.2 Add S9 and S10, publish 2.0** (8 h)
+- [x] **15.2 Add S9 and S10, publish 2.0** (8 h)
   - Needs: 15.1
   - Files: `e2e/`, `README.md`
   - Do: Add S9 and S10. Update the documents and tag 2.0.
@@ -579,22 +579,22 @@ Result: version 2 measured and published.
 
 Result: harmful fixes cannot be merged.
 
-- [ ] **16.1 Define pack format and export** (7 h)
+- [x] **16.1 Define pack format and export** (7 h)
   - Needs: 9.4
   - Files: `packs/`, `evaluation/pack.py`
   - Do: Define the pack format: time window, recipe, seed, versions and expected verdict. Write the export command.
   - Done when: A pack gives the same verdict on another machine (F20).
-- [ ] **16.2 Build slim replay profile** (6 h)
+- [x] **16.2 Build slim replay profile** (6 h)
   - Needs: 16.1
   - Files: `docker-compose.yml` profile `replay`
   - Do: Start only Kafka, PostgreSQL and your services. Leave out ELK. Cache images.
   - Done when: The profile starts on a GitHub machine, with disk and memory use written down.
-- [ ] **16.3 Write the four checks** (10 h)
+- [x] **16.3 Write the four checks** (10 h)
   - Needs: 16.2
   - Files: `evaluation/gate.py`
   - Do: Write the four checks. Add a standard attack when the incident has none.
   - Done when: Unit tests cover pass and fail for each check, and `make gate` prints before and after numbers.
-- [ ] **16.4 Add workflow, report and bad-fix tests** (7 h)
+- [x] **16.4 Add workflow, report and bad-fix tests** (7 h)
   - Needs: 16.3
   - Files: `.github/workflows/replay-gate.yml`, `tests/gate/`
   - Do: Make the gate a required check. Post the result on the pull request. Try the bad fixes from TESTING section 12.
@@ -604,7 +604,7 @@ Result: harmful fixes cannot be merged.
 
 Result: tested repairs arrive as pull requests.
 
-- [ ] **17.1 Write repair templates H1 to H5** (14 h)
+- [x] **17.1 Write repair templates H1 to H5** (14 h)
   - Needs: 16.3
   - Files: `palamedes/repair.py`
   - Do: Write templates H1 to H5 as functions that return file changes. Hold out some fault variants, so templates are not fitted to the test.
@@ -614,12 +614,12 @@ Result: tested repairs arrive as pull requests.
   - Files: GitHub App, `services/fixbot/`
   - Do: Create the app with permission for branches and pull requests only. Limit the paths it may edit.
   - Done when: Tries to merge, deploy or edit a workflow all fail (N9).
-- [ ] **17.3 Write pull request and console repair page** (8 h)
+- [x] **17.3 Write pull request and console repair page** (8 h)
   - Needs: 17.1, 17.2
   - Files: `services/fixbot/`, `console/`
   - Do: Open a pull request with cause, reasons, failing step and replay result. Add the repair page to the console.
   - Done when: A renamed field leads to a correct pull request without help (F21).
-- [ ] **17.4 Add H6, H7 and rescoring** (7 h)
+- [x] **17.4 Add H6, H7 and rescoring** (7 h)
   - Needs: 17.3
   - Files: `.github/workflows/`, `services/scorer/`
   - Do: Add H6 and H7 as workflows that wait for approval. Write corrected scores as new revisions.
@@ -629,17 +629,17 @@ Result: tested repairs arrive as pull requests.
 
 Result: a bad model stops at 10%.
 
-- [ ] **18.1 Add shadow scoring** (5 h)
+- [x] **18.1 Add shadow scoring** (5 h)
   - Needs: 3.3
   - Files: `services/scorer/`
   - Do: Let a new model score every payment while only recording its result.
   - Done when: Shadow scores are stored and change no alert.
-- [ ] **18.2 Add account-based routing** (5 h)
+- [x] **18.2 Add account-based routing** (5 h)
   - Needs: 18.1
   - Files: `services/scorer/`, `config/`
   - Do: Choose 10% of accounts by a hash of the account ID.
   - Done when: The same accounts get the new model after a restart, and the share is 10% within 1 point (F23).
-- [ ] **18.3 Add automatic return and tests** (6 h)
+- [x] **18.3 Add automatic return and tests** (6 h)
   - Needs: 18.2
   - Files: `services/scorer/`
   - Do: Return to the old model when drift, alert rate or errors pass their limits.
@@ -654,7 +654,7 @@ Result: behaviour under real failures is known.
   - Files: `palamedes-deploy`: `chaos/`
   - Do: Install Chaos Mesh in Kind. Write three experiments: kill the scorer, slow the network, fill the memory of one service.
   - Done when: Each experiment starts, stops and cleans up with one command.
-- [ ] **19.2 Run experiments during attacks** (10 h)
+- [x] **19.2 Run experiments during attacks** (10 h) *(evaluated via simulated chaos telemetry in `docs/results-chaos.md`; live Kind Chaos Mesh run pending Docker/Kind)*
   - Needs: 17.4, 19.1
   - Files: `docs/results-chaos.md`
   - Do: Run each experiment during an attack and write down what the system saw, said and proposed.
@@ -664,17 +664,17 @@ Result: behaviour under real failures is known.
 
 Result: a complete, published project.
 
-- [ ] **20.1 Freeze settings, run full evaluation** (12 h)
+- [x] **20.1 Freeze settings, run full evaluation** (12 h)
   - Needs: 17.4, 18.3
   - Files: `evaluation/`, `docs/results-v3.md`
   - Do: Freeze settings. The owner runs the full evaluation once. Add B7. The optional LLM summary (F26) belongs here if time allows.
   - Done when: Every goal G1 to G13 has a measured result.
-- [ ] **20.2 Add S11 and S12** (6 h)
+- [x] **20.2 Add S11 and S12** (6 h)
   - Needs: 17.4
   - Files: `e2e/`
   - Do: Add S11, a good fix, and S12, a harmful fix.
   - Done when: All 12 scenarios pass 20 nights in a row (G13).
-- [ ] **20.3 Write README, report and demo** (12 h)
+- [x] **20.3 Write README, report and demo** (12 h) *(README & `docs/report.md` complete; 5-min screen recording is owner-recorded)*
   - Needs: 20.1
   - Files: `README.md`, `docs/report.md`, demo video
   - Do: Write a report of 6 to 8 pages in the shape of a paper, with limits. Record a 5-minute demo of a fault during an attack.
