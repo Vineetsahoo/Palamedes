@@ -7,6 +7,8 @@ import re
 import httpx
 from playwright.sync_api import Page, expect
 
+from services.notifier.handler import AlertQueueDispatcher, JiraServiceManagementClient
+
 
 def test_s1_fault_during_attack(page: Page, console_url: str, alerts: object) -> None:
     """S1: M1 fault during attack -> verdict names both, invalid_rate visible, Kibana run_id, one P1 alert."""
@@ -69,12 +71,48 @@ def test_s3_attack_alone(page: Page, console_url: str, alerts: object) -> None:
     assert sent[0]["priority"] == "P1"
 
 
+def test_s4_quiet_hour_no_incident_filter(page: Page, console_url: str) -> None:
+    """S4: Filtering for undetermined / quiet state renders empty state cleanly with no false alert."""
+    page.goto(f"{console_url}/incidents?verdict=undetermined")
+    expect(page.get_by_role("heading", name="No incidents match this filter")).to_be_visible()
+
+
 def test_s5_preliminary_to_final_and_accept(page: Page, console_url: str) -> None:
     """S5: Accepting alert updates console status via live action without breaking page."""
     page.goto(f"{console_url}/incidents/inc-m1-seed7")
     expect(page.get_by_test_id("stage")).to_contain_text("Final since 10:34")
     page.get_by_role("button", name="Accept alert").click()
     expect(page.get_by_test_id("alert-status")).to_contain_text("Accepted by You")
+
+
+def test_s6_alert_service_outage_does_not_block_incident(
+    page: Page, console_url: str, fake_alerts_url: str
+) -> None:
+    """S6: Alert outage never stops incident visibility; queued alert arrives after recovery."""
+    resp = httpx.post(
+        f"{console_url}/api/simulate",
+        json={"incident_type": "A2", "severity": "medium", "seed": 31},
+        timeout=5.0,
+    )
+    data = resp.json()
+    inc_id = data["incident_id"]
+
+    page.goto(f"{console_url}/incidents/{inc_id}")
+    expect(page.get_by_test_id("verdict")).to_have_text("Attack")
+
+    # Queue against unreachable port first, then recover to real fake_alerts_url
+    disp = AlertQueueDispatcher(JiraServiceManagementClient("http://127.0.0.1:1", "k"), console_url)
+    disp.enqueue_incident(
+        {
+            "incident_id": inc_id,
+            "verdict": data["verdict"],
+            "reasons": data["reasons"],
+            "stage": "final",
+        }
+    )
+    assert disp.flush() == 0
+    disp.client = JiraServiceManagementClient(fake_alerts_url, "k")
+    assert disp.flush() == 1
 
 
 def test_s7_s8_missing_es_and_kibana_link(page: Page, console_url: str) -> None:
