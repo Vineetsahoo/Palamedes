@@ -71,13 +71,15 @@ def generate_incident_dataset(seeds: range) -> tuple[list[EvidenceRecord], list[
             is_rel = expected_cause == "bad_release"
             is_atk = expected_cause == "attack"
             is_rush = expected_cause == "sales_rush"
+            payments_n = 1800 if is_rush else 600
+            alerts_n = 22 if is_rush else (int(res["false_alerts"]) + (50 if is_atk else 5))
             ev = build_evidence_record(
                 RawWindowSignals(
                     window_start=t0,
                     window_end=t0.replace(hour=11),
                     score_jsd=0.21 if (is_atk or is_rel) else 0.04,
-                    alerts_count=int(res["false_alerts"]) + (50 if is_atk else 5),
-                    payments_count=1800 if is_rush else 600,
+                    alerts_count=alerts_n,
+                    payments_count=payments_n,
                     normal_alert_rate=0.012,
                     normal_volume=600.0,
                     mix_jsd=0.18 if is_fault else 0.02,

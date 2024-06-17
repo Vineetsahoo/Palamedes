@@ -1,8 +1,9 @@
-"""Train, tune, and save the deterministic XGBoost fraud scoring model (Stage 2.3 & 2.4)."""
+"""Train, tune, compare basic vs graph features, and save XGBoost fraud model (Stage 2.1-2.4)."""
 
 from __future__ import annotations
 
 import argparse
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -19,11 +20,23 @@ from palamedes.model import (
 )
 from palamedes.schema import AdapterConfig, TransactionEvent, validate_and_adapt_event
 
+BASIC_FEATURE_COUNT = 10  # First 10 features in FEATURE_NAMES are non-graph transaction columns
+
+
+def check_snapml_available() -> bool:
+    """Check whether IBM's snapml Graph Feature Preprocessor is installed (Task 2.2)."""
+    try:
+        import snapml  # type: ignore[import-not-found]  # noqa: F401
+
+        return True
+    except ImportError:
+        return False
+
 
 def generate_synthetic_training_corpus(
     seed: int = 42,
-    n_normal: int = 1200,
-    n_attack_batches: int = 4,
+    n_normal: int = 1500,
+    n_attack_batches: int = 6,
 ) -> tuple[list[TransactionEvent], list[int]]:
     """Build a deterministic synthetic HI-Small-shaped corpus when data/hi_small.parquet is absent."""
     rng = np.random.default_rng(seed)
@@ -58,8 +71,8 @@ def train_and_save_model(
     model_version: str = "xgb-hi-small-v1.0",
     seed: int = 42,
     data_path: Path | None = None,
-) -> tuple[FraudModel, dict[str, float]]:
-    """Train XGBoost chronologically (60/20/20), evaluate once on test, and persist artifact."""
+) -> tuple[FraudModel, dict[str, float | bool | str]]:
+    """Train basic floor (2.1) and graph-window XGBoost (2.2-2.4) chronologically."""
     if data_path is not None and data_path.exists():
         import pandas as pd
 
@@ -83,6 +96,23 @@ def train_and_save_model(
     y_all = np.asarray(labels, dtype=np.int64)
 
     train_idx, val_idx, test_idx = time_split_indices([ev.event_time for ev in events])
+
+    # Task 2.1: basic-columns floor model
+    basic_names = FEATURE_NAMES[:BASIC_FEATURE_COUNT]
+    basic_model = train_xgboost_model(
+        x_train=x_all[train_idx, :BASIC_FEATURE_COUNT],
+        y_train=y_all[train_idx],
+        x_val=x_all[val_idx, :BASIC_FEATURE_COUNT],
+        y_val=y_all[val_idx],
+        model_version=f"{model_version}-basic-floor",
+        seed=seed,
+        feature_names=basic_names,
+    )
+    basic_probs = basic_model.predict_proba_batch(x_all[test_idx, :BASIC_FEATURE_COUNT])
+    basic_preds = [1 if p >= basic_model.metadata.alert_limit else 0 for p in basic_probs]
+    basic_f1, _, _ = binary_f1_precision_recall(y_all[test_idx].tolist(), basic_preds)
+
+    # Task 2.2-2.4: full causal graph-window XGBoost model
     model = train_xgboost_model(
         x_train=x_all[train_idx],
         y_train=y_all[train_idx],
@@ -101,12 +131,22 @@ def train_and_save_model(
     test_probs = model.predict_proba_batch(x_all[test_idx])
     test_preds = [1 if p >= model.metadata.alert_limit else 0 for p in test_probs]
     f1, prec, rec = binary_f1_precision_recall(y_all[test_idx].tolist(), test_preds)
-    metrics = {
-        "test_f1": f1,
-        "test_precision": prec,
-        "test_recall": rec,
+
+    metrics: dict[str, float | bool | str] = {
+        "model_version": model_version,
+        "snapml_used": check_snapml_available(),
+        "basic_floor_f1": round(basic_f1, 4),
+        "test_f1": round(f1, 4),
+        "test_precision": round(prec, 4),
+        "test_recall": round(rec, 4),
         "alert_limit": model.metadata.alert_limit,
+        "train_rows": len(train_idx),
+        "val_rows": len(val_idx),
+        "test_rows": len(test_idx),
     }
+    report_path = Path("reports/train_metrics.json")
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     return load_model(model_dir, model_version), metrics
 
 
@@ -122,7 +162,7 @@ def main() -> None:
         model_version=args.model_version,
         seed=args.seed,
     )
-    print(metrics)
+    print(json.dumps(metrics, indent=2))
 
 
 if __name__ == "__main__":
