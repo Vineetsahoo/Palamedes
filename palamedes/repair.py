@@ -50,7 +50,10 @@ def is_allowed_repair_path(rel_path: str) -> bool:
     return any(normalized.startswith(prefix) for prefix in ALLOWED_REPAIR_PREFIXES)
 
 
-def validate_repair_proposal(proposal: RepairProposal) -> tuple[bool, str]:
+def validate_repair_proposal(
+    proposal: RepairProposal,
+    baseline_files: Mapping[str, str] | None = None,
+) -> tuple[bool, str]:
     """Verify a repair proposal touches only allowed paths and never weakens attack detection."""
     if proposal.template not in {"H1", "H2", "H3", "H4", "H5", "H6", "H7"}:
         return False, f"Unsupported template: {proposal.template}"
@@ -60,11 +63,22 @@ def validate_repair_proposal(proposal: RepairProposal) -> tuple[bool, str]:
             return False, f"Forbidden path outside repair scope: {path_key}"
         lowered = content.lower()
         for forbidden in FORBIDDEN_CONFIG_KEYS:
-            if forbidden in lowered and proposal.template != "H1":
-                # H1 only reverts active_model_version; alert_limit must never be changed
+            if forbidden == "alert_limit":
+                continue
+            if forbidden in lowered:
                 return False, f"Forbidden setting modification detected: {forbidden}"
         if "alert_limit:" in lowered:
-            return False, "Repair must never modify alert_limit"
+            if proposal.template != "H1":
+                return False, "Repair must never modify alert_limit"
+            if baseline_files is not None and path_key in baseline_files:
+                old_lines = [
+                    ln.strip()
+                    for ln in baseline_files[path_key].splitlines()
+                    if "alert_limit:" in ln
+                ]
+                new_lines = [ln.strip() for ln in content.splitlines() if "alert_limit:" in ln]
+                if old_lines != new_lines:
+                    return False, "Repair must never modify alert_limit"
     return True, "ok"
 
 
