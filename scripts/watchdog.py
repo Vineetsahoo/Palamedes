@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
 import os
 import sys
+from datetime import UTC, datetime, timedelta
 
 from services.notifier.handler import JiraServiceManagementClient
 
 
-def check_silence(last_evidence_at: datetime, wall_now: datetime, max_silence_minutes: int = 10) -> bool:
+def check_silence(
+    last_evidence_at: datetime, wall_now: datetime, max_silence_minutes: int = 10
+) -> bool:
     """Return True if Palamedes has been silent longer than max_silence_minutes."""
     return (wall_now - last_evidence_at) > timedelta(minutes=max_silence_minutes)
 
@@ -22,8 +24,8 @@ def main() -> None:
     if not last_iso:
         print("LAST_EVIDENCE_AT not set; assuming healthy dry-run.")
         return
-    last_dt = datetime.fromisoformat(last_iso.replace("Z", "+00:00"))
-    now_dt = datetime.now(timezone.utc)
+    last_dt = datetime.fromisoformat(last_iso)
+    now_dt = datetime.now(UTC)
     if check_silence(last_dt, now_dt):
         client.create_or_update(
             {

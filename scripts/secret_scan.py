@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("AWS Access Key", re.compile(r"AKIA[0-9A-Z]{16}")),
@@ -13,7 +13,9 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("GenieKey Header Literal", re.compile(r"GenieKey\s+[A-Za-z0-9\-_]{16,}")),
 )
 
-SKIP_DIRS: frozenset[str] = frozenset({".git", ".venv", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", "node_modules"})
+SKIP_DIRS: frozenset[str] = frozenset(
+    {".git", ".venv", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", "node_modules"}
+)
 
 
 def scan_directory(root: Path) -> list[str]:

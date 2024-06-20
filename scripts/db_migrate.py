@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
 
 def list_migration_files(migrations_dir: Path = Path("warehouse/migrations")) -> list[Path]:

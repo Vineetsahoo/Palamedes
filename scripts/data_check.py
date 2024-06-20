@@ -1,19 +1,67 @@
-"""Check dataset presence, row counts, date span, and SHA-256 checksum (Task 1.3)."""
+"""Generate or check local HI-Small Parquet sample without committing data/ (Stage 1.3)."""
 
 from __future__ import annotations
 
+import argparse
 import hashlib
-from pathlib import Path
 import sys
+from datetime import UTC
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+
+def generate_local_hi_small_sample(out_path: Path, n_rows: int = 2500, seed: int = 42) -> Path:
+    """Create a deterministic HI-Small-compatible Parquet sorted by Timestamp for local dev."""
+    from datetime import datetime, timedelta
+
+    import numpy as np
+    import pandas as pd
+
+    from injector.attacks import generate_attack_events
+    from injector.core import make_normal_event
+
+    rng = np.random.default_rng(seed)
+    start = datetime(2022, 9, 1, 0, 0, tzinfo=UTC)
+    rows: list[dict[str, object]] = []
+    for i in range(n_rows):
+        ev = make_normal_event(rng, start + timedelta(minutes=i * 5))
+        ev["Is Laundering"] = 0
+        rows.append(ev)
+
+    atk_evs, _, _ = generate_attack_events("A1", "medium", rng, start + timedelta(days=5), 60)
+    for ev in atk_evs:
+        ev["Is Laundering"] = 1
+        rows.append(ev)
+
+    df = pd.DataFrame(rows)
+    df = df.sort_values("event_time").reset_index(drop=True)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(out_path, index=False)
+    return out_path
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Verify HI-Small dataset in data/")
+    parser.add_argument(
+        "--generate-sample",
+        action="store_true",
+        help="Generate deterministic synthetic sample if missing",
+    )
+    args = parser.parse_args()
+
     data_dir = Path("data")
     candidates = list(data_dir.glob("*.parquet")) + list(data_dir.glob("*.csv"))
+    if not candidates and args.generate_sample:
+        generate_local_hi_small_sample(data_dir / "hi_small.parquet")
+        candidates = list(data_dir.glob("*.parquet"))
+
     if not candidates:
         print(
             "No HI-Small dataset found in data/. Download 'IBM Transactions for Anti Money Laundering (AML)' "
-            "from Kaggle (HI-Small_Trans.csv) and convert to data/hi_small.parquet.",
+            "from Kaggle (HI-Small_Trans.csv) and convert to data/hi_small.parquet, or run with --generate-sample.",
             file=sys.stderr,
         )
         raise SystemExit(1)
