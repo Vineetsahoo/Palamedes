@@ -9,24 +9,43 @@ permissions:
 
 jobs:
   deploy-to-kind:
-    name: "Apply to local Kind cluster with automatic rollback"
+    name: "Apply to local Kind cluster with automatic rollback and release record"
     runs-on: self-hosted
     timeout-minutes: 10
     steps:
       - name: "Checkout deploy repository"
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: "Apply Kubernetes manifests and verify smoke test"
+      - name: "Pin digest, apply manifests, smoke test, rollback on failure, and log ops.releases"
         env:
           IMAGE_DIGEST: "${{ github.event.client_payload.digest }}"
           COMMIT_SHA: "${{ github.event.client_payload.commit }}"
+          OLD_VERSION: "${{ github.event.client_payload.old_version }}"
+          NEW_VERSION: "${{ github.event.client_payload.new_version }}"
+          DATABASE_URL: "${{ secrets.LOCAL_DATABASE_URL }}"
         run: |
+          set -eu
+          OUTCOME="live"
+          if [ -n "${IMAGE_DIGEST:-}" ]; then
+            cd overlays/local
+            kustomize edit set image "ghcr.io/palamedes/console=ghcr.io/palamedes/console@${IMAGE_DIGEST}"
+            cd ../..
+          fi
           kubectl apply -k overlays/local
           if ! kubectl rollout status deployment/local-palamedes-console -n palamedes --timeout=120s; then
             kubectl rollout undo deployment/local-palamedes-console -n palamedes
+            OUTCOME="rolled_back"
+          fi
+          if [ "$OUTCOME" = "live" ] && ! python ../palamedes/scripts/smoke_test.py; then
+            kubectl rollout undo deployment/local-palamedes-console -n palamedes
+            OUTCOME="rolled_back"
+          fi
+          python ../palamedes/scripts/record_release.py \
+            --part service \
+            --old-version "${OLD_VERSION:-1.0.0}" \
+            --new-version "${NEW_VERSION:-1.0.1}" \
+            --commit-sha "${COMMIT_SHA:-local}" \
+            --outcome "$OUTCOME"
+          if [ "$OUTCOME" != "live" ]; then
             exit 1
           fi
-          python ../palamedes/scripts/smoke_test.py || {
-            kubectl rollout undo deployment/local-palamedes-console -n palamedes
-            exit 1
-          }
