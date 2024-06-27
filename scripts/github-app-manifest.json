@@ -1,0 +1,12 @@
+{
+  "name": "palamedes-fixbot",
+  "url": "https://github.com/palamedes/palamedes",
+  "description": "Least-privilege automated repair proposer for Palamedes (branches and PRs only; never merges, deploys, or edits workflows).",
+  "public": false,
+  "default_permissions": {
+    "contents": "write",
+    "pull_requests": "write",
+    "metadata": "read"
+  },
+  "default_events": []
+}
