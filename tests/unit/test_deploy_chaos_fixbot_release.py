@@ -1,0 +1,96 @@
+"""Unit tests for Fixbot GitHub App client (N9), Chaos Mesh runner (19.1), and release checks (20.4)."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from unittest.mock import patch
+from uuid import uuid4
+
+import pytest
+
+from palamedes.schema import RepairProposal
+from scripts.release_check import verify_workflows
+from services.fixbot.github_client import GitHubAppPRClient
+
+
+def _load_chaos_module() -> object:
+    spec = importlib.util.spec_from_file_location(
+        "run_chaos", Path("palamedes-deploy/chaos/run_chaos.py")
+    )
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_chaos_runner_generates_start_stop_cleanup_commands() -> None:
+    chaos = _load_chaos_module()
+    start_cmds = chaos.build_kubectl_commands("start", "all")  # type: ignore[attr-defined]
+    assert start_cmds[0][:3] == ["kubectl", "apply", "-f"]
+
+    stop_cmds = chaos.build_kubectl_commands("cleanup", "all")  # type: ignore[attr-defined]
+    assert len(stop_cmds) == 3
+    assert all(cmd[:2] == ["kubectl", "delete"] for cmd in stop_cmds)
+
+
+def test_fixbot_github_client_blocks_forbidden_paths_before_api_call() -> None:
+    client = GitHubAppPRClient(repo="owner/palamedes", installation_token="tok-test")
+    bad_proposal = RepairProposal(
+        repair_id=uuid4(),
+        incident_id=uuid4(),
+        template="H3",
+        target_path=".github/workflows/ci.yml",
+        diff_summary="attempt workflow tamper",
+        file_changes={".github/workflows/ci.yml": "malicious"},
+    )
+    with pytest.raises(PermissionError):
+        client.create_branch_and_pr(bad_proposal, "fix/bad", "Bad PR", "Body")
+
+
+def test_fixbot_github_client_creates_branch_and_pr_for_allowed_adapter() -> None:
+    client = GitHubAppPRClient(repo="owner/palamedes", installation_token="tok-test")
+    good_proposal = RepairProposal(
+        repair_id=uuid4(),
+        incident_id=uuid4(),
+        template="H3",
+        target_path="adapters/payments.yml",
+        diff_summary="Map currency_paid -> pay_currency",
+        file_changes={"adapters/payments.yml": "schema_version: 1\n"},
+    )
+
+    calls: list[tuple[str, str]] = []
+
+    def fake_request(method: str, path: str, _body: object = None) -> dict[str, object]:
+        calls.append((method, path))
+        if path.endswith("/git/ref/heads/main"):
+            return {"object": {"sha": "deadbeef1234"}}
+        if "contents/adapters/payments.yml" in path:
+            return {"sha": "blobsha5678"}
+        if path.endswith("/pulls"):
+            return {"html_url": "https://github.com/owner/palamedes/pull/99", "number": 99}
+        return {}
+
+    with patch.object(client, "_request", side_effect=fake_request):
+        pr = client.create_branch_and_pr(good_proposal, "fix/h3-1234", "Fix H3", "Evidence body")
+    assert pr["number"] == 99
+    assert ("POST", "/repos/owner/palamedes/git/refs") in calls
+    assert ("PUT", "/repos/owner/palamedes/contents/adapters/payments.yml") in calls
+    assert ("POST", "/repos/owner/palamedes/pulls") in calls
+
+
+def test_github_app_manifest_has_least_privilege_only() -> None:
+    manifest = json.loads(Path("scripts/github-app-manifest.json").read_text(encoding="utf-8"))
+    perms = manifest["default_permissions"]
+    assert set(perms.keys()) == {"contents", "pull_requests", "metadata"}
+    assert "workflows" not in perms
+    assert "administration" not in perms
+    assert "deployments" not in perms
+
+
+def test_all_workflows_pass_security_pinning_and_permissions() -> None:
+    assert verify_workflows(Path(".github/workflows")) == []
+    assert verify_workflows(Path("palamedes-deploy/.github/workflows")) == []
+    _ = datetime.now(UTC)
