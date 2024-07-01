@@ -13,7 +13,7 @@ S ?=
 
 .PHONY: help setup up ps logs down reset data-check db-migrate format lint test \
 	test-contract test-db test-integration test-load test-e2e test-gate secrets check \
-	train replay dbt inject console pack gate eval-dev eval-test
+	train replay dbt inject console pack gate eval-dev eval-test chaos release-check
 
 help:
 	@printf '%s\n' \
@@ -112,3 +112,9 @@ eval-dev:
 
 eval-test:
 	"$(VENV_PYTHON)" -m evaluation.eval_runner --split test
+
+chaos:
+	"$(VENV_PYTHON)" palamedes-deploy/chaos/run_chaos.py $(or $(ACTION),status)
+
+release-check:
+	"$(VENV_PYTHON)" scripts/release_check.py
