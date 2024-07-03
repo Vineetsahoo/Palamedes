@@ -1,9 +1,13 @@
-"""Scorer service entrypoint."""
+"""Scorer service entrypoint (supports live Kafka worker mode when PALAMEDES_LIVE=1)."""
 
 from __future__ import annotations
 
+import os
+from typing import Any
+
 from palamedes.model import CanaryConfig, load_model
 from services.common import JsonLogger, ShutdownFlag, load_yaml_config
+from services.common.bus import run_kafka_worker
 from services.scorer.handler import ScorerProcessor
 from services.scorer.settings import ScorerSettings
 
@@ -32,12 +36,29 @@ def run() -> None:
         max_alert_rate_ratio=float(cfg.get("canary_max_alert_rate_ratio", 2.5)),
         max_error_rate=float(cfg.get("canary_max_error_rate", 0.02)),
     )
-    _processor = ScorerProcessor(
+    processor = ScorerProcessor(
         active_model=active_model,
         canary_config=canary_cfg,
         alert_limit_override=float(cfg["alert_limit"]) if cfg.get("alert_limit") else None,
     )
     logger.log("INFO", "scorer_started", "Scorer initialized", model_version=active_ver)
+
+    if os.environ.get("PALAMEDES_LIVE") == "1":
+
+        def _handle(
+            payload: dict[str, Any], _hdrs: dict[str, str]
+        ) -> list[tuple[str, str, dict[str, Any]]]:
+            emitted = processor.process_raw_valid(payload)
+            return [(settings.scored_topic, str(item["event_id"]), dict(item)) for item in emitted]
+
+        run_kafka_worker(
+            service_name="scorer",
+            topics=[settings.valid_topic],
+            group_id="palamedes-scorer",
+            handler_fn=_handle,
+            bootstrap_servers=settings.kafka_bootstrap,
+            logger=logger,
+        )
 
 
 if __name__ == "__main__":

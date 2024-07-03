@@ -1,8 +1,12 @@
-"""Detector service entrypoint."""
+"""Detector service entrypoint (supports live Kafka SAMM loop when PALAMEDES_LIVE=1)."""
 
 from __future__ import annotations
 
+import os
+from typing import Any
+
 from services.common import JsonLogger, ShutdownFlag, load_yaml_config
+from services.common.bus import run_kafka_worker
 from services.detector.handler import DetectorProcessor
 from services.detector.settings import DetectorSettings
 
@@ -13,7 +17,7 @@ def run() -> None:
     shutdown = ShutdownFlag()
     shutdown.install()
     cfg = load_yaml_config(settings.detector_config_path)
-    _proc = DetectorProcessor.create_or_restore(
+    proc = DetectorProcessor.create_or_restore(
         settings.state_path,
         n_t=int(cfg.get("target_events", 2500)),
         n_r=int(cfg.get("reference_events", 15000)),
@@ -24,6 +28,27 @@ def run() -> None:
         warmup=int(cfg.get("warmup_samples", 100)),
     )
     logger.log("INFO", "detector_started", "SAMM drift detector initialized")
+
+    if os.environ.get("PALAMEDES_LIVE") == "1":
+
+        def _handle(
+            payload: dict[str, Any], _hdrs: dict[str, str]
+        ) -> list[tuple[str, str, dict[str, Any]]]:
+            reading = proc.process_score_event(payload)
+            if reading is not None and reading.alarm:
+                logger.log(
+                    "WARN", "drift_alarm", "SAMM score drift alarm raised", jsd=reading.signal
+                )
+            return []
+
+        run_kafka_worker(
+            service_name="detector",
+            topics=[settings.scored_topic],
+            group_id="palamedes-detector",
+            handler_fn=_handle,
+            bootstrap_servers=settings.kafka_bootstrap,
+            logger=logger,
+        )
 
 
 if __name__ == "__main__":
