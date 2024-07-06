@@ -9,9 +9,6 @@
     <h1 data-testid="verdict" class="verdict-title">
       {% if incident.possible_attack and incident.verdict_display == "PIPELINE FAULT" %}Pipeline fault and possible attack{% elif incident.possible_attack and incident.verdict_display == "BAD RELEASE" %}Bad release and possible attack{% else %}{{ incident.verdict.replace("_", " ") | capitalize }}{% endif %}
     </h1>
-    <p style="margin: 14px 0 0; position: relative; z-index: 2; max-width: 58ch;">
-      {{ incident.summary_text }}
-    </p>
   </div>
 
   {% if incident.possible_attack %}
@@ -24,6 +21,9 @@
 </section>
 
 <p data-testid="stage" class="stage-line">{{ incident.stage_line }}</p>
+{% if incident.summary_text %}
+<p class="summary-line">{{ incident.summary_text }}</p>
+{% endif %}
 
 {% if incident.failing_steps %}
 <section style="padding: 16px var(--s5); border-bottom: var(--line); display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">

@@ -305,6 +305,15 @@ button {
   border-bottom: var(--line-strong);
 }
 
+.summary-line {
+  margin: 0;
+  padding: 14px var(--s5);
+  font-size: 1rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  border-bottom: var(--line);
+}
+
 /* Evidence Table */
 .evidence-wrap {
   padding: 10px var(--s5) 0;
@@ -407,14 +416,43 @@ button {
 }
 
 @media (max-width: 639px) {
+  .console-header {
+    padding: 12px 20px;
+  }
   .console-header,
   .verdict-panel,
   .possible-attack-panel,
   .stage-line,
+  .summary-line,
   .evidence-wrap,
   .actions-bar {
     padding-left: 20px;
     padding-right: 20px;
+  }
+  .verdict-band {
+    min-height: 0;
+  }
+  .verdict-panel {
+    min-height: 190px;
+    padding-top: 22px;
+    padding-bottom: 22px;
+  }
+  .verdict-title {
+    font-size: clamp(2.75rem, 12vw, 3.75rem);
+  }
+  .verdict-art {
+    width: 140px;
+    right: -12px;
+    top: 12px;
+  }
+  .possible-attack-panel {
+    min-height: 165px;
+    padding-top: 20px;
+    padding-bottom: 20px;
+  }
+  .possible-attack-art {
+    width: 112px;
+    top: 14px;
   }
   .evidence-table thead {
     display: none;
