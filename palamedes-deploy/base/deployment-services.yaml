@@ -1,6 +1,60 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  name: palamedes-replayer
+  labels:
+    app: palamedes-replayer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: palamedes-replayer
+  template:
+    metadata:
+      labels:
+        app: palamedes-replayer
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: replayer
+          image: ghcr.io/palamedes/replayer:1.0.0
+          resources:
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: palamedes-validator
+  labels:
+    app: palamedes-validator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: palamedes-validator
+  template:
+    metadata:
+      labels:
+        app: palamedes-validator
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: validator
+          image: ghcr.io/palamedes/validator:1.0.0
+          resources:
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
   name: palamedes-scorer
   labels:
     app: palamedes-scorer
@@ -33,25 +87,133 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: palamedes-validator
+  name: palamedes-sink
   labels:
-    app: palamedes-validator
+    app: palamedes-sink
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: palamedes-validator
+      app: palamedes-sink
   template:
     metadata:
       labels:
-        app: palamedes-validator
+        app: palamedes-sink
     spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
       containers:
-        - name: validator
-          image: ghcr.io/palamedes/validator:1.0.0
+        - name: sink
+          image: ghcr.io/palamedes/sink:1.0.0
+          resources:
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: palamedes-detector
+  labels:
+    app: palamedes-detector
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: palamedes-detector
+  template:
+    metadata:
+      labels:
+        app: palamedes-detector
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: detector
+          image: ghcr.io/palamedes/detector:1.0.0
+          resources:
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: palamedes-classifier
+  labels:
+    app: palamedes-classifier
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: palamedes-classifier
+  template:
+    metadata:
+      labels:
+        app: palamedes-classifier
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: classifier
+          image: ghcr.io/palamedes/classifier:1.0.0
+          resources:
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: palamedes-notifier
+  labels:
+    app: palamedes-notifier
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: palamedes-notifier
+  template:
+    metadata:
+      labels:
+        app: palamedes-notifier
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: notifier
+          image: ghcr.io/palamedes/notifier:1.0.0
+          resources:
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: palamedes-fixbot
+  labels:
+    app: palamedes-fixbot
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: palamedes-fixbot
+  template:
+    metadata:
+      labels:
+        app: palamedes-fixbot
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: fixbot
+          image: ghcr.io/palamedes/fixbot:1.0.0
           resources:
             limits:
               memory: "256Mi"
