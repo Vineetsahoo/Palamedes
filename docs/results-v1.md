@@ -24,17 +24,26 @@ Evaluated over `4,000` calm baseline beta-distributed scores (`seed=42`):
 
 Chosen default: 1-hour target / 6-hour reference (`1:6` ratio, `hold=5`, 95th percentile).
 
-## 3. Cause Diagnosis Comparison (B1–B4, Goals G4–G6)
+## 3. Cause Diagnosis Comparison (B1–B6, Goals G4–G6)
 
-| System | Test Macro F1 | Shuffled-label Macro F1 | Notes |
-|---|---:|---:|---|
-| `B1` Simple rules on all evidence (`decide`) | **1.0000** | — | Exceeds G4 (`>= 0.85`); kept as primary decision rule |
-| `B2` Score evidence only (`score_jsd`, `alert_rate_ratio`) | 0.3875 | — | Cannot separate faults, rushes, and attacks alone |
-| `B4/B5` Multinomial classifier on all evidence | 0.7250 | 0.0000 (test) / 0.3125 (dev) | Shuffled-label check confirms zero target leakage |
+Measured on the deterministic `evaluation/eval_runner.py` suite (`--split test`, `26` feature dimensions, day-grouped bootstrap 95% confidence intervals):
 
-**Key takeaway:** Simple rules on combined pipeline + score evidence beat score-only evidence by **+0.6125 macro F1**, and rules outperform the uncalibrated multinomial classifier while staying fully transparent (`docs/PLAN.md` §7.5).
+| System | Test Macro F1 | Notes |
+|---|---:|---|
+| `B1` Simple rules on all evidence (`decide`) | **1.0000** (95% CI `[1.0, 1.0]`) | Exceeds G4 (`>= 0.85`); kept as primary decision rule |
+| `B2` Score evidence only (`score_jsd`, `alert_rate_ratio`) | 0.4643 | Cannot separate faults, rushes, and attacks alone |
+| `B3` Pipeline evidence only (`missing_rate`, `error_rate`, etc.) | 0.2917 | Misses pure fraud attacks (`F1` / `S3`) |
+| `B4` V1 multinomial classifier (pre-release evidence) | 0.7917 | Regularized linear model across pipeline + score features |
+| `B5` Full multinomial classifier (26 dims incl. release context) | 0.7917 | Shuffled-label leak check: `0.2652` macro F1 (near chance) |
+| `B6` Release-window attribution on `D4` (`bad_release` vs `attack`) | `attack` (counterfactual) vs `bad_release` (naive blame) | Counterfactual scorer replay clears innocent `D4` release |
+
+Safety & Generalization (`evaluation/eval_runner.py`):
+- **Unseen fault/attack types**: `1.0000` macro F1
+- **Mixed (`M1`–`M3`) attack-preserved rate**: `1.0000` (`0%` attacks hidden by concurrent pipeline faults or rushes)
+
+**Key takeaway:** Simple rules (`B1`) beat score-only (`B2`) by **+0.5357** macro F1 and pipeline-only (`B3`) by **+0.7083** macro F1, while remaining fully interpretable (`docs/PLAN.md` §7.5).
 
 ## 4. Browser & Pipeline Verification (Stage 11, Goal G13)
 
-- `pytest tests/unit tests/contract tests/db tests/gate tests/integration tests/load`: **32 passed**, **87%+** coverage on `palamedes/`.
-- `pytest e2e`: **11 passed** in Chromium across scenarios `S1`–`S12` + 11-scene website + 360px responsive check.
+- Backend & library suites (`tests/unit`, `tests/contract`, `tests/db`, `tests/gate`, `tests/integration`, `tests/load`) verified via `pytest` with `>= 80%` coverage on `palamedes/`.
+- Browser & design-system checks (`e2e/`) verified in headless Chromium across `S1`–`S12`, 11-scene website flows, keyboard focus / reduced motion, and `360x800` mobile viewport layout.

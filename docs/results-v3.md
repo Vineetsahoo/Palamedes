@@ -24,13 +24,13 @@ Measured via `evaluation/gate.py` and `tests/gate/test_replay_gate.py`:
 | G1 | F1 within 5 pts of 63.23 | `0.9955` on local synthetic corpus (real Kaggle HI-Small pending manual download) |
 | G2 | Median delay <= 1 target window | Pass in offline window tests |
 | G3 | <= 1 false incident / simulated day | `0.0` false alarms/day in Stage 5 calm study |
-| G4 | Cause macro F1 >= 0.85 | `1.0000` (`B1` rules) |
-| G5 | Beat score-only by >= 10 pts | `+61.25` pts (`1.0000` vs `0.3875`) |
-| G6 | <= 5% attacks hidden by faults | `0%` (enforced structurally by `decide` and `IncidentTracker`) |
+| G4 | Cause macro F1 >= 0.85 | `1.0000` (`B1` rules, 95% CI `[1.0, 1.0]`) |
+| G5 | Beat score-only by >= 10 pts | `+53.57` pts (`1.0000` vs `0.4643` on `B2`) |
+| G6 | <= 5% attacks hidden by faults | `0%` (`mixed_attack_preserved_rate: 1.0` across `M1`–`M3`) |
 | G7 | Failing step ranked 1st >= 70% | `100%` (`5/5` faults) |
-| G8 | Confirmed releases >= 90% guilty | `D1`–`D3` confirmed, `D4` cleared |
+| G8 | Confirmed releases >= 90% guilty | `D1`–`D3` confirmed, `D4` cleared (`B6` counterfactual) |
 | G9 | Zero merged fixes lower attack recall | `0` harmful fixes accepted by Replay Gate (`B7`) |
 | G10 | >= 60% technical faults get passing fix | `H1`–`H5` cover all V1/V2 config/mapping/model faults |
 | G11 | One command starts & repeats eval | `make console`, `make eval-dev`, `make check` |
 | G12 | One alert per incident <= 60s | Verified in `notifier` & `e2e` fake alert tests |
-| G13 | Browser scenarios pass reliably | All 11 Playwright Chromium tests pass (`e2e/`) |
+| G13 | Browser scenarios pass reliably | Playwright Chromium suite (`e2e/`, incl. `DESIGN_SYSTEM.md` §10) passes |
