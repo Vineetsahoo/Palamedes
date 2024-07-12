@@ -42,6 +42,63 @@ services:
       timeout: 5s
       retries: 10
 
+  validator:
+    build:
+      context: .
+      dockerfile: services/validator/Dockerfile
+    profiles: ["core", "replay"]
+    environment:
+      KAFKA_BOOTSTRAP: "kafka:9092"
+      PALAMEDES_LIVE: "1"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    mem_limit: 256m
+
+  scorer:
+    build:
+      context: .
+      dockerfile: services/scorer/Dockerfile
+    profiles: ["core", "replay"]
+    environment:
+      KAFKA_BOOTSTRAP: "kafka:9092"
+      PALAMEDES_LIVE: "1"
+    volumes:
+      - ./models:/app/models:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+    mem_limit: 512m
+
+  sink:
+    build:
+      context: .
+      dockerfile: services/sink/Dockerfile
+    profiles: ["core", "replay"]
+    environment:
+      KAFKA_BOOTSTRAP: "kafka:9092"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}"
+      PALAMEDES_LIVE: "1"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    mem_limit: 256m
+
+  detector:
+    build:
+      context: .
+      dockerfile: services/detector/Dockerfile
+    profiles: ["core", "replay"]
+    environment:
+      KAFKA_BOOTSTRAP: "kafka:9092"
+      PALAMEDES_LIVE: "1"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    mem_limit: 256m
+
   console:
     build:
       context: .
