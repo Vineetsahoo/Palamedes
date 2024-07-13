@@ -6,6 +6,7 @@ import math
 from collections import deque
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 
 def make_edges(val_scores: Sequence[float]) -> tuple[float, ...]:
@@ -100,10 +101,16 @@ class DriftSnapshot:
     past: tuple[float, ...]
     seen: int
     above: int
+    threshold_mode: Literal["percentile", "spear"] = "percentile"
+    spear_limit: float | None = None
 
 
 class ScoreDrift:
-    """SAMM-style label-free score distribution drift detector."""
+    """SAMM-style label-free score distribution drift detector.
+
+    Supports both rolling empirical percentile ('percentile', default) and
+    SAMM's SPEAR streaming quantile estimator ('spear', PLAN.md section 14.1).
+    """
 
     def __init__(
         self,
@@ -115,9 +122,13 @@ class ScoreDrift:
         every: int = 200,
         hold: int = 5,
         warmup: int = 100,
+        threshold_mode: Literal["percentile", "spear"] = "percentile",
+        spear_eta: float = 0.05,
     ) -> None:
         if n_t <= 0 or n_r <= 0 or every <= 0 or hold <= 0:
             raise ValueError("Window sizes, check frequency and hold must be positive")
+        if threshold_mode not in ("percentile", "spear"):
+            raise ValueError(f"Unsupported threshold_mode: {threshold_mode}")
         self.edges = tuple(edges)
         self.n_t = n_t
         self.n_r = n_r
@@ -126,6 +137,8 @@ class ScoreDrift:
         self.every = every
         self.hold = hold
         self.warmup = warmup
+        self.threshold_mode: Literal["percentile", "spear"] = threshold_mode
+        self.spear_eta = spear_eta
 
         num_bins = len(self.edges) + 1
         self.t: deque[int] = deque()
@@ -133,13 +146,30 @@ class ScoreDrift:
         self.ct: list[int] = [0] * num_bins
         self.cr: list[int] = [0] * num_bins
         self.past: deque[float] = deque(maxlen=history)
+        self.spear_limit: float | None = None
         self.seen = 0
         self.above = 0
 
     def reset_for_release(self) -> None:
         """Reset learned threshold history after an intentional model or pattern release."""
         self.past.clear()
+        self.spear_limit = None
         self.above = 0
+
+    def _current_limit(self) -> float:
+        if self.threshold_mode == "spear":
+            if self.spear_limit is None:
+                self.spear_limit = _percentile(list(self.past), self.pct)
+            return self.spear_limit
+        return _percentile(list(self.past), self.pct)
+
+    def _update_spear_quantile(self, signal: float) -> None:
+        if self.spear_limit is None:
+            self.spear_limit = _percentile(list(self.past), self.pct)
+        q = self.pct / 100.0
+        scale = max(self.spear_limit, 1e-4)
+        step = self.spear_eta * scale * (q if signal > self.spear_limit else (q - 1.0))
+        self.spear_limit = max(1e-6, self.spear_limit + step)
 
     def update(self, score: float) -> DriftReading | None:
         """Feed one score; returns DriftReading every `every` events once filled."""
@@ -162,12 +192,16 @@ class ScoreDrift:
         signal = jsd(self.ct, self.cr)
         if len(self.past) < self.warmup:
             self.past.append(signal)
+            if len(self.past) == self.warmup and self.threshold_mode == "spear":
+                self.spear_limit = _percentile(list(self.past), self.pct)
             return DriftReading(signal=signal, threshold=None, alarm=False)
 
-        limit = _percentile(list(self.past), self.pct)
+        limit = self._current_limit()
         self.above = self.above + 1 if signal > limit else 0
         if self.above == 0:
             self.past.append(signal)
+            if self.threshold_mode == "spear":
+                self._update_spear_quantile(signal)
         return DriftReading(signal=signal, threshold=limit, alarm=self.above >= self.hold)
 
     def current_jsd(self) -> float | None:
@@ -192,6 +226,8 @@ class ScoreDrift:
             past=tuple(self.past),
             seen=self.seen,
             above=self.above,
+            threshold_mode=self.threshold_mode,
+            spear_limit=self.spear_limit,
         )
 
     @classmethod
@@ -206,6 +242,7 @@ class ScoreDrift:
             every=snap.every,
             hold=snap.hold,
             warmup=snap.warmup,
+            threshold_mode=snap.threshold_mode,
         )
         for b in snap.t_bins:
             inst.t.append(b)
@@ -214,6 +251,7 @@ class ScoreDrift:
             inst.r.append(b)
             inst.cr[b] += 1
         inst.past.extend(snap.past)
+        inst.spear_limit = snap.spear_limit
         inst.seen = snap.seen
         inst.above = snap.above
         return inst
