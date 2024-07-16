@@ -17,6 +17,8 @@ def run() -> None:
     shutdown = ShutdownFlag()
     shutdown.install()
     cfg = load_yaml_config(settings.detector_config_path)
+    raw_mode = str(cfg.get("threshold_mode", "percentile"))
+    mode = "spear" if raw_mode == "spear" else "percentile"
     proc = DetectorProcessor.create_or_restore(
         settings.state_path,
         n_t=int(cfg.get("target_events", 2500)),
@@ -26,8 +28,9 @@ def run() -> None:
         every=int(cfg.get("check_every", 200)),
         hold=int(cfg.get("hold_count", 5)),
         warmup=int(cfg.get("warmup_samples", 100)),
+        threshold_mode=mode,
     )
-    logger.log("INFO", "detector_started", "SAMM drift detector initialized")
+    logger.log("INFO", "detector_started", "SAMM drift detector initialized", threshold_mode=mode)
 
     if os.environ.get("PALAMEDES_LIVE") == "1":
 
@@ -35,11 +38,27 @@ def run() -> None:
             payload: dict[str, Any], _hdrs: dict[str, str]
         ) -> list[tuple[str, str, dict[str, Any]]]:
             reading = proc.process_score_event(payload)
-            if reading is not None and reading.alarm:
+            if reading is None:
+                return []
+            if reading.alarm:
                 logger.log(
                     "WARN", "drift_alarm", "SAMM score drift alarm raised", jsd=reading.signal
                 )
-            return []
+            return [
+                (
+                    "ops.drift",
+                    str(payload.get("event_time", settings.run_id)),
+                    {
+                        "signal": round(reading.signal, 6),
+                        "threshold": round(reading.threshold, 6)
+                        if reading.threshold is not None
+                        else None,
+                        "alarm": reading.alarm,
+                        "event_time": payload.get("event_time"),
+                        "run_id": settings.run_id,
+                    },
+                )
+            ]
 
         run_kafka_worker(
             service_name="detector",

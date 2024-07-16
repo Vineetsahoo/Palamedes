@@ -1,9 +1,135 @@
-"""Fix bot service entrypoint."""
+"""Fix bot service entrypoint (proposes least-privilege template PRs when PALAMEDES_LIVE=1)."""
 
 from __future__ import annotations
 
+import json
+import os
+from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID, uuid5
+
+from palamedes.repair import RepairContext
+from palamedes.schema import EvidenceRecord, IncidentRecord
 from services.common import JsonLogger, ShutdownFlag
+from services.common.bus import create_kafka_consumer, open_postgres_connection
+from services.fixbot.github_client import GitHubAppPRClient
+from services.fixbot.handler import build_fix_pull_request
 from services.fixbot.settings import FixbotSettings
+
+
+def process_incident_for_fix(
+    conn: Any,
+    inc_payload: dict[str, Any],
+    settings: FixbotSettings,
+    logger: JsonLogger,
+) -> str | None:
+    """Inspect an incident from ops.incidents, propose a validated repair, and store in ops.repairs."""
+    inc_id_str = str(inc_payload.get("incident_id", ""))
+    verdict = str(inc_payload.get("verdict", ""))
+    if not inc_id_str or not verdict.startswith(("pipeline_fault", "bad_release")):
+        return None
+
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT metrics FROM ops.evidence WHERE incident_id = %s::uuid ORDER BY window_start DESC LIMIT 1",
+        (inc_id_str,),
+    )
+    row = cur.fetchone()
+    if not row:
+        return None
+    metrics = json.loads(row[0]) if isinstance(row[0], str) else dict(row[0])
+    ws = datetime.fromisoformat(str(metrics["window_start"]))
+    we = datetime.fromisoformat(str(metrics["window_end"]))
+
+    evidence = EvidenceRecord(
+        schema_version=int(metrics.get("schema_version", 1)),
+        window_start=ws,
+        window_end=we,
+        score_jsd=metrics.get("score_jsd"),
+        alert_rate_ratio=metrics.get("alert_rate_ratio"),
+        volume_ratio=metrics.get("volume_ratio"),
+        mix_jsd=metrics.get("mix_jsd"),
+        top_account_share=metrics.get("top_account_share"),
+        invalid_rate=metrics.get("invalid_rate"),
+        duplicate_rate=metrics.get("duplicate_rate"),
+        lag_ratio=metrics.get("lag_ratio"),
+        error_ratio=metrics.get("error_ratio"),
+        dbt_failed=metrics.get("dbt_failed"),
+        release_recent=int(metrics.get("release_recent") or 0),
+        missing_signal=metrics.get("missing_signal"),
+        alerts_removed=metrics.get("alerts_removed"),
+        unavailable=dict(metrics.get("unavailable", {})),
+    )
+    incident = IncidentRecord(
+        incident_id=UUID(inc_id_str),
+        opened_at=ws,
+        closed_at=None,
+        trigger=str(inc_payload.get("trigger", "invalid_rate")),
+        verdict=verdict,  # type: ignore[arg-type]
+        stage="final" if inc_payload.get("stage") == "final" else "preliminary",
+        confidence=0.95,
+        reasons=tuple(str(r) for r in inc_payload.get("reasons", [])),
+        failing_steps=tuple(str(s) for s in inc_payload.get("failing_steps", [])),
+    )
+    ctx = RepairContext(
+        incident=incident,
+        evidence=evidence,
+        active_model_version=str(inc_payload.get("model_version", "xgb-hi-small-v1.0")),
+        previous_model_version=str(inc_payload["previous_model_version"])
+        if inc_payload.get("previous_model_version")
+        else None,
+        observed_alias_pair=("pay_currency", "currency_paid")
+        if (evidence.invalid_rate or 0.0) >= 0.01
+        else None,
+    )
+    built = build_fix_pull_request(ctx, settings.repo_root)
+    if built is None:
+        return None
+    proposal, branch_name, pr_body = built
+
+    pr_url: str | None = f"local-branch://{branch_name}"
+    if settings.fixbot_app_key and "/" in settings.github_repo:
+        gh = GitHubAppPRClient(settings.github_repo, settings.fixbot_app_key)
+        pr_res = gh.create_branch_and_pr(
+            proposal=proposal,
+            branch_name=branch_name,
+            pr_title=f"fix({proposal.template}): remediate {inc_id_str[:8]}",
+            pr_body=pr_body,
+        )
+        pr_url = str(pr_res.get("html_url", pr_url))
+
+    repair_id = str(uuid5(UUID(inc_id_str), proposal.template))
+    cur.execute(
+        """
+        INSERT INTO ops.repairs (repair_id, incident_id, template, pull_request, gate_passed, gate_report)
+        VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s::jsonb)
+        ON CONFLICT (repair_id) DO UPDATE SET
+          pull_request = EXCLUDED.pull_request
+        """,
+        (
+            repair_id,
+            inc_id_str,
+            proposal.template,
+            pr_url,
+            None,
+            json.dumps(
+                {
+                    "branch": branch_name,
+                    "summary": proposal.diff_summary,
+                    "recorded_at": datetime.now(UTC).isoformat(),
+                }
+            ),
+        ),
+    )
+    conn.commit()
+    logger.log(
+        "INFO",
+        "repair_proposed",
+        "Recorded validated fix proposal",
+        incident_id=inc_id_str,
+        template=proposal.template,
+    )
+    return repair_id
 
 
 def run() -> None:
@@ -12,6 +138,26 @@ def run() -> None:
     shutdown = ShutdownFlag()
     shutdown.install()
     logger.log("INFO", "fixbot_started", "Fix bot initialized with branch/PR-only scope")
+
+    if os.environ.get("PALAMEDES_LIVE") == "1":
+        conn = open_postgres_connection(settings.database_url)
+        consumer = create_kafka_consumer(
+            [settings.incidents_topic],
+            settings.kafka_bootstrap,
+            group_id="palamedes-fixbot",
+        )
+        try:
+            while not shutdown.stop_requested:
+                for msg in consumer:
+                    if shutdown.stop_requested:
+                        break
+                    payload = msg.value if isinstance(msg.value, dict) else {}
+                    process_incident_for_fix(conn, payload, settings, logger)
+                    consumer.commit()
+        finally:
+            consumer.close()
+            conn.close()
+            logger.log("INFO", "fixbot_stopped", "Fix bot shut down cleanly")
 
 
 if __name__ == "__main__":

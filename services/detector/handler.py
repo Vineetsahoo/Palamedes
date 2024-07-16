@@ -6,6 +6,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any, Literal
 
 from palamedes.samm import DriftReading, DriftSnapshot, ScoreDrift, make_edges
 
@@ -28,9 +29,13 @@ class DetectorProcessor:
         every: int = 200,
         hold: int = 5,
         warmup: int = 100,
+        threshold_mode: Literal["percentile", "spear"] = "percentile",
     ) -> DetectorProcessor:
         if state_path is not None and state_path.exists():
-            raw = json.loads(state_path.read_text(encoding="utf-8"))
+            raw: dict[str, Any] = json.loads(state_path.read_text(encoding="utf-8"))
+            mode_raw = str(raw.get("threshold_mode", threshold_mode))
+            mode: Literal["percentile", "spear"] = "spear" if mode_raw == "spear" else "percentile"
+            spear_val = raw.get("spear_limit")
             snap = DriftSnapshot(
                 edges=tuple(float(x) for x in raw["edges"]),
                 n_t=int(raw["n_t"]),
@@ -45,6 +50,8 @@ class DetectorProcessor:
                 past=tuple(float(x) for x in raw["past"]),
                 seen=int(raw["seen"]),
                 above=int(raw["above"]),
+                threshold_mode=mode,
+                spear_limit=float(spear_val) if spear_val is not None else None,
             )
             return cls(ScoreDrift.from_snapshot(snap), state_path=state_path)
 
@@ -59,6 +66,7 @@ class DetectorProcessor:
                 every=every,
                 hold=hold,
                 warmup=warmup,
+                threshold_mode=threshold_mode,
             ),
             state_path=state_path,
         )

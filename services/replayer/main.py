@@ -1,12 +1,14 @@
-"""Replayer service entrypoint."""
+"""Replayer service entrypoint (produces tx.raw to Kafka when PALAMEDES_LIVE=1)."""
 
 from __future__ import annotations
 
 import json
+import os
 
 import pandas as pd
 
-from services.common import JsonLogger, ShutdownFlag
+from services.common import JsonLogger, ShutdownFlag, build_trace_headers
+from services.common.bus import create_kafka_producer, kafka_headers_from_mapping
 from services.replayer.handler import replay_in_order, row_to_raw_event
 from services.replayer.settings import ReplayerSettings
 
@@ -25,17 +27,31 @@ def run() -> None:
 
     df = pd.read_parquet(settings.input_path)
     events = (row_to_raw_event(rec) for rec in df.to_dict(orient="records"))
-    emitted = replay_in_order(
-        events,
-        speed=settings.speed,
-        emit=lambda payload: (
-            logger.log(
-                "DEBUG", "tx_raw_emitted", "Emitted event", count=1, event_id=payload["event_id"]
+
+    if os.environ.get("PALAMEDES_LIVE") == "1":
+        producer = create_kafka_producer(settings.kafka_bootstrap)
+        headers = kafka_headers_from_mapping(build_trace_headers())
+
+        def _emit_live(payload: dict[str, object]) -> None:
+            producer.send(
+                settings.raw_topic,
+                key=str(payload["event_id"]),
+                value=payload,
+                headers=headers,
             )
-            if False
-            else None
-        ),
-    )
+
+        try:
+            emitted = replay_in_order(events, speed=settings.speed, emit=_emit_live)
+            producer.flush()
+        finally:
+            producer.close()
+    else:
+        emitted = replay_in_order(
+            events,
+            speed=settings.speed,
+            emit=lambda payload: None,
+        )
+
     logger.log(
         "INFO",
         "replay_complete",
