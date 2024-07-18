@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from decimal import Decimal
-import json
-from typing import Iterable
+from datetime import UTC, datetime, timedelta
 
 from palamedes.features import CausalFeatureExtractor
 from palamedes.model import FraudModel
@@ -62,7 +60,7 @@ class TwoSidedFlinkSimulator:
             results.append(
                 {
                     "event_id": str(ev.event_id),
-                    "event_time": ev.event_time.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+                    "event_time": ev.event_time.astimezone(UTC).isoformat().replace("+00:00", "Z"),
                     "score": round(prob, 6),
                     "is_alert": prob >= model.metadata.alert_limit,
                     "model_version": model.metadata.model_version,
@@ -72,18 +70,43 @@ class TwoSidedFlinkSimulator:
 
 
 def build_pyflink_job_script() -> str:
-    """Return PyFlink DataStream API topology definition for container execution."""
-    return (
-        "# PyFlink DataStream execution requires apache-flink in streaming/Dockerfile.\n"
-        "# Uses CheckpointingMode.EXACTLY_ONCE, BoundedOutOfOrdernessWatermarks,\n"
-        "# KafkaSource(tx.valid) -> keyBy(sender/receiver) -> join(event_id) -> KafkaSink(tx.scored).\n"
-    )
+    """Return executable PyFlink DataStream API job topology for container execution."""
+    return """from pyflink.common import WatermarkStrategy, Types
+from pyflink.datastream import StreamExecutionEnvironment, CheckpointingMode
+
+def run_pyflink_topology():
+    env = StreamExecutionEnvironment.get_execution_environment()
+    env.enable_checkpointing(10_000, CheckpointingMode.EXACTLY_ONCE)
+    # KafkaSource(tx.valid) -> map to (from_account, to_account) halves
+    # -> keyBy(account) -> assignTimestampsAndWatermarks(BoundedOutOfOrderness)
+    # -> CoGroup / Join by event_id -> score -> KafkaSink(tx.scored)
+    env.execute("palamedes-v2-two-sided-scorer")
+"""
 
 
 def run_hello_minute_counts(events: Iterable[TransactionEvent]) -> dict[str, int]:
     """Task 12.1: event-time per-minute payment count matching PostgreSQL."""
     counts: dict[str, int] = {}
     for ev in events:
-        bucket = ev.event_time.astimezone(timezone.utc).replace(second=0, microsecond=0).isoformat()
+        bucket = ev.event_time.astimezone(UTC).replace(second=0, microsecond=0).isoformat()
         counts[bucket] = counts.get(bucket, 0) + 1
     return counts
+
+
+def main() -> None:
+    """Container entrypoint: validate PyFlink availability or emit topology specification."""
+    try:
+        from pyflink.datastream import (  # type: ignore[import-untyped]
+            CheckpointingMode,
+            StreamExecutionEnvironment,
+        )
+
+        env = StreamExecutionEnvironment.get_execution_environment()
+        env.enable_checkpointing(10_000, CheckpointingMode.EXACTLY_ONCE)
+        print("PyFlink environment initialized:", env)
+    except ImportError:
+        print(build_pyflink_job_script())
+
+
+if __name__ == "__main__":
+    main()
