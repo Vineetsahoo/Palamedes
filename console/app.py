@@ -150,6 +150,7 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
         if body.feedback not in ("right", "wrong"):
             raise HTTPException(status_code=400, detail="Feedback must be right or wrong")
         inc.feedback = body.feedback
+        store.persist_feedback(incident_id, body.feedback)
         return {"status": "ok", "feedback": body.feedback}
 
     @app.post("/api/incidents/{incident_id}/accept")
@@ -159,6 +160,7 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
             raise HTTPException(status_code=404, detail="Incident not found")
         inc.accepted_by = body.accepted_by
         inc.alert_status_text = f"{inc.priority} alert, sent once. Accepted by {body.accepted_by}."
+        store.persist_accept(incident_id, body.accepted_by)
         return {"status": "ok", "accepted_by": body.accepted_by}
 
     @app.post("/api/incidents/{incident_id}/close")
@@ -170,7 +172,15 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
         inc.closed_at = now_str
         inc.alert_closed = True
         inc.alert_status_text = f"{inc.priority} alert, closed at {now_str}."
+        store.persist_close(incident_id)
         return {"status": "closed", "closed_at": now_str}
+
+    @app.post("/api/incidents/{incident_id}/export-pack")
+    def api_export_pack(incident_id: str) -> dict[str, str]:
+        if incident_id not in store.incidents:
+            raise HTTPException(status_code=404, detail="Incident not found")
+        out_path = store.export_pack(incident_id)
+        return {"status": "exported", "path": str(out_path)}
 
     @app.post("/api/simulate")
     def api_simulate(body: SimulateRequest) -> dict[str, Any]:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -9,7 +11,7 @@ from typing import Any
 from uuid import uuid4
 
 from evaluation.gate import run_replay_gate
-from evaluation.pack import ReplayPack
+from evaluation.pack import ReplayPack, save_replay_pack
 from injector.mixed import inject_incident
 from palamedes.decide import decide
 from palamedes.evidence import RawWindowSignals, build_evidence_record
@@ -20,7 +22,10 @@ from palamedes.graph import (
 )
 from palamedes.schema import AdapterConfig, EvidenceRecord, IncidentRecord, validate_and_adapt_event
 from palamedes.summary import summarize_incident_plain_language
+from services.common import JsonLogger
 from services.notifier.handler import ROUTES
+
+_CONSOLE_LOG = JsonLogger("console")
 
 
 @dataclass
@@ -183,15 +188,191 @@ def _build_evidence_rows(ev: EvidenceRecord, verdict: str) -> list[ConsoleEviden
 
 
 class PalamedesConsoleStore:
-    """In-memory interactive console state backed by the real palamedes core library."""
+    """Interactive console state with optional PostgreSQL sync and deterministic sample fallback."""
 
     def __init__(self, repo_root: Path) -> None:
         self.repo_root = repo_root
+        self.database_url = os.environ.get("DATABASE_URL")
         self.incidents: dict[str, ConsoleIncidentView] = {}
+        self.incident_meta: dict[str, dict[str, Any]] = {}
         self.alert_outage = False
         self.es_down = False
         self.component_overrides: dict[str, bool] = {}
         self.seed_defaults()
+        self.sync_from_postgres()
+
+    def _connect_pg(self) -> Any | None:
+        if not self.database_url:
+            return None
+        try:
+            import psycopg
+        except ImportError as exc:
+            _CONSOLE_LOG.log("WARN", "pg_driver_missing", "psycopg unavailable", error=str(exc))
+            return None
+        try:
+            return psycopg.connect(self.database_url, connect_timeout=2)
+        except (OSError, psycopg.Error) as exc:
+            _CONSOLE_LOG.log(
+                "WARN", "pg_unavailable", "Falling back to sample store", error=str(exc)
+            )
+            return None
+
+    def sync_from_postgres(self) -> int:
+        """Load live incidents and repairs from PostgreSQL when DATABASE_URL is reachable."""
+        conn = self._connect_pg()
+        if conn is None:
+            return 0
+        loaded = 0
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                SELECT i.incident_id::text, i.opened_at, i.closed_at, i.trigger,
+                       i.verdict, i.stage, i.reasons, i.failing_steps, i.feedback,
+                       a.accepted_by
+                FROM ops.incidents i
+                LEFT JOIN ops.alert_queue a
+                  ON a.incident_id = i.incident_id AND a.action = 'create'
+                ORDER BY i.opened_at DESC
+                LIMIT 50
+                """
+            )
+            for (
+                inc_id,
+                opened_at,
+                closed_at,
+                trigger,
+                verdict,
+                stage,
+                reasons_raw,
+                steps_raw,
+                feedback,
+                accepted_by,
+            ) in cur.fetchall():
+                cur.execute(
+                    "SELECT metrics FROM ops.evidence WHERE incident_id = %s::uuid "
+                    "ORDER BY window_start DESC LIMIT 1",
+                    (inc_id,),
+                )
+                ev_row = cur.fetchone()
+                metrics = (
+                    (json.loads(ev_row[0]) if isinstance(ev_row[0], str) else dict(ev_row[0]))
+                    if ev_row
+                    else {}
+                )
+                ev = EvidenceRecord(
+                    schema_version=int(metrics.get("schema_version", 1)),
+                    window_start=opened_at,
+                    window_end=opened_at + timedelta(hours=1),
+                    score_jsd=metrics.get("score_jsd"),
+                    alert_rate_ratio=metrics.get("alert_rate_ratio"),
+                    volume_ratio=metrics.get("volume_ratio"),
+                    mix_jsd=metrics.get("mix_jsd"),
+                    top_account_share=metrics.get("top_account_share"),
+                    invalid_rate=metrics.get("invalid_rate"),
+                    duplicate_rate=metrics.get("duplicate_rate"),
+                    lag_ratio=metrics.get("lag_ratio"),
+                    error_ratio=metrics.get("error_ratio"),
+                    dbt_failed=metrics.get("dbt_failed"),
+                    release_recent=metrics.get("release_recent"),
+                    missing_signal=metrics.get("missing_signal"),
+                    alerts_removed=metrics.get("alerts_removed"),
+                    unavailable=dict(metrics.get("unavailable", {})),
+                )
+                reasons = (
+                    json.loads(reasons_raw)
+                    if isinstance(reasons_raw, str)
+                    else list(reasons_raw or [])
+                )
+                steps = (
+                    json.loads(steps_raw) if isinstance(steps_raw, str) else list(steps_raw or [])
+                )
+                view = self._create_incident_view(
+                    incident_id=inc_id,
+                    opened_at=opened_at,
+                    trigger=trigger,
+                    evidence=ev,
+                    stage=stage,
+                    stage_line=f"{stage.capitalize()} diagnosis loaded from PostgreSQL ({verdict}).",
+                    run_id="r-pg-live",
+                    accepted_by=accepted_by,
+                    failing_steps=[str(s) for s in steps],
+                    closed_at=closed_at,
+                )
+                view.feedback = feedback
+                view.reasons = [str(r) for r in reasons]
+                self.incidents[inc_id] = view
+                loaded += 1
+        finally:
+            conn.close()
+        return loaded
+
+    def persist_feedback(self, incident_id: str, feedback: str) -> None:
+        conn = self._connect_pg()
+        if conn is None:
+            return
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "UPDATE ops.incidents SET feedback = %s WHERE incident_id = %s::uuid",
+                (feedback, incident_id),
+            )
+            conn.commit()
+        except OSError as exc:
+            _CONSOLE_LOG.log("WARN", "pg_feedback_failed", "Could not persist feedback", error=str(exc))
+        finally:
+            conn.close()
+
+    def persist_accept(self, incident_id: str, accepted_by: str) -> None:
+        conn = self._connect_pg()
+        if conn is None:
+            return
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "UPDATE ops.alert_queue SET accepted_by = %s WHERE incident_id = %s::uuid",
+                (accepted_by, incident_id),
+            )
+            conn.commit()
+        except OSError as exc:
+            _CONSOLE_LOG.log("WARN", "pg_accept_failed", "Could not persist alert acceptance", error=str(exc))
+        finally:
+            conn.close()
+
+    def persist_close(self, incident_id: str) -> None:
+        conn = self._connect_pg()
+        if conn is None:
+            return
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "UPDATE ops.incidents SET closed_at = now() WHERE incident_id = %s::uuid",
+                (incident_id,),
+            )
+            conn.commit()
+        except OSError as exc:
+            _CONSOLE_LOG.log("WARN", "pg_close_failed", "Could not persist incident closure", error=str(exc))
+        finally:
+            conn.close()
+
+    def export_pack(self, incident_id: str) -> Path:
+        """Save an incident's deterministic replay pack under packs/<incident_id>/."""
+        inc = self.incidents.get(incident_id)
+        if inc is None:
+            raise KeyError(f"Incident not found: {incident_id}")
+        meta = self.incident_meta.get(incident_id, {})
+        pack = ReplayPack(
+            pack_id=incident_id,
+            incident_type=str(meta.get("incident_type", "M1")),
+            severity=str(meta.get("severity", "medium")),
+            seed=int(meta.get("seed", 7)),
+            started_at="2022-09-06T10:14:00Z",
+            duration_minutes=60,
+            model_version="xgb-hi-small-v1.0",
+            expected_verdict=inc.verdict,
+            has_attack=inc.possible_attack or inc.verdict == "attack",
+        )
+        return save_replay_pack(pack, self.repo_root / "packs")
 
     def seed_defaults(self) -> None:
         """Populate realistic incidents matching the design system & testing scenarios."""
@@ -658,6 +839,11 @@ class PalamedesConsoleStore:
             }
 
         self.incidents[inc_id] = view
+        self.incident_meta[inc_id] = {
+            "incident_type": incident_type,
+            "severity": severity,
+            "seed": seed,
+        }
         return view
 
     def system_lanes(self) -> list[dict[str, Any]]:
