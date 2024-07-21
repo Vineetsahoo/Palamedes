@@ -171,3 +171,160 @@ def test_pyflink_two_sided_simulator_matches_counts(tmp_path: Path) -> None:
     assert len(out) == len(events)
     counts = run_hello_minute_counts(events)
     assert sum(counts.values()) == len(events)
+
+
+def test_live_classifier_notifier_fixbot_and_console_export_flow(tmp_path: Path) -> None:
+    from datetime import timedelta
+    from uuid import UUID
+
+    from fastapi.testclient import TestClient
+
+    from console.app import create_app
+    from palamedes.evidence import RawWindowSignals, build_evidence_record
+    from palamedes.schema import IncidentRecord
+    from services.classifier.main import persist_window_and_incident
+    from services.common import JsonLogger
+    from services.fixbot.main import process_incident_for_fix
+    from services.fixbot.settings import FixbotSettings
+    from services.notifier.main import run_once_db_cycle
+
+    class _FakeDbCursor:
+        def __init__(self) -> None:
+            self.alerts: dict[tuple[str, str], dict[str, object]] = {}
+            self.evidence: dict[str, dict[str, object]] = {}
+            self.repairs: dict[str, dict[str, object]] = {}
+            self._rows: list[tuple[object, ...]] = []
+
+        def execute(self, sql: str, params: tuple[object, ...] = ()) -> None:
+            import json
+
+            if "INSERT INTO ops.incidents" in sql:
+                return
+            if "INSERT INTO ops.alert_queue" in sql:
+                self.alerts[(str(params[0]), str(params[1]))] = {
+                    "payload": json.loads(str(params[2])),
+                    "attempts": 0,
+                    "sent_at": None,
+                    "accepted_by": None,
+                }
+            elif "INSERT INTO ops.evidence" in sql:
+                self.evidence[str(params[2])] = json.loads(str(params[3]))
+            elif "FROM ops.alert_queue WHERE sent_at IS NULL" in sql:
+                self._rows = [
+                    (inc_id, action, row["payload"], row["attempts"])
+                    for (inc_id, action), row in self.alerts.items()
+                    if row["sent_at"] is None
+                ]
+            elif "UPDATE ops.alert_queue SET attempts" in sql and "sent_at" in sql:
+                key = (str(params[2]), str(params[3]))
+                self.alerts[key]["attempts"] = params[0]
+                self.alerts[key]["sent_at"] = params[1]
+            elif "FROM ops.alert_queue" in sql and "accepted_by IS NULL" in sql:
+                self._rows = [
+                    (inc_id,)
+                    for (inc_id, action), row in self.alerts.items()
+                    if action == "create"
+                    and row["sent_at"] is not None
+                    and row["accepted_by"] is None
+                ]
+            elif "FROM ops.evidence WHERE incident_id" in sql:
+                ev = self.evidence.get(str(params[0]))
+                self._rows = [(ev,)] if ev else []
+            elif "INSERT INTO ops.repairs" in sql:
+                self.repairs[str(params[0])] = {
+                    "incident_id": params[1],
+                    "template": params[2],
+                    "pull_request": params[3],
+                }
+
+        def fetchall(self) -> list[tuple[object, ...]]:
+            return self._rows
+
+        def fetchone(self) -> tuple[object, ...] | None:
+            return self._rows[0] if self._rows else None
+
+    class _FakeDbConn:
+        def __init__(self) -> None:
+            self.cur = _FakeDbCursor()
+            self.commits = 0
+
+        def cursor(self) -> _FakeDbCursor:
+            return self.cur
+
+        def commit(self) -> None:
+            self.commits += 1
+
+    t0 = datetime(2026, 1, 1, 10, 0, tzinfo=UTC)
+    ev = build_evidence_record(
+        RawWindowSignals(
+            window_start=t0,
+            window_end=t0 + timedelta(hours=1),
+            score_jsd=0.2,
+            alerts_count=40,
+            payments_count=200,
+            normal_alert_rate=0.01,
+            normal_volume=200.0,
+            mix_jsd=0.1,
+            top_10_accounts_alerts=25,
+            invalid_count=30,
+            duplicate_count=0,
+            total_raw_count=230,
+            current_lag=1.0,
+            normal_lag=1.0,
+            error_count=1,
+            normal_error_count=1.0,
+            dbt_failed=1,
+            release_recent=0,
+            missing_signal=0,
+            alerts_removed=0.0,
+            source_failures={},
+        )
+    )
+    inc_uuid = UUID("11111111-1111-1111-1111-111111111111")
+    inc = IncidentRecord(
+        incident_id=inc_uuid,
+        opened_at=t0,
+        closed_at=None,
+        trigger="invalid_rate",
+        verdict="pipeline_fault_and_possible_attack",
+        stage="final",
+        confidence=0.95,
+        reasons=("invalid_rate", "top_account_share"),
+        failing_steps=("validator",),
+    )
+
+    conn = _FakeDbConn()
+    persist_window_and_incident(conn, ev, inc, "http://127.0.0.1:8080")
+    assert (str(inc_uuid), "create") in conn.cur.alerts
+
+    client = _FlakyAlertClient()
+    client.down = False
+    logger = JsonLogger("notifier", run_id="r-test")
+    delivered, _ = run_once_db_cycle(conn, client, logger)  # type: ignore[arg-type]
+    assert delivered == 1
+
+    # Fixbot proposes H3 for renamed field without touching live repo
+    (tmp_path / "adapters").mkdir()
+    (tmp_path / "adapters" / "payments.yml").write_text(
+        'field_aliases:\n  pay_currency:\n    - "pay_currency"\n', encoding="utf-8"
+    )
+    repair_id = process_incident_for_fix(
+        conn,
+        {
+            "incident_id": str(inc_uuid),
+            "verdict": inc.verdict,
+            "stage": "final",
+            "reasons": list(inc.reasons),
+            "failing_steps": list(inc.failing_steps),
+        },
+        FixbotSettings(repo_root=tmp_path),
+        logger,
+    )
+    assert repair_id is not None and repair_id in conn.cur.repairs
+
+    # Console export-pack endpoint creates pack.json inside tmp_path/packs
+    app = create_app(repo_root=tmp_path)
+    tc = TestClient(app)
+    resp = tc.post("/api/incidents/inc-m1-seed7/export-pack")
+    assert resp.status_code == 200
+    assert (tmp_path / "packs" / "inc-m1-seed7" / "pack.json").exists()

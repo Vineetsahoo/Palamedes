@@ -81,3 +81,33 @@ def test_categorical_mix_and_seasonal_ratio() -> None:
     assert m_same is not None and m_same < 1e-9
     ratio = seasonal_baseline_ratio(300.0, [90.0, 100.0, 110.0])
     assert ratio == 3.0
+
+
+def test_spear_adaptive_threshold_detects_shift_and_snapshots() -> None:
+    rng = np.random.default_rng(19)
+    val_scores = rng.beta(0.6, 12.0, size=1000).tolist()
+    edges = make_edges(val_scores)
+    det = ScoreDrift(
+        edges=edges,
+        n_t=100,
+        n_r=300,
+        pct=95.0,
+        every=25,
+        hold=3,
+        warmup=20,
+        threshold_mode="spear",
+    )
+
+    for s in rng.beta(0.6, 12.0, size=1200):
+        det.update(float(s))
+
+    snap = det.snapshot()
+    assert snap.threshold_mode == "spear"
+    assert snap.spear_limit is not None and snap.spear_limit > 0.0
+
+    restored = ScoreDrift.from_snapshot(snap)
+    assert restored.threshold_mode == "spear"
+    assert any(
+        (r := restored.update(float(s))) is not None and r.alarm
+        for s in rng.beta(4.0, 2.0, size=600)
+    )
