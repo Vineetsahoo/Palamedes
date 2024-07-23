@@ -99,6 +99,57 @@ services:
         condition: service_healthy
     mem_limit: 256m
 
+  classifier:
+    build:
+      context: .
+      dockerfile: services/classifier/Dockerfile
+    profiles: ["core", "replay"]
+    environment:
+      KAFKA_BOOTSTRAP: "kafka:9092"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}"
+      CONSOLE_URL: "http://127.0.0.1:8080"
+      PALAMEDES_LIVE: "1"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    mem_limit: 256m
+
+  notifier:
+    build:
+      context: .
+      dockerfile: services/notifier/Dockerfile
+    profiles: ["core", "replay"]
+    environment:
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}"
+      CONSOLE_URL: "http://127.0.0.1:8080"
+      JSM_BASE_URL: "${JSM_BASE_URL:-http://127.0.0.1:9099}"
+      JSM_API_KEY: "${JSM_API_KEY:-}"
+      PALAMEDES_LIVE: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 256m
+
+  fixbot:
+    build:
+      context: .
+      dockerfile: services/fixbot/Dockerfile
+    profiles: ["core", "replay"]
+    environment:
+      KAFKA_BOOTSTRAP: "kafka:9092"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}"
+      GITHUB_REPOSITORY: "${GITHUB_REPOSITORY:-owner/palamedes}"
+      FIXBOT_APP_KEY: "${FIXBOT_APP_KEY:-}"
+      PALAMEDES_LIVE: "1"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    mem_limit: 256m
+
   console:
     build:
       context: .
@@ -106,6 +157,8 @@ services:
     profiles: ["core", "replay"]
     ports:
       - "127.0.0.1:8080:8080"
+    environment:
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}"
     depends_on:
       postgres:
         condition: service_healthy
