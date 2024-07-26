@@ -54,14 +54,16 @@ def main() -> None:
     failures.extend(verify_workflows(REPO_ROOT / "palamedes-deploy" / ".github" / "workflows"))
 
     if shutil.which("kubectl") is not None:
-        proc = subprocess.run(
-            ["kubectl", "kustomize", str(REPO_ROOT / "palamedes-deploy" / "overlays" / "local")],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if proc.returncode != 0:
-            failures.append(f"kubectl kustomize failed: {proc.stderr.strip()}")
+        overlays_dir = REPO_ROOT / "palamedes-deploy" / "overlays"
+        for overlay in sorted(p for p in overlays_dir.iterdir() if p.is_dir()):
+            proc = subprocess.run(
+                ["kubectl", "kustomize", str(overlay)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if proc.returncode != 0:
+                failures.append(f"kubectl kustomize failed on {overlay.name}: {proc.stderr.strip()}")
 
     if failures:
         for f in failures:
