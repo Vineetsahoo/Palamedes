@@ -187,6 +187,62 @@ def _build_evidence_rows(ev: EvidenceRecord, verdict: str) -> list[ConsoleEviden
     return rows
 
 
+_REPAIR_DIFF_SPEC: dict[str, tuple[str, str, str, str]] = {
+    "H1": (
+        "config/scoring.yml",
+        'active_model_version: "xgb-damaged-v1.1"',
+        'active_model_version: "xgb-hi-small-v1.0"',
+        "Revert damaged model",
+    ),
+    "H2": (
+        "warehouse/models/revert_request.yml",
+        "join_type: inner  # faulty dbt join",
+        'revert_commit: "dbt-bad-join"',
+        "Revert bad dbt change",
+    ),
+    "H3": (
+        "adapters/payments.yml",
+        'pay_currency: ["pay_currency"]',
+        'pay_currency: ["pay_currency", "currency_paid"]',
+        "Read the renamed field",
+    ),
+    "H4": (
+        "adapters/payments.yml",
+        "unit_conversions: []",
+        'unit_conversions: [{field: "amount_paid", multiplier: 0.01}]',
+        "Normalize 100x currency unit",
+    ),
+    "H5": (
+        "config/scoring.yml",
+        "content_dedup_enabled: false",
+        "content_dedup_enabled: true",
+        "Enable content deduplication",
+    ),
+    "H6": (
+        ".github/workflows/h6-restart-scale.yml",
+        "replicas: 1",
+        "replicas: 2  # restart / scale target",
+        "Restart / scale slow service",
+    ),
+}
+
+_INCIDENT_TO_TEMPLATE: dict[str, str] = {
+    "D1": "H1",
+    "D2": "H2",
+    "D3": "H1",
+    "M3": "H1",
+    "P1": "H3",
+    "P2": "H4",
+    "P3": "H5",
+    "P4": "H3",
+    "M1": "H3",
+    "P5": "H6",
+    "P6": "H6",
+    "P7": "H6",
+    "P8": "H6",
+}
+
+
 class PalamedesConsoleStore:
     """Interactive console state with optional PostgreSQL sync and deterministic sample fallback."""
 
@@ -810,12 +866,15 @@ class PalamedesConsoleStore:
                 field_aliases={"pay_currency": ("pay_currency", "currency_paid")},
             )
             good_gate = run_replay_gate(pack, [], adapter, after_adapter)
+            tpl = _INCIDENT_TO_TEMPLATE.get(incident_type, "H3")
+            diff_file, rem_line, add_line, diff_title = _REPAIR_DIFF_SPEC[tpl]
             view.repair = {
-                "template": "H3" if incident_type in ("P4", "M1") else "H1",
+                "template": tpl,
+                "title": diff_title,
                 "pr_url": f"https://github.com/palamedes/palamedes/pull/{43 + len(self.incidents)}",
-                "file": "adapters/payments.yml",
-                "removed_line": 'pay_currency: ["pay_currency"]',
-                "added_line": 'pay_currency: ["pay_currency", "currency_paid"]',
+                "file": diff_file,
+                "removed_line": rem_line,
+                "added_line": add_line,
                 "good_gate": {
                     "passed": good_gate.passed,
                     "checks": good_gate.checks,

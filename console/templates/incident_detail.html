@@ -91,6 +91,7 @@
   <button type="button" class="btn" id="btn-feedback-wrong">Mark verdict wrong</button>
   <button type="button" class="btn" id="btn-feedback-right">Mark verdict right</button>
   <button type="button" class="btn" id="btn-accept-alert">Accept alert</button>
+  <button type="button" class="btn" id="btn-export-pack">Export replay pack</button>
   {% if not incident.closed_at %}
   <button type="button" class="btn" id="btn-close-incident">Close incident</button>
   {% endif %}
@@ -134,6 +135,14 @@ document.getElementById("btn-accept-alert")?.addEventListener("click", async () 
   if (resp.ok) {
     const data = await resp.json();
     alertEl.textContent = `Alert accepted by ${data.accepted_by}.`;
+  }
+});
+
+document.getElementById("btn-export-pack")?.addEventListener("click", async () => {
+  const resp = await fetch(`/api/incidents/${incidentId}/export-pack`, { method: "POST" });
+  if (resp.ok) {
+    const data = await resp.json();
+    alertEl.textContent = `Replay pack exported to ${data.path}.`;
   }
 });
 
