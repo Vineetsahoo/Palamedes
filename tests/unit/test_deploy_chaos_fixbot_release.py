@@ -94,3 +94,34 @@ def test_all_workflows_pass_security_pinning_and_permissions() -> None:
     assert verify_workflows(Path(".github/workflows")) == []
     assert verify_workflows(Path("palamedes-deploy/.github/workflows")) == []
     _ = datetime.now(UTC)
+
+
+def test_openshift_overlay_strips_uid_and_argocd_manifest_targets_local() -> None:
+    import shutil
+    import subprocess
+
+    import yaml  # type: ignore[import-untyped]
+
+    argo = yaml.safe_load(
+        Path("palamedes-deploy/argocd/application.yaml").read_text(encoding="utf-8")
+    )
+    assert argo["kind"] == "Application"
+    assert argo["spec"]["source"]["path"] == "overlays/local"
+
+    ocp_dir = Path("palamedes-deploy/overlays/openshift")
+    assert (ocp_dir / "kustomization.yaml").exists()
+    if shutil.which("kubectl") is not None:
+        proc = subprocess.run(
+            ["kubectl", "kustomize", str(ocp_dir)],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        docs = [d for d in yaml.safe_load_all(proc.stdout) if d]
+        deployments = [d for d in docs if d.get("kind") == "Deployment"]
+        assert len(deployments) == 9
+        for dep in deployments:
+            sec = dep["spec"]["template"]["spec"]["securityContext"]
+            assert "runAsUser" not in sec
+            assert sec["runAsNonRoot"] is True
+            assert sec["seccompProfile"]["type"] == "RuntimeDefault"

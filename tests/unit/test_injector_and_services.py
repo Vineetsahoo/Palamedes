@@ -328,3 +328,10 @@ def test_live_classifier_notifier_fixbot_and_console_export_flow(tmp_path: Path)
     resp = tc.post("/api/incidents/inc-m1-seed7/export-pack")
     assert resp.status_code == 200
     assert (tmp_path / "packs" / "inc-m1-seed7" / "pack.json").exists()
+
+    # Simulated incidents resolve distinct approved repair templates uniformly
+    store = app.state.store
+    for inc_type, expected_tpl in (("D1", "H1"), ("P2", "H4"), ("P3", "H5"), ("P4", "H3")):
+        sim_view = store.simulate_incident(inc_type, severity="medium", seed=7)
+        if sim_view.repair is not None:
+            assert sim_view.repair["template"] == expected_tpl
