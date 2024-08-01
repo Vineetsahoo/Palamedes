@@ -7,6 +7,7 @@ import os
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 try:
     from airflow import DAG
@@ -17,6 +18,30 @@ except ImportError:  # Allow importing module in environments without Airflow in
 
 
 DBT_PROJECT_DIR = Path(os.environ.get("PALAMEDES_WAREHOUSE_DIR", "/opt/palamedes/warehouse"))
+
+
+def persist_dbt_run(conn: Any, record: dict[str, object]) -> None:
+    """Persist dbt run evidence row into PostgreSQL ops.dbt_runs (Task 4.3)."""
+    cur = conn.cursor()
+    cur.execute(
+        """
+        INSERT INTO ops.dbt_runs (run_id, executed_at, status, failed_count, run_results)
+        VALUES (%s, %s, %s, %s, %s::jsonb)
+        ON CONFLICT (run_id) DO UPDATE SET
+          executed_at = EXCLUDED.executed_at,
+          status = EXCLUDED.status,
+          failed_count = EXCLUDED.failed_count,
+          run_results = EXCLUDED.run_results
+        """,
+        (
+            str(record["run_id"]),
+            str(record["executed_at"]),
+            str(record["status"]),
+            int(record["failed_count"]),  # type: ignore[arg-type]
+            json.dumps(record.get("run_results", {})),
+        ),
+    )
+    conn.commit()
 
 
 def run_dbt_and_store_results(run_id: str | None = None) -> dict[str, object]:
@@ -50,6 +75,17 @@ def run_dbt_and_store_results(run_id: str | None = None) -> dict[str, object]:
         "run_results": payload,
     }
     evidence_out.write_text(json.dumps(record, indent=2), encoding="utf-8")
+
+    dsn = os.environ.get("DATABASE_URL")
+    if dsn:
+        try:
+            import psycopg
+
+            with psycopg.connect(dsn, connect_timeout=3) as conn:
+                persist_dbt_run(conn, record)
+        except (ImportError, OSError):
+            pass
+
     return record
 
 
