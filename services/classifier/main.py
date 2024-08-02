@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import urllib.error
+import urllib.request
 from collections import Counter
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
@@ -120,6 +122,49 @@ def _query_dbt_and_releases(conn: Any) -> tuple[int | None, bool, int]:
     return dbt_failed, dbt_ready, release_recent
 
 
+def query_elasticsearch_errors(
+    es_url: str,
+    window_start: datetime,
+    window_end: datetime,
+) -> tuple[int | None, str | None]:
+    """Query Elasticsearch ERROR log count for a time window (returns None when unavailable)."""
+    base = es_url.strip().rstrip("/")
+    if not base:
+        return None, "elasticsearch_not_configured"
+    query = {
+        "size": 0,
+        "query": {
+            "bool": {
+                "filter": [
+                    {"term": {"level": "ERROR"}},
+                    {
+                        "range": {
+                            "ts": {
+                                "gte": window_start.isoformat(),
+                                "lte": window_end.isoformat(),
+                            }
+                        }
+                    },
+                ]
+            }
+        },
+    }
+    req = urllib.request.Request(
+        f"{base}/palamedes-logs-*/_search",
+        data=json.dumps(query).encode("utf-8"),
+        method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=3.0) as resp:
+            doc = json.loads(resp.read().decode("utf-8"))
+        total = doc.get("hits", {}).get("total", {})
+        val = total.get("value") if isinstance(total, dict) else total
+        return int(val), None
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, TypeError):
+        return None, "elasticsearch_down"
+
+
 def run() -> None:
     settings = ClassifierSettings()
     logger = JsonLogger("classifier", run_id=settings.run_id)
@@ -201,6 +246,10 @@ def run() -> None:
                             ),
                         }
                         top10 = sum(c for _, c in acct_alerts.most_common(10))
+                        err_count, err_reason = query_elasticsearch_errors(
+                            settings.es_url, window_start, window_end
+                        )
+                        failures = {"error_ratio": err_reason} if err_reason else {}
                         signals = RawWindowSignals(
                             window_start=window_start,
                             window_end=window_end,
@@ -216,13 +265,13 @@ def run() -> None:
                             total_raw_count=seen_total,
                             current_lag=1.0,
                             normal_lag=1.0,
-                            error_count=None,
+                            error_count=err_count,
                             normal_error_count=1.0,
                             dbt_failed=dbt_failed,
                             release_recent=release_recent,
                             missing_signal=0,
                             alerts_removed=0.0 if release_recent else None,
-                            source_failures={"error_ratio": "elasticsearch_not_polled"},
+                            source_failures=failures,
                         )
                         evidence, incident = proc.process_window(
                             signals=signals,

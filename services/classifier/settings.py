@@ -25,6 +25,7 @@ class ClassifierSettings(BaseModel):
     console_url: str = Field(
         default_factory=lambda: os.environ.get("CONSOLE_URL", "http://127.0.0.1:8080")
     )
+    es_url: str = Field(default_factory=lambda: os.environ.get("ELASTICSEARCH_URL", ""))
     window_events: int = Field(
         default_factory=lambda: int(os.environ.get("PALAMEDES_WINDOW_EVENTS", "250"))
     )
