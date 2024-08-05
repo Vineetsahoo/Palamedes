@@ -78,11 +78,23 @@ def test_s4_quiet_hour_no_incident_filter(page: Page, console_url: str) -> None:
 
 
 def test_s5_preliminary_to_final_and_accept(page: Page, console_url: str) -> None:
-    """S5: Accepting alert updates console status via live action without breaking page."""
+    """S5: Accepting alert and exporting replay pack updates console status live."""
+    import shutil
+    from pathlib import Path
+
     page.goto(f"{console_url}/incidents/inc-m1-seed7")
     expect(page.get_by_test_id("stage")).to_contain_text("Final since 10:34")
     page.get_by_role("button", name="Accept alert").click()
     expect(page.get_by_test_id("alert-status")).to_contain_text("Accepted by You")
+
+    existed_before = Path("packs/inc-m1-seed7").exists()
+    try:
+        page.get_by_role("button", name="Export replay pack").click()
+        expect(page.get_by_test_id("alert-status")).to_contain_text("Replay pack exported")
+        assert Path("packs/inc-m1-seed7/pack.json").exists()
+    finally:
+        if not existed_before:
+            shutil.rmtree(Path("packs/inc-m1-seed7"), ignore_errors=True)
 
 
 def test_s6_alert_service_outage_does_not_block_incident(
