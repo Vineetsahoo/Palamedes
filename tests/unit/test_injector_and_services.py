@@ -335,3 +335,28 @@ def test_live_classifier_notifier_fixbot_and_console_export_flow(tmp_path: Path)
         sim_view = store.simulate_incident(inc_type, severity="medium", seed=7)
         if sim_view.repair is not None:
             assert sim_view.repair["template"] == expected_tpl
+
+    # Classifier Elasticsearch query handles missing vs connected cleanly
+    import io
+    import json as _json
+    from unittest.mock import patch
+
+    from services.classifier.main import query_elasticsearch_errors
+
+    assert query_elasticsearch_errors("", t0, t0 + timedelta(hours=1)) == (
+        None,
+        "elasticsearch_not_configured",
+    )
+    assert query_elasticsearch_errors("http://127.0.0.1:1", t0, t0 + timedelta(hours=1)) == (
+        None,
+        "elasticsearch_down",
+    )
+
+    with patch(
+        "urllib.request.urlopen",
+        return_value=io.BytesIO(_json.dumps({"hits": {"total": {"value": 7}}}).encode("utf-8")),
+    ):
+        assert query_elasticsearch_errors("http://127.0.0.1:9200", t0, t0 + timedelta(hours=1)) == (
+            7,
+            None,
+        )

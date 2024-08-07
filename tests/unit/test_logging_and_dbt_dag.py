@@ -12,7 +12,7 @@ from uuid import uuid4
 
 import pytest
 
-from dags.palamedes_elt_dag import run_dbt_and_store_results
+from dags.palamedes_elt_dag import persist_dbt_run, run_dbt_and_store_results
 from palamedes.evidence import RawWindowSignals, build_evidence_record
 from palamedes.repair import (
     RepairContext,
@@ -94,6 +94,30 @@ def test_airflow_dbt_dag_stores_pass_and_fail_run_results(
     assert res_fail["status"] == "fail"
     assert res_fail["failed_count"] == 1
     assert (wh_dir / "target" / "latest_dbt_evidence.json").exists()
+
+    class _DbtCur:
+        def __init__(self) -> None:
+            self.rows: list[tuple[object, ...]] = []
+
+        def execute(self, _sql: str, params: tuple[object, ...] = ()) -> None:
+            self.rows.append(params)
+
+    class _DbtConn:
+        def __init__(self) -> None:
+            self.cur = _DbtCur()
+            self.committed = False
+
+        def cursor(self) -> _DbtCur:
+            return self.cur
+
+        def commit(self) -> None:
+            self.committed = True
+
+    fake_conn = _DbtConn()
+    persist_dbt_run(fake_conn, res_fail)
+    assert fake_conn.committed and len(fake_conn.cur.rows) == 1
+    assert fake_conn.cur.rows[0][0] == "dbt-fail-1"
+    assert fake_conn.cur.rows[0][3] == 1
 
 
 def test_watchdog_silence_detection() -> None:
