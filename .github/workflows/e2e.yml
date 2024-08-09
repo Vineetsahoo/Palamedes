@@ -25,7 +25,7 @@ jobs:
 
       - name: "Install app and Playwright Chromium"
         run: |
-          pip install --editable ".[dev]" fastapi uvicorn jinja2 pydantic pyyaml numpy scikit-learn xgboost httpx playwright pytest-playwright
+          pip install --editable ".[dev]" fastapi uvicorn jinja2 pydantic pyyaml numpy scikit-learn xgboost httpx pandas pyarrow python-multipart playwright pytest-playwright
           python -m playwright install chromium
 
       - name: "Run Playwright scenarios"
