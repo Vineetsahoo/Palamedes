@@ -116,6 +116,11 @@ def main() -> None:
     parser.add_argument("--packs-dir", default="packs")
     parser.add_argument("--report-out", default="reports/gate_report.json")
     parser.add_argument("--all-past-packs", action="store_true")
+    parser.add_argument(
+        "--changed-paths",
+        default="",
+        help="Optional comma/space-separated changed file paths checked against allowed repair prefixes",
+    )
     args = parser.parse_args()
 
     packs_root = Path(args.packs_dir)
@@ -148,6 +153,7 @@ def main() -> None:
     scoring_cfg = load_yaml_config(Path("config/scoring.yml"))
     after_limit = float(scoring_cfg.get("alert_limit", 0.72))
 
+    parsed_paths = [p.strip() for p in args.changed_paths.replace(",", " ").split() if p.strip()]
     result = run_replay_gate(
         incident_pack=target,
         past_packs=past,
@@ -155,6 +161,7 @@ def main() -> None:
         after_adapter=after_adapter,
         before_alert_limit=0.72,
         after_alert_limit=after_limit,
+        changed_paths=parsed_paths,
     )
 
     report_path = Path(args.report_out)
