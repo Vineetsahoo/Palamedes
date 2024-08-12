@@ -27,10 +27,22 @@ def run() -> None:
         return
 
     active_model = load_model(settings.model_dir, active_ver)
+    canary_ver = cfg.get("canary_model_version")
+    shadow_ver = cfg.get("shadow_model_version")
+    canary_model = (
+        load_model(settings.model_dir, str(canary_ver))
+        if canary_ver and (settings.model_dir / f"{canary_ver}.meta.json").exists()
+        else None
+    )
+    shadow_model = (
+        load_model(settings.model_dir, str(shadow_ver))
+        if shadow_ver and (settings.model_dir / f"{shadow_ver}.meta.json").exists()
+        else None
+    )
     canary_cfg = CanaryConfig(
         active_version=active_ver,
-        canary_version=cfg.get("canary_model_version"),
-        shadow_version=cfg.get("shadow_model_version"),
+        canary_version=str(canary_ver) if canary_ver else None,
+        shadow_version=str(shadow_ver) if shadow_ver else None,
         canary_pct=int(cfg.get("canary_pct", 0)),
         max_drift_jsd=float(cfg.get("canary_max_drift_jsd", 0.15)),
         max_alert_rate_ratio=float(cfg.get("canary_max_alert_rate_ratio", 2.5)),
@@ -39,17 +51,71 @@ def run() -> None:
     processor = ScorerProcessor(
         active_model=active_model,
         canary_config=canary_cfg,
+        canary_model=canary_model,
+        shadow_model=shadow_model,
         alert_limit_override=float(cfg["alert_limit"]) if cfg.get("alert_limit") else None,
     )
-    logger.log("INFO", "scorer_started", "Scorer initialized", model_version=active_ver)
+    logger.log(
+        "INFO",
+        "scorer_started",
+        "Scorer initialized",
+        model_version=active_ver,
+        canary_version=canary_cfg.canary_version,
+        shadow_version=canary_cfg.shadow_version,
+    )
 
     if os.environ.get("PALAMEDES_LIVE") == "1":
+        seen = {"active": 0, "active_alerts": 0, "canary": 0, "canary_alerts": 0}
 
         def _handle(
             payload: dict[str, Any], _hdrs: dict[str, str]
         ) -> list[tuple[str, str, dict[str, Any]]]:
             emitted = processor.process_raw_valid(payload)
-            return [(settings.scored_topic, str(item["event_id"]), dict(item)) for item in emitted]
+            out: list[tuple[str, str, dict[str, Any]]] = [
+                (settings.scored_topic, str(item["event_id"]), dict(item)) for item in emitted
+            ]
+            for item in emitted:
+                if bool(item.get("is_shadow")):
+                    continue
+                if item.get("model_version") == canary_cfg.canary_version:
+                    seen["canary"] += 1
+                    seen["canary_alerts"] += int(bool(item.get("is_alert")))
+                else:
+                    seen["active"] += 1
+                    seen["active_alerts"] += int(bool(item.get("is_alert")))
+            if (
+                canary_model is not None
+                and not processor.canary_rolled_back
+                and seen["canary"] >= 50
+            ):
+                active_rate = max(seen["active_alerts"] / max(seen["active"], 1), 0.005)
+                canary_rate = seen["canary_alerts"] / max(seen["canary"], 1)
+                ratio = canary_rate / active_rate
+                rolled_back, reason = processor.check_canary_health(
+                    drift_jsd=None, alert_rate_ratio=ratio, error_rate=0.0
+                )
+                if rolled_back:
+                    logger.log(
+                        "WARN",
+                        "canary_auto_rollback",
+                        "Reverted canary model to active version",
+                        reason=reason,
+                        ratio=round(ratio, 3),
+                    )
+                    out.append(
+                        (
+                            "ops.releases",
+                            active_ver,
+                            {
+                                "part": "model",
+                                "old_version": canary_cfg.canary_version,
+                                "new_version": active_ver,
+                                "outcome": "rolled_back",
+                                "reason": reason,
+                            },
+                        )
+                    )
+            return out
 
         run_kafka_worker(
             service_name="scorer",
