@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from evaluation.gate import run_replay_gate
 from evaluation.pack import load_replay_pack
 from palamedes.schema import AdapterConfig
@@ -113,3 +115,30 @@ def test_bad_fix_touching_workflow_is_blocked() -> None:
     )
     assert res.passed is False
     assert res.checks["allowed_paths_only"] is False
+
+
+def test_gate_cli_blocks_forbidden_changed_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
+    from evaluation.gate import main as gate_main
+
+    report_out = tmp_path / "gate_report.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "evaluation.gate",
+            "--incident",
+            "sample-m1-seed7",
+            "--changed-paths",
+            "adapters/payments.yml,.github/workflows/ci.yml",
+            "--report-out",
+            str(report_out),
+        ],
+    )
+    with pytest.raises(SystemExit) as exc:
+        gate_main()
+    assert exc.value.code == 1
+    assert report_out.exists()

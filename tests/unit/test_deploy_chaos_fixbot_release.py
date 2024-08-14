@@ -125,3 +125,46 @@ def test_openshift_overlay_strips_uid_and_argocd_manifest_targets_local() -> Non
             assert "runAsUser" not in sec
             assert sec["runAsNonRoot"] is True
             assert sec["seccompProfile"]["type"] == "RuntimeDefault"
+
+
+def test_h6_restart_scale_and_h7_rescore_revision_history(tmp_path: Path) -> None:
+    from injector.mixed import inject_incident
+    from palamedes.schema import AdapterConfig
+    from scripts.h6_restart_scale import build_h6_commands
+    from scripts.rescore_incident import persist_rescored_rows, rescore_raw_events
+
+    assert build_h6_commands("scorer", "restart") == [
+        ["kubectl", "rollout", "restart", "deployment/local-palamedes-scorer", "-n", "palamedes"]
+    ]
+    with pytest.raises(ValueError):
+        build_h6_commands("unknown-svc", "restart")
+
+    batch = inject_incident("M1", severity="easy", seed=7, log_path=None)
+    fixed_adapter = AdapterConfig(
+        accepted_schema_versions=(1,),
+        field_aliases={"pay_currency": ("pay_currency", "currency_paid")},
+    )
+    rev2_rows = rescore_raw_events(
+        batch.events,
+        adapter=fixed_adapter,
+        model_dir=tmp_path / "models",
+        revision=2,
+    )
+    assert len(rev2_rows) > 0
+    assert all(row["revision"] == 2 for row in rev2_rows)
+
+    class _ScoreConn:
+        def __init__(self) -> None:
+            self.rows: list[tuple[object, ...]] = []
+            self.commits = 0
+
+        def execute(self, _sql: str, params: tuple[object, ...]) -> None:
+            self.rows.append(params)
+
+        def commit(self) -> None:
+            self.commits += 1
+
+    conn = _ScoreConn()
+    written = persist_rescored_rows(conn, rev2_rows)
+    assert written == len(rev2_rows)
+    assert conn.commits == written
