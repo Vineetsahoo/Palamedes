@@ -307,13 +307,38 @@
       <h3 style="margin: 0; font-size: 1.4rem;">3. Interactive incident simulator</h3>
       <form id="lab-sim-form" style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
         <select id="lab-type" aria-label="Incident recipe" style="min-height: 44px; padding: 0 12px; border: var(--line-strong); background: var(--bone); font-family: var(--quiet); font-size: 1rem;">
-          <option value="M1">M1 · Renamed field during attack</option>
-          <option value="A1">A1 · Fan-out attack</option>
-          <option value="R3">R3 · Payday sales rush (tricky)</option>
-          <option value="P1">P1 · Empty currency fault</option>
-          <option value="P8">P8 · Silent service (V2)</option>
-          <option value="D1">D1 · Bad model release (V2)</option>
-          <option value="D4">D4 · Innocent release + attack (trap)</option>
+          <optgroup label="Mixed scenarios">
+            <option value="M1">M1 · Renamed field during attack</option>
+            <option value="M2">M2 · Sales rush during attack</option>
+            <option value="M3">M3 · Bad release during attack (V2)</option>
+          </optgroup>
+          <optgroup label="Attacks">
+            <option value="A1">A1 · Fan-out attack</option>
+            <option value="A2">A2 · Fan-in attack</option>
+            <option value="A3">A3 · Cycle laundering</option>
+            <option value="A4">A4 · Scatter-gather attack</option>
+          </optgroup>
+          <optgroup label="Sales rushes">
+            <option value="R1">R1 · Even growth rush</option>
+            <option value="R2">R2 · Single payment format rush</option>
+            <option value="R3">R3 · Payday rush (tricky)</option>
+          </optgroup>
+          <optgroup label="Pipeline faults">
+            <option value="P1">P1 · Empty currency fault</option>
+            <option value="P2">P2 · Wrong unit (100x)</option>
+            <option value="P3">P3 · Duplicate events</option>
+            <option value="P4">P4 · Renamed currency field</option>
+            <option value="P5">P5 · Late delayed events</option>
+            <option value="P6">P6 · Stale features</option>
+            <option value="P7">P7 · Slow consumer lag</option>
+            <option value="P8">P8 · Silent service (V2)</option>
+          </optgroup>
+          <optgroup label="Releases (V2)">
+            <option value="D1">D1 · Bad model release</option>
+            <option value="D2">D2 · Bad dbt change</option>
+            <option value="D3">D3 · Bad setting (alert limit)</option>
+            <option value="D4">D4 · Innocent release + attack (trap)</option>
+          </optgroup>
         </select>
         <select id="lab-sev" aria-label="Severity" style="min-height: 44px; padding: 0 12px; border: var(--line-strong); background: var(--bone); font-family: var(--quiet); font-size: 1rem;">
           <option value="easy">Easy</option>
