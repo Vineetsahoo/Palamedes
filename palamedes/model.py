@@ -58,9 +58,10 @@ class FraudModel:
         return np.clip(preds, 0.0, 1.0)
 
     def predict_proba_one(self, values: Sequence[float]) -> float:
-        """Score a single feature vector."""
+        """Score a single feature vector via zero-copy inplace_predict."""
         arr = np.asarray([values], dtype=np.float64)
-        return float(self.predict_proba_batch(arr)[0])
+        preds = np.asarray(self.booster.inplace_predict(arr), dtype=np.float64)
+        return float(np.clip(preds[0], 0.0, 1.0))
 
     def save(self, model_dir: Path) -> tuple[Path, Path]:
         """Persist booster JSON and metadata JSON into model_dir."""
