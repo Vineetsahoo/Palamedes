@@ -12,7 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from scripts.secret_scan import scan_directory
+from scripts.secret_scan import scan_directory, scan_git_history
 
 REQUIRED_LICENCES: tuple[str, ...] = (
     "LICENSE.md",
@@ -40,11 +40,44 @@ def verify_workflows(workflows_dir: Path) -> list[str]:
     return errors
 
 
+def verify_localhost_bindings(repo_root: Path) -> list[str]:
+    """Ensure published Compose host ports bind strictly to 127.0.0.1 (SECURITY.md)."""
+    import yaml  # type: ignore[import-untyped]
+
+    errors: list[str] = []
+    compose_path = repo_root / "docker-compose.yml"
+    if compose_path.exists():
+        data = yaml.safe_load(compose_path.read_text(encoding="utf-8")) or {}
+        for svc_name, svc in (data.get("services") or {}).items():
+            for port_entry in svc.get("ports") or []:
+                spec = str(port_entry)
+                if not spec.startswith("127.0.0.1:"):
+                    errors.append(
+                        f"Service '{svc_name}' port mapping does not bind 127.0.0.1: {spec}"
+                    )
+    return errors
+
+
+def verify_chaos_manifests(repo_root: Path) -> list[str]:
+    """Verify Chaos Mesh experiment manifests define PodChaos, NetworkChaos, StressChaos."""
+    import yaml  # type: ignore[import-untyped]
+
+    exp_path = repo_root / "palamedes-deploy" / "chaos" / "experiments.yaml"
+    if not exp_path.exists():
+        return ["Missing palamedes-deploy/chaos/experiments.yaml"]
+    docs = [d for d in yaml.safe_load_all(exp_path.read_text(encoding="utf-8")) if d]
+    kinds = {str(d.get("kind")) for d in docs}
+    missing = {"PodChaos", "NetworkChaos", "StressChaos"} - kinds
+    if missing:
+        return [f"Chaos Mesh experiments missing kinds: {sorted(missing)}"]
+    return []
+
+
 def main() -> None:
     failures: list[str] = []
 
-    secret_findings = scan_directory(REPO_ROOT)
-    failures.extend(secret_findings)
+    failures.extend(scan_directory(REPO_ROOT))
+    failures.extend(scan_git_history(REPO_ROOT))
 
     for rel in REQUIRED_LICENCES:
         if not (REPO_ROOT / rel).exists():
@@ -52,6 +85,8 @@ def main() -> None:
 
     failures.extend(verify_workflows(REPO_ROOT / ".github" / "workflows"))
     failures.extend(verify_workflows(REPO_ROOT / "palamedes-deploy" / ".github" / "workflows"))
+    failures.extend(verify_localhost_bindings(REPO_ROOT))
+    failures.extend(verify_chaos_manifests(REPO_ROOT))
 
     if shutil.which("kubectl") is not None:
         overlays_dir = REPO_ROOT / "palamedes-deploy" / "overlays"
