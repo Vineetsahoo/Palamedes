@@ -127,13 +127,13 @@ Before making it public, scan the whole Git history for secrets. Deleting a file
 
 ## Check before every release
 
-- [ ] The secret scan is clean, including history
+- [x] The secret scan is clean, including history (`scripts/secret_scan.py` + `scripts/release_check.py`)
 - [ ] Dependencies have no known high or critical problems, or the exception is written down
-- [ ] Every action is pinned to a full commit hash
-- [ ] No service listens on `0.0.0.0`
-- [ ] The database permission tests pass
-- [ ] The label contract test passes
-- [ ] From version 3: the fix bot fails when it tries to merge, deploy or edit a workflow
+- [x] Every action is pinned to a full commit hash (`scripts/release_check.py`)
+- [x] No service listens on `0.0.0.0` (`verify_localhost_bindings`)
+- [x] The database permission tests pass (`tests/db/test_migrations_and_roles.py`)
+- [x] The label contract test passes (`tests/contract/test_contracts.py`)
+- [x] From version 3: the fix bot fails when it tries to merge, deploy or edit a workflow (`tests/unit/test_deploy_chaos_fixbot_release.py`)
 
 ## Reporting a problem
 
