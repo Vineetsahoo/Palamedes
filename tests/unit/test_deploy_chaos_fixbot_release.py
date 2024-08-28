@@ -12,7 +12,12 @@ from uuid import uuid4
 import pytest
 
 from palamedes.schema import RepairProposal
-from scripts.release_check import verify_workflows
+from scripts.release_check import (
+    verify_chaos_manifests,
+    verify_localhost_bindings,
+    verify_workflows,
+)
+from scripts.secret_scan import scan_git_history
 from services.fixbot.github_client import GitHubAppPRClient
 
 
@@ -168,3 +173,9 @@ def test_h6_restart_scale_and_h7_rescore_revision_history(tmp_path: Path) -> Non
     written = persist_rescored_rows(conn, rev2_rows)
     assert written == len(rev2_rows)
     assert conn.commits == written
+
+
+def test_security_release_invariants_git_history_bindings_and_chaos() -> None:
+    assert scan_git_history(Path(".")) == []
+    assert verify_localhost_bindings(Path(".")) == []
+    assert verify_chaos_manifests(Path(".")) == []
