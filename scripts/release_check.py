@@ -73,6 +73,29 @@ def verify_chaos_manifests(repo_root: Path) -> list[str]:
     return []
 
 
+def verify_dependencies() -> list[str]:
+    """Verify installed Python dependency integrity (pip check + optional pip-audit)."""
+    errors: list[str] = []
+    pip_proc = subprocess.run(
+        [sys.executable, "-m", "pip", "check"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if pip_proc.returncode != 0:
+        errors.append(f"pip check failed: {pip_proc.stdout.strip()} {pip_proc.stderr.strip()}")
+    if shutil.which("pip-audit") is not None:
+        audit_proc = subprocess.run(
+            ["pip-audit", "--strict"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if audit_proc.returncode != 0:
+            errors.append(f"pip-audit found vulnerabilities: {audit_proc.stdout.strip()}")
+    return errors
+
+
 def main() -> None:
     failures: list[str] = []
 
@@ -87,6 +110,7 @@ def main() -> None:
     failures.extend(verify_workflows(REPO_ROOT / "palamedes-deploy" / ".github" / "workflows"))
     failures.extend(verify_localhost_bindings(REPO_ROOT))
     failures.extend(verify_chaos_manifests(REPO_ROOT))
+    failures.extend(verify_dependencies())
 
     if shutil.which("kubectl") is not None:
         overlays_dir = REPO_ROOT / "palamedes-deploy" / "overlays"
