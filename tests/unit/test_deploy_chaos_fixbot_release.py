@@ -176,6 +176,10 @@ def test_h6_restart_scale_and_h7_rescore_revision_history(tmp_path: Path) -> Non
 
 
 def test_security_release_invariants_git_history_bindings_and_chaos() -> None:
+    from scripts.release_check import verify_dependencies
+
+    assert Path("CONTRIBUTING.md").exists()
     assert scan_git_history(Path(".")) == []
     assert verify_localhost_bindings(Path(".")) == []
     assert verify_chaos_manifests(Path(".")) == []
+    assert verify_dependencies() == []
