@@ -23,7 +23,9 @@ jobs:
           python-version: "3.15.0"
 
       - name: "Install dependencies"
-        run: pip install --editable ".[dev]" pyyaml numpy scikit-learn xgboost
+        run: |
+          python -m pip install --upgrade pip==26.3.1
+          pip install --editable ".[dev]" pydantic pyyaml numpy pandas scikit-learn xgboost
 
       - name: "Run replay gate on incident and all past packs"
         env:

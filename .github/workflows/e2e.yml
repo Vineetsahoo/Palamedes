@@ -25,8 +25,9 @@ jobs:
 
       - name: "Install app and Playwright Chromium"
         run: |
+          python -m pip install --upgrade pip==26.3.1
           pip install --editable ".[dev]" fastapi uvicorn jinja2 pydantic pyyaml numpy scikit-learn xgboost httpx pandas pyarrow python-multipart playwright pytest-playwright
-          python -m playwright install chromium
+          python -m playwright install --with-deps chromium
 
       - name: "Run Playwright scenarios"
         run: pytest e2e --tracing=retain-on-failure
