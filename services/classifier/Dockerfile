@@ -6,7 +6,8 @@ COPY palamedes ./palamedes
 COPY config ./config
 COPY services/common ./services/common
 COPY services/classifier ./services/classifier
-RUN pip install --no-cache-dir pydantic pyyaml numpy
+COPY services/notifier ./services/notifier
+RUN pip install --no-cache-dir pydantic pyyaml numpy kafka-python-ng "psycopg[binary]"
 
 USER 10001
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD python -c "import palamedes; print('ok')"

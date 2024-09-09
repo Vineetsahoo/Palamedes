@@ -6,7 +6,7 @@ COPY palamedes ./palamedes
 COPY adapters ./adapters
 COPY services/common ./services/common
 COPY services/validator ./services/validator
-RUN pip install --no-cache-dir pydantic pyyaml
+RUN pip install --no-cache-dir pydantic pyyaml kafka-python-ng
 
 USER 10001
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD python -c "import palamedes; print('ok')"

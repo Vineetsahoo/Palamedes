@@ -6,7 +6,7 @@ COPY pyproject.toml .
 COPY palamedes ./palamedes
 COPY services/common ./services/common
 COPY services/replayer ./services/replayer
-RUN pip install --no-cache-dir pydantic pyyaml pandas pyarrow
+RUN pip install --no-cache-dir pydantic pyyaml pandas pyarrow kafka-python-ng
 
 USER 10001
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD python -c "import palamedes; print('ok')"
