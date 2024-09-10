@@ -11,7 +11,7 @@ COPY services ./services
 COPY adapters ./adapters
 COPY config ./config
 COPY packs ./packs
-RUN pip install --no-cache-dir fastapi uvicorn jinja2 pydantic pyyaml numpy scikit-learn xgboost
+RUN pip install --no-cache-dir fastapi uvicorn jinja2 pydantic pyyaml numpy scikit-learn xgboost python-multipart "psycopg[binary]"
 
 USER 10001
 EXPOSE 8080
