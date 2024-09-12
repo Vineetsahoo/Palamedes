@@ -28,7 +28,14 @@ jobs:
           OUTCOME="live"
           if [ -n "${IMAGE_DIGEST:-}" ]; then
             cd overlays/local
-            kustomize edit set image "ghcr.io/palamedes/console=ghcr.io/palamedes/console@${IMAGE_DIGEST}"
+            case "${IMAGE_DIGEST}" in
+              *@*)
+                kustomize edit set image "ghcr.io/palamedes/console=${IMAGE_DIGEST}"
+                ;;
+              *)
+                kustomize edit set image "ghcr.io/palamedes/console=ghcr.io/palamedes/console@${IMAGE_DIGEST}"
+                ;;
+            esac
             cd ../..
           fi
           kubectl apply -k overlays/local
