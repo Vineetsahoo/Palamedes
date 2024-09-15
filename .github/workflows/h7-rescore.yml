@@ -27,7 +27,7 @@ jobs:
       - name: "Install dependencies"
         run: |
           python -m pip install --upgrade pip==26.3.1
-          pip install --editable ".[dev]" pydantic pyyaml numpy pandas scikit-learn xgboost "psycopg[binary]"
+          pip install --editable ".[streaming]"
 
       - name: "Execute H7 incident rescoring (revision + 1)"
         env:
