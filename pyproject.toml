@@ -8,15 +8,39 @@ version = "0.1.0"
 description = "Synthetic payments pipeline diagnosis and safe repair research project"
 readme = "README.md"
 requires-python = ">=3.15,<3.16"
-dependencies = []
+dependencies = [
+    "numpy==2.5.5",
+    "pandas==3.1.2",
+    "pyarrow==27.0.0",
+    "pydantic==2.14.4",
+    "PyYAML==6.0.5",
+    "scikit-learn==1.10.0",
+    "xgboost==3.5.0",
+]
 
 [project.optional-dependencies]
+console = [
+    "fastapi==0.168.5",
+    "httpx==0.29.0",
+    "Jinja2==3.1.6",
+    "python-multipart==0.0.37",
+    "uvicorn==0.58.0",
+]
+streaming = [
+    "kafka-python-ng==2.2.3",
+    "psycopg[binary]==3.3.11",
+]
+viz = [
+    "matplotlib==3.11.2",
+]
 dev = [
-    "pre-commit==4.7.0",
-    "ruff==0.17.8",
     "mypy==2.5.0",
+    "playwright==1.66.1",
+    "pre-commit==4.7.0",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
+    "pytest-playwright==0.10.0",
+    "ruff==0.17.8",
 ]
 
 [tool.setuptools.packages.find]
@@ -33,3 +57,9 @@ files = ["palamedes"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["palamedes"]
+
+[tool.coverage.report]
+fail_under = 80

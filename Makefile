@@ -29,7 +29,7 @@ help:
 setup:
 	"$(PYTHON)" -m venv "$(VENV)"
 	"$(VENV_PYTHON)" -m pip install --upgrade "pip==$(PIP_VERSION)"
-	"$(VENV_PYTHON)" -m pip install --editable '.[dev]' fastapi uvicorn jinja2 pydantic numpy scikit-learn xgboost pandas pyarrow httpx pytest-cov playwright pytest-playwright python-multipart
+	"$(VENV_PYTHON)" -m pip install --editable '.[dev,console,streaming,viz]'
 	"$(VENV_PYTHON)" -m playwright install chromium
 
 up:
