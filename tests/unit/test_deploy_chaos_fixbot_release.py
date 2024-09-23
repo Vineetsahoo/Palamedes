@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -183,3 +184,22 @@ def test_security_release_invariants_git_history_bindings_and_chaos() -> None:
     assert verify_localhost_bindings(Path(".")) == []
     assert verify_chaos_manifests(Path(".")) == []
     assert verify_dependencies() == []
+
+
+def test_dockerfiles_copy_only_git_tracked_sources() -> None:
+    """CI builds from a clean checkout, so COPY must never rely on ignored files like models/."""
+    dockerfiles = [Path("console/Dockerfile"), *sorted(Path("services").glob("*/Dockerfile"))]
+    assert len(dockerfiles) == 9
+    for dockerfile in dockerfiles:
+        for line in dockerfile.read_text(encoding="utf-8").splitlines():
+            parts = line.split()
+            if not parts or parts[0] != "COPY" or parts[1].startswith("--from="):
+                continue
+            for source in parts[1:-1]:
+                tracked = subprocess.run(
+                    ["git", "ls-files", "--", source],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                ).stdout
+                assert tracked.strip(), f"{dockerfile} copies untracked path: {source}"
