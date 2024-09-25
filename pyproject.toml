@@ -57,6 +57,7 @@ files = ["palamedes"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.coverage.run]
 source = ["palamedes"]
