@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -33,6 +35,15 @@ class RawWindowSignals:
     missing_signal: int | None
     alerts_removed: float | None
     source_failures: dict[str, str]
+
+
+def count_alerts_touching_top_accounts(
+    alert_accounts: Sequence[tuple[str, str]], top_n: int = 10
+) -> int:
+    """Count alerts whose sender or receiver is one of the top_n most-alerted accounts."""
+    per_account = Counter(account for pair in alert_accounts for account in set(pair))
+    top = {account for account, _ in per_account.most_common(top_n)}
+    return sum(1 for pair in alert_accounts if not top.isdisjoint(pair))
 
 
 def _safe_ratio(numerator: float | None, denominator: float | None) -> float | None:
