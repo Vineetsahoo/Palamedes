@@ -118,7 +118,9 @@ class IncidentTracker:
 
         # Safety invariant: once attack evidence appears during an incident, keep it visible
         merged_verdict = verdict
-        if "attack" in current.verdict and "attack" not in verdict:
+        if verdict == "undetermined":
+            merged_verdict = current.verdict  # a calm window must not erase the known cause
+        elif "attack" in current.verdict and "attack" not in verdict:
             if verdict in ("pipeline_fault", "bad_release"):
                 merged_verdict = f"{verdict}_and_possible_attack"
             else:
@@ -127,7 +129,7 @@ class IncidentTracker:
         merged_reasons = tuple(dict.fromkeys(list(current.reasons) + list(reasons)))
         merged_stage = "final" if (current.stage == "final" or dbt_ready) else "preliminary"
 
-        if trig.should_open or merged_verdict != "undetermined":
+        if trig.should_open or verdict != "undetermined":
             self.calm_streak = 0
         else:
             self.calm_streak += 1
