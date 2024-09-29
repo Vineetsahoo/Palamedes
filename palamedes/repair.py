@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from pathlib import Path
+from pathlib import PurePosixPath
 from uuid import UUID, uuid5
 
 from palamedes.schema import EvidenceRecord, IncidentRecord, RepairProposal
@@ -44,8 +44,8 @@ class RepairContext:
 
 def is_allowed_repair_path(rel_path: str) -> bool:
     """Check that a path sits strictly inside adapters/, config/, or warehouse/models/."""
-    normalized = rel_path.replace("\\", "/").lstrip("./")
-    if ".." in Path(normalized).parts:
+    normalized = rel_path.replace("\\", "/").removeprefix("./")
+    if ".." in PurePosixPath(normalized).parts:
         return False
     return any(normalized.startswith(prefix) for prefix in ALLOWED_REPAIR_PREFIXES)
 
