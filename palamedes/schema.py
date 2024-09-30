@@ -25,6 +25,9 @@ REQUIRED_CURRENCY_FIELDS: tuple[str, ...] = (
     "receiving_currency",
 )
 
+# raw.transactions stores money as numeric(20,2), so larger amounts would block the sink.
+AMOUNT_LIMIT = Decimal(10) ** 18
+
 
 @dataclass(frozen=True)
 class UnitConversionRule:
@@ -360,7 +363,7 @@ def validate_and_adapt_event(
         )
 
     amt_paid = _parse_decimal(_resolve_field(raw_payload, "amount_paid", adapter))
-    if amt_paid is None or amt_paid <= Decimal(0):
+    if amt_paid is None or not Decimal(0) < amt_paid < AMOUNT_LIMIT:
         return ValidationResult(
             event=None,
             rejected=RejectedEvent(
@@ -372,7 +375,7 @@ def validate_and_adapt_event(
         )
 
     amt_recv = _parse_decimal(_resolve_field(raw_payload, "amount_received", adapter))
-    if amt_recv is None or amt_recv <= Decimal(0):
+    if amt_recv is None or not Decimal(0) < amt_recv < AMOUNT_LIMIT:
         return ValidationResult(
             event=None,
             rejected=RejectedEvent(
