@@ -10,6 +10,17 @@ from typing import Any
 from services.common.logging import JsonLogger, ShutdownFlag, build_trace_headers
 
 
+def decode_json_message(raw: bytes) -> dict[str, Any]:
+    """Decode a message; malformed input is wrapped so it reaches the DLQ, not a crash loop."""
+    try:
+        decoded = json.loads(raw.decode("utf-8"))
+    except ValueError:
+        decoded = None
+    if isinstance(decoded, dict):
+        return decoded
+    return {"unparseable_message": raw.decode("utf-8", errors="replace")}
+
+
 def create_kafka_producer(bootstrap_servers: str) -> Any:
     """Create a JSON KafkaProducer with explicit acks='all'."""
     from kafka import KafkaProducer  # type: ignore[import-untyped]
@@ -37,7 +48,7 @@ def create_kafka_consumer(
         group_id=group_id,
         enable_auto_commit=False,
         auto_offset_reset=auto_offset_reset,
-        value_deserializer=lambda raw: json.loads(raw.decode("utf-8")),
+        value_deserializer=decode_json_message,
         consumer_timeout_ms=1000,
     )
 
