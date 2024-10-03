@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import sys
 import uuid
@@ -127,7 +128,9 @@ def load_adapter_config(path: Path) -> AdapterConfig:
 
 def build_trace_headers(trace_id: str | None = None, sample_rate: float = 0.01) -> dict[str, str]:
     """Create W3C traceparent header for Kafka messages with sampling support (F15)."""
-    tid = trace_id or uuid.uuid4().hex
+    # Headers come from outside the service, so anything but a W3C trace id is replaced.
+    valid = trace_id is not None and re.fullmatch(r"[0-9a-f]{32}", trace_id) is not None
+    tid = trace_id if trace_id is not None and valid else uuid.uuid4().hex
     span_id = uuid.uuid4().hex[:16]
     sampled = "01" if (int(tid[:4], 16) / 65535.0) <= sample_rate else "00"
     return {"traceparent": f"00-{tid}-{span_id}-{sampled}", "x-trace-id": tid}
