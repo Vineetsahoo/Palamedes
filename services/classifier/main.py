@@ -6,14 +6,16 @@ import json
 import os
 import urllib.error
 import urllib.request
-from collections import Counter
-from dataclasses import asdict
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import UUID
 
 from palamedes.decide import DecideConfig
-from palamedes.evidence import RawWindowSignals
-from palamedes.graph import classify_node_heartbeat
+from palamedes.evidence import RawWindowSignals, count_alerts_touching_top_accounts
+from palamedes.graph import NodeStatus, classify_node_heartbeat
+from palamedes.schema import IncidentRecord
 from services.classifier.handler import ClassifierProcessor
 from services.classifier.settings import ClassifierSettings
 from services.common import JsonLogger, ShutdownFlag, build_trace_headers, load_yaml_config
@@ -24,6 +26,8 @@ from services.common.bus import (
     open_postgres_connection,
 )
 from services.notifier.handler import build_alert
+
+NORMAL_ALERT_RATE = 0.012
 
 
 def persist_window_and_incident(
@@ -43,7 +47,7 @@ def persist_window_and_incident(
             )
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb)
             ON CONFLICT (incident_id) DO UPDATE SET
-              closed_at = EXCLUDED.closed_at,
+              closed_at = COALESCE(EXCLUDED.closed_at, ops.incidents.closed_at),
               verdict = EXCLUDED.verdict,
               stage = EXCLUDED.stage,
               confidence = EXCLUDED.confidence,
@@ -79,7 +83,12 @@ def persist_window_and_incident(
             INSERT INTO ops.alert_queue (incident_id, action, payload)
             VALUES (%s, %s, %s::jsonb)
             ON CONFLICT (incident_id, action) DO UPDATE SET
-              payload = EXCLUDED.payload
+              payload = EXCLUDED.payload,
+              -- send again only when the alert really changed (same alias, so still one alert)
+              sent_at = CASE
+                WHEN ops.alert_queue.payload IS DISTINCT FROM EXCLUDED.payload THEN NULL
+                ELSE ops.alert_queue.sent_at
+              END
             """,
             (str(incident.incident_id), action, json.dumps(payload)),
         )
@@ -105,21 +114,66 @@ def persist_window_and_incident(
     conn.commit()
 
 
-def _query_dbt_and_releases(conn: Any) -> tuple[int | None, bool, int]:
+def _query_dbt_and_releases(
+    conn: Any, since: datetime, lookback_hours: int
+) -> tuple[int | None, bool, int]:
+    """Return (failed dbt tests, whether dbt ran after `since`, whether a release is recent)."""
     cur = conn.cursor()
     cur.execute(
-        "SELECT failed_count FROM ops.dbt_runs ORDER BY executed_at DESC LIMIT 1"
+        "SELECT failed_count, executed_at FROM ops.dbt_runs ORDER BY executed_at DESC LIMIT 1"
     )
     row = cur.fetchone()
     dbt_failed = int(row[0]) if row else None
-    dbt_ready = row is not None
+    dbt_ready = bool(row) and row[1] >= since
 
     cur.execute(
-        "SELECT count(*) FROM ops.releases WHERE released_at >= now() - interval '6 hours'"
+        "SELECT count(*) FROM ops.releases WHERE released_at >= now() - make_interval(hours => %s)",
+        (lookback_hours,),
     )
     rel_row = cur.fetchone()
     release_recent = 1 if (rel_row and int(rel_row[0]) > 0) else 0
     return dbt_failed, dbt_ready, release_recent
+
+
+def load_open_incident(conn: Any) -> IncidentRecord | None:
+    """Restore the open incident after a restart so it is continued, not opened twice (F9)."""
+    cur = conn.cursor()
+    cur.execute(
+        """
+        SELECT incident_id::text, opened_at, trigger, verdict, stage,
+               confidence, reasons, failing_steps, feedback
+        FROM ops.incidents WHERE closed_at IS NULL ORDER BY opened_at DESC LIMIT 1
+        """
+    )
+    row = cur.fetchone()
+    conn.commit()
+    if row is None:
+        return None
+    return IncidentRecord(
+        incident_id=UUID(row[0]),
+        opened_at=row[1],
+        closed_at=None,
+        trigger=row[2],
+        verdict=row[3],
+        stage=row[4],
+        confidence=row[5],
+        reasons=tuple(row[6]),
+        failing_steps=tuple(row[7]),
+        feedback=row[8],
+    )
+
+
+def _analyst_closed_at(conn: Any, open_incident: IncidentRecord | None) -> datetime | None:
+    """Return when an analyst closed the tracked incident in the console, if they did."""
+    if open_incident is None:
+        return None
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT closed_at FROM ops.incidents WHERE incident_id = %s::uuid",
+        (str(open_incident.incident_id),),
+    )
+    row = cur.fetchone()
+    return row[0] if row else None
 
 
 def query_elasticsearch_errors(
@@ -165,6 +219,88 @@ def query_elasticsearch_errors(
         return None, "elasticsearch_down"
 
 
+@dataclass
+class LiveWindow:
+    """Counts one evidence window; anything not measured here stays None, never 0."""
+
+    started_at: datetime
+    score_jsd: float | None = None
+    drift_alarm: bool = False
+    valid_count: int = 0
+    invalid_count: int = 0
+    dup_count: int = 0
+    alert_accounts: list[tuple[str, str]] = field(default_factory=list)
+
+    @property
+    def seen_total(self) -> int:
+        return self.valid_count + self.invalid_count + self.dup_count
+
+    def add(self, topic: str, payload: Mapping[str, Any], settings: ClassifierSettings) -> None:
+        if topic == settings.valid_topic:
+            self.valid_count += 1
+        elif topic == settings.dlq_topic:
+            if payload.get("reason") == "duplicate_event":
+                self.dup_count += 1
+            else:
+                self.invalid_count += 1
+        elif topic == settings.scored_topic:
+            if payload.get("is_alert") and not payload.get("is_shadow"):
+                self.alert_accounts.append(
+                    (str(payload.get("from_account")), str(payload.get("to_account")))
+                )
+        elif topic == settings.drift_topic:
+            if payload.get("signal") is not None:
+                self.score_jsd = float(payload["signal"])
+            self.drift_alarm = bool(payload.get("alarm", False))
+
+    def node_statuses(self, settings: ClassifierSettings) -> dict[str, NodeStatus]:
+        return {
+            "validator": classify_node_heartbeat(
+                "validator",
+                float(settings.window_events),
+                float(self.seen_total),
+                error_count=self.invalid_count,
+            ),
+            "scorer": classify_node_heartbeat(
+                "scorer", float(max(self.valid_count, 1)), float(self.valid_count)
+            ),
+        }
+
+    def signals(
+        self,
+        settings: ClassifierSettings,
+        window_end: datetime,
+        dbt_failed: int | None,
+        release_recent: int,
+    ) -> RawWindowSignals:
+        err_count, err_reason = query_elasticsearch_errors(
+            settings.es_url, self.started_at, window_end
+        )
+        return RawWindowSignals(
+            window_start=self.started_at,
+            window_end=window_end,
+            score_jsd=self.score_jsd,
+            alerts_count=len(self.alert_accounts),
+            payments_count=self.valid_count,
+            normal_alert_rate=NORMAL_ALERT_RATE,
+            normal_volume=float(settings.window_events),
+            mix_jsd=None,
+            top_10_accounts_alerts=count_alerts_touching_top_accounts(self.alert_accounts),
+            invalid_count=self.invalid_count,
+            duplicate_count=self.dup_count,
+            total_raw_count=self.seen_total,
+            current_lag=None,
+            normal_lag=None,
+            error_count=err_count,
+            normal_error_count=1.0,
+            dbt_failed=dbt_failed,
+            release_recent=release_recent,
+            missing_signal=None,
+            alerts_removed=None,
+            source_failures={"error_ratio": err_reason} if err_reason else {},
+        )
+
+
 def run() -> None:
     settings = ClassifierSettings()
     logger = JsonLogger("classifier", run_id=settings.run_id)
@@ -199,107 +335,52 @@ def run() -> None:
             group_id="palamedes-classifier",
         )
         producer = create_kafka_producer(settings.kafka_bootstrap)
-        window_start = datetime.now(UTC)
-        seen_total = valid_count = invalid_count = dup_count = alerts_count = 0
-        acct_alerts: Counter[str] = Counter()
-        score_jsd: float | None = None
-        drift_alarm = False
+        proc.tracker.open_incident = load_open_incident(conn)
+        window = LiveWindow(started_at=datetime.now(UTC))
 
         try:
             while not shutdown.stop_requested:
                 for msg in consumer:
                     if shutdown.stop_requested:
                         break
-                    payload: dict[str, Any] = msg.value if isinstance(msg.value, dict) else {}
-                    if msg.topic == settings.valid_topic:
-                        seen_total += 1
-                        valid_count += 1
-                    elif msg.topic == settings.dlq_topic:
-                        seen_total += 1
-                        if payload.get("reason") == "duplicate_event":
-                            dup_count += 1
-                        else:
-                            invalid_count += 1
-                    elif msg.topic == settings.scored_topic:
-                        if bool(payload.get("is_alert")) and not bool(payload.get("is_shadow")):
-                            alerts_count += 1
-                            acct_alerts[str(payload.get("event_id", "unknown"))[:8]] += 1
-                    elif msg.topic == settings.drift_topic:
-                        val = payload.get("signal")
-                        score_jsd = float(val) if val is not None else score_jsd
-                        drift_alarm = bool(payload.get("alarm", False))
+                    window.add(
+                        msg.topic, msg.value if isinstance(msg.value, dict) else {}, settings
+                    )
+                    if window.seen_total < settings.window_events and not window.drift_alarm:
+                        continue
 
-                    if seen_total >= settings.window_events or drift_alarm:
-                        window_end = max(datetime.now(UTC), window_start + timedelta(seconds=1))
-                        dbt_failed, dbt_ready, release_recent = _query_dbt_and_releases(conn)
-                        statuses = {
-                            "validator": classify_node_heartbeat(
-                                "validator",
-                                float(settings.window_events),
-                                float(seen_total),
-                                error_count=invalid_count,
-                            ),
-                            "scorer": classify_node_heartbeat(
-                                "scorer",
-                                float(max(valid_count, 1)),
-                                float(valid_count),
-                            ),
-                        }
-                        top10 = sum(c for _, c in acct_alerts.most_common(10))
-                        err_count, err_reason = query_elasticsearch_errors(
-                            settings.es_url, window_start, window_end
+                    window_end = max(datetime.now(UTC), window.started_at + timedelta(seconds=1))
+                    open_incident = proc.tracker.open_incident
+                    since = open_incident.opened_at if open_incident else window.started_at
+                    dbt_failed, dbt_ready, release_recent = _query_dbt_and_releases(
+                        conn, since, int(raw_cfg.get("release_lookback_hours", 2))
+                    )
+                    evidence, incident = proc.process_window(
+                        signals=window.signals(settings, window_end, dbt_failed, release_recent),
+                        drift_alarm=window.drift_alarm,
+                        normal_alert_count=max(1.0, settings.window_events * NORMAL_ALERT_RATE),
+                        dbt_ready=dbt_ready,
+                        node_statuses=window.node_statuses(settings),
+                        analyst_closed_at=_analyst_closed_at(conn, open_incident),
+                    )
+                    persist_window_and_incident(conn, evidence, incident, settings.console_url)
+                    if incident is not None:
+                        hdrs = kafka_headers_from_mapping(build_trace_headers())
+                        producer.send(
+                            settings.incidents_topic,
+                            key=str(incident.incident_id),
+                            value={
+                                "incident_id": str(incident.incident_id),
+                                "verdict": incident.verdict,
+                                "stage": incident.stage,
+                                "reasons": list(incident.reasons),
+                                "failing_steps": list(incident.failing_steps),
+                            },
+                            headers=hdrs,
                         )
-                        failures = {"error_ratio": err_reason} if err_reason else {}
-                        signals = RawWindowSignals(
-                            window_start=window_start,
-                            window_end=window_end,
-                            score_jsd=score_jsd,
-                            alerts_count=alerts_count,
-                            payments_count=valid_count,
-                            normal_alert_rate=0.012,
-                            normal_volume=float(settings.window_events),
-                            mix_jsd=0.0,
-                            top_10_accounts_alerts=top10,
-                            invalid_count=invalid_count,
-                            duplicate_count=dup_count,
-                            total_raw_count=seen_total,
-                            current_lag=1.0,
-                            normal_lag=1.0,
-                            error_count=err_count,
-                            normal_error_count=1.0,
-                            dbt_failed=dbt_failed,
-                            release_recent=release_recent,
-                            missing_signal=0,
-                            alerts_removed=0.0 if release_recent else None,
-                            source_failures=failures,
-                        )
-                        evidence, incident = proc.process_window(
-                            signals=signals,
-                            drift_alarm=drift_alarm,
-                            normal_alert_count=max(1.0, settings.window_events * 0.012),
-                            dbt_ready=dbt_ready,
-                            node_statuses=statuses,
-                        )
-                        persist_window_and_incident(conn, evidence, incident, settings.console_url)
-                        if incident is not None:
-                            hdrs = kafka_headers_from_mapping(build_trace_headers())
-                            producer.send(
-                                settings.incidents_topic,
-                                key=str(incident.incident_id),
-                                value={
-                                    "incident_id": str(incident.incident_id),
-                                    "verdict": incident.verdict,
-                                    "stage": incident.stage,
-                                    "reasons": list(incident.reasons),
-                                    "failing_steps": list(incident.failing_steps),
-                                },
-                                headers=hdrs,
-                            )
-                            producer.flush()
-                        window_start = window_end
-                        seen_total = valid_count = invalid_count = dup_count = alerts_count = 0
-                        acct_alerts.clear()
-                        drift_alarm = False
+                        producer.flush()
+                    window = LiveWindow(started_at=window_end, score_jsd=window.score_jsd)
+                    # Counts live in memory, so a partial window must be read again after a crash.
                     consumer.commit()
         finally:
             producer.close()
