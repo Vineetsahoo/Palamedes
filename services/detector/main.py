@@ -68,6 +68,7 @@ def run() -> None:
             bootstrap_servers=settings.kafka_bootstrap,
             logger=logger,
         )
+        proc.save_state()  # keep scores seen since the last reading
 
 
 if __name__ == "__main__":
