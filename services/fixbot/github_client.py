@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import urllib.error
 import urllib.request
 from collections.abc import Mapping
 
@@ -63,11 +64,15 @@ class GitHubAppPRClient:
         ref_doc = self._request("GET", f"/repos/{self.repo}/git/ref/heads/{base_branch}")
         base_sha = str(dict(ref_doc["object"])["sha"])  # type: ignore[arg-type]
 
-        self._request(
-            "POST",
-            f"/repos/{self.repo}/git/refs",
-            {"ref": f"refs/heads/{branch_name}", "sha": base_sha},
-        )
+        try:
+            self._request(
+                "POST",
+                f"/repos/{self.repo}/git/refs",
+                {"ref": f"refs/heads/{branch_name}", "sha": base_sha},
+            )
+        except urllib.error.HTTPError as exc:
+            if exc.code != 422:  # 422: the branch exists from an earlier interrupted attempt
+                raise
 
         for rel_path, content in proposal.file_changes.items():
             existing = self._request(
