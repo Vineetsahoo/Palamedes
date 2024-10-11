@@ -87,18 +87,36 @@ def process_incident_for_fix(
         return None
     proposal, branch_name, pr_body = built
 
+    repair_id = str(uuid5(UUID(inc_id_str), proposal.template))
     pr_url: str | None = f"local-branch://{branch_name}"
     if settings.fixbot_app_key and "/" in settings.github_repo:
-        gh = GitHubAppPRClient(settings.github_repo, settings.fixbot_app_key)
-        pr_res = gh.create_branch_and_pr(
-            proposal=proposal,
-            branch_name=branch_name,
-            pr_title=f"fix({proposal.template}): remediate {inc_id_str[:8]}",
-            pr_body=pr_body,
+        cur.execute(
+            "SELECT pull_request FROM ops.repairs "
+            "WHERE repair_id = %s::uuid AND pull_request LIKE 'http%%'",
+            (repair_id,),
         )
+        if cur.fetchone():
+            return repair_id  # every window updates the incident; one pull request is enough
+        gh = GitHubAppPRClient(settings.github_repo, settings.fixbot_app_key)
+        try:
+            pr_res = gh.create_branch_and_pr(
+                proposal=proposal,
+                branch_name=branch_name,
+                pr_title=f"fix({proposal.template}): remediate {inc_id_str[:8]}",
+                pr_body=pr_body,
+            )
+        except OSError as exc:  # urllib errors and timeouts; the next incident update retries
+            conn.rollback()
+            logger.log(
+                "WARN",
+                "github_unavailable",
+                "Could not open the pull request",
+                incident_id=inc_id_str,
+                error=str(exc),
+            )
+            return None
         pr_url = str(pr_res.get("html_url", pr_url))
 
-    repair_id = str(uuid5(UUID(inc_id_str), proposal.template))
     cur.execute(
         """
         INSERT INTO ops.repairs (repair_id, incident_id, template, pull_request, gate_passed, gate_report)
