@@ -25,7 +25,8 @@ def run_once_db_cycle(
     cur = conn.cursor()  # type: ignore[attr-defined]
     cur.execute(
         "SELECT incident_id::text, action, payload, attempts "
-        "FROM ops.alert_queue WHERE sent_at IS NULL ORDER BY incident_id"
+        "FROM ops.alert_queue WHERE sent_at IS NULL "
+        "ORDER BY incident_id, action DESC"  # create before close
     )
     pending = cur.fetchall()
     for inc_id, action, payload_raw, attempts in pending:
