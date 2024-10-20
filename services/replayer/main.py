@@ -41,7 +41,12 @@ def run() -> None:
             )
 
         try:
-            emitted = replay_in_order(events, speed=settings.speed, emit=_emit_live)
+            emitted = replay_in_order(
+                events,
+                speed=settings.speed,
+                emit=_emit_live,
+                should_stop=lambda: shutdown.stop_requested,
+            )
             producer.flush()
         finally:
             producer.close()
@@ -50,6 +55,7 @@ def run() -> None:
             events,
             speed=settings.speed,
             emit=lambda payload: None,
+            should_stop=lambda: shutdown.stop_requested,
         )
 
     logger.log(
