@@ -10,7 +10,7 @@ COPY evaluation ./evaluation
 COPY services ./services
 COPY adapters ./adapters
 COPY config ./config
-COPY packs ./packs
+COPY --chown=10001 packs ./packs
 RUN pip install --no-cache-dir fastapi uvicorn jinja2 pydantic pyyaml numpy scikit-learn xgboost python-multipart "psycopg[binary]"
 
 USER 10001
