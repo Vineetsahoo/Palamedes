@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from console.store import PalamedesConsoleStore
+from console.store import ConsoleIncidentView, PalamedesConsoleStore
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
@@ -26,7 +26,7 @@ class FeedbackRequest(BaseModel):
 
 class SimulateRequest(BaseModel):
     incident_type: str = "M1"
-    severity: str = "medium"
+    severity: Literal["easy", "medium", "hard"] = "medium"
     seed: int = 7
     es_down: bool = False
 
@@ -48,6 +48,13 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
 
     app.state.store = store
 
+    def find_incident(incident_id: str) -> ConsoleIncidentView:
+        store.refresh()
+        inc = store.incidents.get(incident_id)
+        if inc is None:
+            raise HTTPException(status_code=404, detail="Incident not found")
+        return inc
+
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
         return {"status": "ok", "version": "1.0.0"}
@@ -65,6 +72,7 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
 
     @app.get("/incidents", response_class=HTMLResponse)
     def console_incidents(request: Request, verdict: str | None = None) -> HTMLResponse:
+        store.refresh()
         items = list(store.incidents.values())
         if verdict:
             items = [i for i in items if verdict in i.verdict]
@@ -76,9 +84,7 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
 
     @app.get("/incidents/{incident_id}", response_class=HTMLResponse)
     def console_incident_detail(request: Request, incident_id: str) -> HTMLResponse:
-        inc = store.incidents.get(incident_id)
-        if inc is None:
-            raise HTTPException(status_code=404, detail="Incident not found")
+        inc = find_incident(incident_id)
         return templates.TemplateResponse(
             request=request,
             name="incident_detail.html",
@@ -87,8 +93,8 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
 
     @app.get("/incidents/{incident_id}/repair", response_class=HTMLResponse)
     def console_repair(request: Request, incident_id: str) -> HTMLResponse:
-        inc = store.incidents.get(incident_id)
-        if inc is None or inc.repair is None:
+        inc = find_incident(incident_id)
+        if inc.repair is None:
             raise HTTPException(status_code=404, detail="Repair proposal not found for incident")
         return templates.TemplateResponse(
             request=request,
@@ -108,6 +114,7 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
 
     @app.get("/api/incidents")
     def api_list_incidents() -> list[dict[str, Any]]:
+        store.refresh()
         return [
             {
                 "incident_id": i.incident_id,
@@ -124,9 +131,7 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
 
     @app.get("/api/incidents/{incident_id}")
     def api_get_incident(incident_id: str) -> dict[str, Any]:
-        inc = store.incidents.get(incident_id)
-        if inc is None:
-            raise HTTPException(status_code=404, detail="Incident not found")
+        inc = find_incident(incident_id)
         return {
             "incident_id": inc.incident_id,
             "verdict": inc.verdict,
@@ -144,9 +149,7 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
 
     @app.post("/api/incidents/{incident_id}/feedback")
     def api_feedback(incident_id: str, body: FeedbackRequest) -> dict[str, str]:
-        inc = store.incidents.get(incident_id)
-        if inc is None:
-            raise HTTPException(status_code=404, detail="Incident not found")
+        inc = find_incident(incident_id)
         if body.feedback not in ("right", "wrong"):
             raise HTTPException(status_code=400, detail="Feedback must be right or wrong")
         inc.feedback = body.feedback
@@ -155,9 +158,7 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
 
     @app.post("/api/incidents/{incident_id}/accept")
     def api_accept(incident_id: str, body: AcceptRequest) -> dict[str, str]:
-        inc = store.incidents.get(incident_id)
-        if inc is None:
-            raise HTTPException(status_code=404, detail="Incident not found")
+        inc = find_incident(incident_id)
         inc.accepted_by = body.accepted_by
         inc.alert_status_text = f"{inc.priority} alert, sent once. Accepted by {body.accepted_by}."
         store.persist_accept(incident_id, body.accepted_by)
@@ -165,9 +166,7 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
 
     @app.post("/api/incidents/{incident_id}/close")
     def api_close(incident_id: str) -> dict[str, str]:
-        inc = store.incidents.get(incident_id)
-        if inc is None:
-            raise HTTPException(status_code=404, detail="Incident not found")
+        inc = find_incident(incident_id)
         now_str = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
         inc.closed_at = now_str
         inc.alert_closed = True
@@ -177,19 +176,24 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
 
     @app.post("/api/incidents/{incident_id}/export-pack")
     def api_export_pack(incident_id: str) -> dict[str, str]:
-        if incident_id not in store.incidents:
-            raise HTTPException(status_code=404, detail="Incident not found")
-        out_path = store.export_pack(incident_id)
+        find_incident(incident_id)
+        try:
+            out_path = store.export_pack(incident_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         return {"status": "exported", "path": str(out_path)}
 
     @app.post("/api/simulate")
     def api_simulate(body: SimulateRequest) -> dict[str, Any]:
-        view = store.simulate_incident(
-            incident_type=body.incident_type,
-            severity=body.severity,
-            seed=body.seed,
-            es_down=body.es_down,
-        )
+        try:
+            view = store.simulate_incident(
+                incident_type=body.incident_type,
+                severity=body.severity,
+                seed=body.seed,
+                es_down=body.es_down,
+            )
+        except ValueError as exc:  # unknown recipe or negative seed
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         return {
             "incident_id": view.incident_id,
             "verdict": view.verdict,
