@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import json
 import os
+import threading
+import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
+
+import psycopg
 
 from evaluation.gate import run_replay_gate
 from evaluation.pack import ReplayPack, save_replay_pack
@@ -26,6 +30,16 @@ from services.common import JsonLogger
 from services.notifier.handler import ROUTES
 
 _CONSOLE_LOG = JsonLogger("console")
+SYNC_SECONDS = 2.0
+
+
+def _is_stored_incident(incident_id: str) -> bool:
+    """Sample and simulated incidents have readable ids and no database row."""
+    try:
+        UUID(incident_id)
+    except ValueError:
+        return False
+    return True
 
 
 @dataclass
@@ -209,11 +223,11 @@ _REPAIR_DIFF_SPEC: dict[str, tuple[str, str, str, str]] = {
     "H4": (
         "adapters/payments.yml",
         "unit_conversions: []",
-        'unit_conversions: [{field: "amount_paid", multiplier: 0.01}]',
+        'unit_conversions: [{field_name: "amount_paid", multiplier: "0.01"}]',
         "Normalize 100x currency unit",
     ),
     "H5": (
-        "config/scoring.yml",
+        "adapters/payments.yml",
         "content_dedup_enabled: false",
         "content_dedup_enabled: true",
         "Enable content deduplication",
@@ -254,16 +268,13 @@ class PalamedesConsoleStore:
         self.alert_outage = False
         self.es_down = False
         self.component_overrides: dict[str, bool] = {}
+        self.next_sync_at = 0.0
+        self._sync_lock = threading.Lock()
         self.seed_defaults()
-        self.sync_from_postgres()
+        self.refresh()
 
     def _connect_pg(self) -> Any | None:
         if not self.database_url:
-            return None
-        try:
-            import psycopg
-        except ImportError as exc:
-            _CONSOLE_LOG.log("WARN", "pg_driver_missing", "psycopg unavailable", error=str(exc))
             return None
         try:
             return psycopg.connect(self.database_url, connect_timeout=2)
@@ -272,6 +283,19 @@ class PalamedesConsoleStore:
                 "WARN", "pg_unavailable", "Falling back to sample store", error=str(exc)
             )
             return None
+
+    def refresh(self) -> None:
+        """Load live incidents at most every SYNC_SECONDS so new ones appear without a restart."""
+        with self._sync_lock:
+            if time.monotonic() < self.next_sync_at:
+                return
+            try:
+                self.sync_from_postgres()
+            except (OSError, psycopg.Error) as exc:
+                _CONSOLE_LOG.log(
+                    "WARN", "pg_sync_failed", "Could not load incidents", error=str(exc)
+                )
+            self.next_sync_at = time.monotonic() + SYNC_SECONDS
 
     def sync_from_postgres(self) -> int:
         """Load live incidents and repairs from PostgreSQL when DATABASE_URL is reachable."""
@@ -354,74 +378,90 @@ class PalamedesConsoleStore:
                     accepted_by=accepted_by,
                     failing_steps=[str(s) for s in steps],
                     closed_at=closed_at,
+                    diagnosis=(verdict, tuple(str(r) for r in reasons)),
                 )
                 view.feedback = feedback
-                view.reasons = [str(r) for r in reasons]
                 self.incidents[inc_id] = view
                 loaded += 1
         finally:
             conn.close()
         return loaded
 
-    def persist_feedback(self, incident_id: str, feedback: str) -> None:
+    def _persist(self, incident_id: str, *statements: tuple[str, tuple[object, ...]]) -> None:
+        """Run writes for one stored incident; a database problem never breaks the console."""
+        if not _is_stored_incident(incident_id):
+            return
         conn = self._connect_pg()
         if conn is None:
             return
         try:
             cur = conn.cursor()
-            cur.execute(
+            for sql, params in statements:
+                cur.execute(sql, params)
+            conn.commit()
+        except (OSError, psycopg.Error) as exc:
+            _CONSOLE_LOG.log(
+                "WARN",
+                "pg_write_failed",
+                "Could not persist console action",
+                incident_id=incident_id,
+                error=str(exc),
+            )
+        finally:
+            conn.close()
+
+    def persist_feedback(self, incident_id: str, feedback: str) -> None:
+        self._persist(
+            incident_id,
+            (
                 "UPDATE ops.incidents SET feedback = %s WHERE incident_id = %s::uuid",
                 (feedback, incident_id),
-            )
-            conn.commit()
-        except OSError as exc:
-            _CONSOLE_LOG.log("WARN", "pg_feedback_failed", "Could not persist feedback", error=str(exc))
-        finally:
-            conn.close()
+            ),
+        )
 
     def persist_accept(self, incident_id: str, accepted_by: str) -> None:
-        conn = self._connect_pg()
-        if conn is None:
-            return
-        try:
-            cur = conn.cursor()
-            cur.execute(
+        self._persist(
+            incident_id,
+            (
                 "UPDATE ops.alert_queue SET accepted_by = %s WHERE incident_id = %s::uuid",
                 (accepted_by, incident_id),
-            )
-            conn.commit()
-        except OSError as exc:
-            _CONSOLE_LOG.log("WARN", "pg_accept_failed", "Could not persist alert acceptance", error=str(exc))
-        finally:
-            conn.close()
+            ),
+        )
 
     def persist_close(self, incident_id: str) -> None:
-        conn = self._connect_pg()
-        if conn is None:
-            return
-        try:
-            cur = conn.cursor()
-            cur.execute(
-                "UPDATE ops.incidents SET closed_at = now() WHERE incident_id = %s::uuid",
+        """Close the incident and queue closing its alert in the same transaction (F30)."""
+        self._persist(
+            incident_id,
+            (
+                """
+                UPDATE ops.incidents SET closed_at = now()
+                WHERE incident_id = %s::uuid AND closed_at IS NULL
+                """,
                 (incident_id,),
-            )
-            conn.commit()
-        except OSError as exc:
-            _CONSOLE_LOG.log("WARN", "pg_close_failed", "Could not persist incident closure", error=str(exc))
-        finally:
-            conn.close()
+            ),
+            (
+                """
+                INSERT INTO ops.alert_queue (incident_id, action, payload)
+                VALUES (%s::uuid, 'close', %s::jsonb)
+                ON CONFLICT (incident_id, action) DO NOTHING
+                """,
+                (incident_id, json.dumps({"alias": incident_id})),
+            ),
+        )
 
     def export_pack(self, incident_id: str) -> Path:
         """Save an incident's deterministic replay pack under packs/<incident_id>/."""
         inc = self.incidents.get(incident_id)
         if inc is None:
             raise KeyError(f"Incident not found: {incident_id}")
-        meta = self.incident_meta.get(incident_id, {})
+        meta = self.incident_meta.get(incident_id)
+        if meta is None:
+            raise ValueError("Only injected incidents have a recipe to replay")
         pack = ReplayPack(
             pack_id=incident_id,
-            incident_type=str(meta.get("incident_type", "M1")),
-            severity=str(meta.get("severity", "medium")),
-            seed=int(meta.get("seed", 7)),
+            incident_type=str(meta["incident_type"]),
+            severity=str(meta["severity"]),
+            seed=int(meta["seed"]),
             started_at="2022-09-06T10:14:00Z",
             duration_minutes=60,
             model_version="xgb-hi-small-v1.0",
@@ -499,6 +539,7 @@ class PalamedesConsoleStore:
         bad_gate = run_replay_gate(pack, [], before_adapter, before_adapter, after_alert_limit=0.99)
         inc_m1.repair = {
             "template": "H3",
+            "title": _REPAIR_DIFF_SPEC["H3"][3],
             "pr_url": "https://github.com/palamedes/palamedes/pull/42",
             "file": "adapters/payments.yml",
             "removed_line": 'pay_currency: ["pay_currency"]',
@@ -649,6 +690,18 @@ class PalamedesConsoleStore:
         )
         self.incidents[inc_atk.incident_id] = inc_atk
 
+        for sample_id, recipe in (
+            ("inc-m1-seed7", "M1"),
+            ("inc-d1-release", "D1"),
+            ("inc-r3-payday", "R3"),
+            ("inc-a1-fanout", "A1"),
+        ):
+            self.incident_meta[sample_id] = {
+                "incident_type": recipe,
+                "severity": "medium",
+                "seed": 7,
+            }
+
     def _create_incident_view(
         self,
         incident_id: str,
@@ -662,8 +715,10 @@ class PalamedesConsoleStore:
         closed_at: datetime | None = None,
         failing_steps: list[str] | None = None,
         releases_nearby: list[dict[str, str]] | None = None,
+        diagnosis: tuple[str, tuple[str, ...]] | None = None,
     ) -> ConsoleIncidentView:
-        verdict, reasons = decide(evidence)
+        # A stored diagnosis wins: recomputing it could hide an attack found in an earlier window.
+        verdict, reasons = diagnosis or decide(evidence)
         title, obj, ground, possible_attack = _verdict_presentation(verdict)
         base_verdict = verdict.replace("_and_possible_attack", "")
         team, priority = ROUTES.get(base_verdict, ("fraud", "P3"))
