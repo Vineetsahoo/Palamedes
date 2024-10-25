@@ -7,7 +7,7 @@
   <a href="/incidents/{{ incident.incident_id }}" style="display: inline-block; padding: 10px 0;">Back to incident {{ incident.incident_id }}</a>
   <div role="group" aria-label="Compare proposed repairs" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); border: var(--line-strong); border-bottom: 0; margin-top: 10px;">
     <button type="button" id="btn-good-fix" aria-pressed="true" style="border: 0; padding: 16px 20px; text-align: left; background: var(--ink); color: var(--bone); font-size: 1.15rem;">
-      <strong>Template {{ repair.template }}: Read the renamed field</strong>
+      <strong>Template {{ repair.template }}: {{ repair.title }}</strong>
       <span style="display: block; font-size: 1rem;">Proposed by fix bot</span>
     </button>
     <button type="button" id="btn-bad-fix" aria-pressed="false" style="border: 0; padding: 16px 20px; text-align: left; background: transparent; color: var(--ink); font-size: 1.15rem;">
@@ -95,6 +95,7 @@
 {% block scripts %}
 <script>
 const goodData = {{ repair.good_gate | tojson }};
+const goodDiff = {{ {"file": repair.file, "removed_line": repair.removed_line, "added_line": repair.added_line} | tojson }};
 const badData = {{ repair.bad_gate | tojson }};
 const slider = document.getElementById("wipe-slider");
 const overlay = document.getElementById("wipe-overlay");
@@ -152,9 +153,9 @@ function renderGateMode(isGood) {
     checksBody.append(tr);
   }
 
-  diffFile.textContent = isGood ? "Change in {{ repair.file }}" : `Change in ${badData.file}`;
-  diffRemoved.textContent = isGood ? "{{ repair.removed_line }}" : badData.removed_line;
-  diffAdded.textContent = isGood ? "{{ repair.added_line }}" : badData.added_line;
+  diffFile.textContent = isGood ? `Change in ${goodDiff.file}` : `Change in ${badData.file}`;
+  diffRemoved.textContent = isGood ? goodDiff.removed_line : badData.removed_line;
+  diffAdded.textContent = isGood ? goodDiff.added_line : badData.added_line;
   prLink.style.display = isGood ? "inline-flex" : "none";
 }
 
