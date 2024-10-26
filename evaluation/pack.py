@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -167,7 +167,7 @@ def evaluate_pack_offline(
 
     signals = RawWindowSignals(
         window_start=started,
-        window_end=started.replace(hour=(started.hour + 1) % 24),
+        window_end=started + timedelta(hours=1),
         score_jsd=0.22 if total_alerts > normal_alerts * 2 else 0.02,
         alerts_count=total_alerts,
         payments_count=max(len(valid_events), 1),
