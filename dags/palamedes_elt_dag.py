@@ -64,6 +64,9 @@ def run_dbt_and_store_results(run_id: str | None = None) -> dict[str, object]:
             if isinstance(entry, dict) and entry.get("status") in ("fail", "error"):
                 failed_count += 1
 
+    if proc.returncode != 0 and failed_count == 0:
+        failed_count = 1  # dbt itself crashed, so the results on disk are missing or stale
+
     evidence_out = DBT_PROJECT_DIR / "target" / "latest_dbt_evidence.json"
     evidence_out.parent.mkdir(parents=True, exist_ok=True)
     record = {
