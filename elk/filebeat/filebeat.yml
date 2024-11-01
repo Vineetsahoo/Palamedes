@@ -6,7 +6,8 @@ filebeat.inputs:
     enabled: true
     paths:
       - /var/log/palamedes/*.jsonl
-    exclude_files:
+    # filestream reads this option only under prospector.scanner; at the top level it is ignored
+    prospector.scanner.exclude_files:
       - ".*injector.*"
     parsers:
       - ndjson:
@@ -15,7 +16,7 @@ filebeat.inputs:
           add_error_key: true
 
 output.kafka:
-  hosts: ["kafka:9092"]
+  hosts: ["kafka:29092"]
   topic: "ops.logs"
   required_acks: 1
   compression: gzip
