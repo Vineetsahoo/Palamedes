@@ -4,6 +4,8 @@ kind: PodChaos
 metadata:
   name: kill-scorer
   namespace: palamedes
+  labels:
+    palamedes.dev/experiment: kill-scorer
 spec:
   action: pod-kill
   mode: one
@@ -17,6 +19,8 @@ kind: NetworkChaos
 metadata:
   name: slow-kafka-network
   namespace: palamedes
+  labels:
+    palamedes.dev/experiment: slow-kafka-network
 spec:
   action: delay
   mode: one
@@ -34,6 +38,8 @@ kind: StressChaos
 metadata:
   name: memory-stress-validator
   namespace: palamedes
+  labels:
+    palamedes.dev/experiment: memory-stress-validator
 spec:
   mode: one
   selector:
