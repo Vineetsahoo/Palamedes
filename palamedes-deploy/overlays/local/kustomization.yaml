@@ -3,3 +3,15 @@ kind: Kustomization
 resources:
   - ../../base
 namePrefix: local-
+patches:
+  # kind-config.yaml maps 127.0.0.1:8080 on the laptop to node port 30080
+  - target:
+      kind: Service
+      name: palamedes-console
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30080
