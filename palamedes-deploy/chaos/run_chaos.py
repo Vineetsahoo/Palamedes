@@ -28,7 +28,10 @@ def build_kubectl_commands(action: str, experiment: str) -> list[list[str]]:
     )
 
     if action == "start":
-        return [["kubectl", "apply", "-f", str(EXPERIMENTS_FILE)]]
+        command = ["kubectl", "apply", "-f", str(EXPERIMENTS_FILE)]
+        if experiment != "all":
+            command += ["-l", f"palamedes.dev/experiment={experiment}"]
+        return [command]
     if action in ("stop", "cleanup"):
         return [
             ["kubectl", "delete", kind, name, "-n", "palamedes", "--ignore-not-found"]
