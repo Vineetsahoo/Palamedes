@@ -195,7 +195,7 @@ def test_dockerfiles_copy_only_git_tracked_sources() -> None:
             parts = line.split()
             if not parts or parts[0] != "COPY" or parts[1].startswith("--from="):
                 continue
-            for source in parts[1:-1]:
+            for source in (part for part in parts[1:-1] if not part.startswith("--")):
                 tracked = subprocess.run(
                     ["git", "ls-files", "--", source],
                     capture_output=True,
