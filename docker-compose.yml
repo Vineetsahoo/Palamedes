@@ -1,3 +1,14 @@
+# Settings shared by every Palamedes container: no Linux privileges, a read-only file system,
+# and a log folder that Filebeat reads.
+x-app: &app
+  restart: on-failure
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: ["/tmp"]
+  volumes:
+    - service_logs:/app/logs
+
 services:
   kafka:
     image: "apache/kafka:3.9.0"
@@ -45,12 +56,13 @@ services:
       retries: 10
 
   validator:
+    <<: *app
     build:
       context: .
       dockerfile: services/validator/Dockerfile
     profiles: ["core", "replay"]
-    restart: on-failure
     environment:
+      PALAMEDES_LOG_DIR: "/app/logs"
       KAFKA_BOOTSTRAP: "kafka:29092"
       PALAMEDES_LIVE: "1"
     depends_on:
@@ -59,12 +71,13 @@ services:
     mem_limit: 256m
 
   scorer:
+    <<: *app
     build:
       context: .
       dockerfile: services/scorer/Dockerfile
     profiles: ["core", "replay"]
-    restart: on-failure
     environment:
+      PALAMEDES_LOG_DIR: "/app/logs"
       KAFKA_BOOTSTRAP: "kafka:29092"
       PALAMEDES_LIVE: "1"
     depends_on:
@@ -73,14 +86,15 @@ services:
     mem_limit: 512m
 
   sink:
+    <<: *app
     build:
       context: .
       dockerfile: services/sink/Dockerfile
     profiles: ["core", "replay"]
-    restart: on-failure
     environment:
+      PALAMEDES_LOG_DIR: "/app/logs"
       KAFKA_BOOTSTRAP: "kafka:29092"
-      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}?options=-c%20role%3Dpalamedes_app"
       PALAMEDES_LIVE: "1"
     depends_on:
       kafka:
@@ -90,14 +104,16 @@ services:
     mem_limit: 256m
 
   detector:
+    <<: *app
     build:
       context: .
       dockerfile: services/detector/Dockerfile
     profiles: ["core", "replay"]
-    restart: on-failure
     volumes:
       - detector_state:/app/data
+      - service_logs:/app/logs
     environment:
+      PALAMEDES_LOG_DIR: "/app/logs"
       KAFKA_BOOTSTRAP: "kafka:29092"
       PALAMEDES_LIVE: "1"
     depends_on:
@@ -106,14 +122,15 @@ services:
     mem_limit: 256m
 
   classifier:
+    <<: *app
     build:
       context: .
       dockerfile: services/classifier/Dockerfile
     profiles: ["core", "replay"]
-    restart: on-failure
     environment:
+      PALAMEDES_LOG_DIR: "/app/logs"
       KAFKA_BOOTSTRAP: "kafka:29092"
-      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}?options=-c%20role%3Dpalamedes_app"
       CONSOLE_URL: "http://127.0.0.1:8080"
       ELASTICSEARCH_URL: "${ELASTICSEARCH_URL:-}"
       PALAMEDES_LIVE: "1"
@@ -125,13 +142,14 @@ services:
     mem_limit: 256m
 
   notifier:
+    <<: *app
     build:
       context: .
       dockerfile: services/notifier/Dockerfile
     profiles: ["core", "replay"]
-    restart: on-failure
     environment:
-      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}"
+      PALAMEDES_LOG_DIR: "/app/logs"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}?options=-c%20role%3Dpalamedes_app"
       CONSOLE_URL: "http://127.0.0.1:8080"
       JSM_BASE_URL: "${JSM_BASE_URL:-http://127.0.0.1:9099}"
       JSM_API_KEY: "${JSM_API_KEY:-}"
@@ -142,14 +160,15 @@ services:
     mem_limit: 256m
 
   fixbot:
+    <<: *app
     build:
       context: .
       dockerfile: services/fixbot/Dockerfile
     profiles: ["core", "replay"]
-    restart: on-failure
     environment:
+      PALAMEDES_LOG_DIR: "/app/logs"
       KAFKA_BOOTSTRAP: "kafka:29092"
-      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}?options=-c%20role%3Dpalamedes_app"
       GITHUB_REPOSITORY: "${GITHUB_REPOSITORY:-owner/palamedes}"
       FIXBOT_APP_KEY: "${FIXBOT_APP_KEY:-}"
       PALAMEDES_LIVE: "1"
@@ -161,15 +180,17 @@ services:
     mem_limit: 256m
 
   console:
+    <<: *app
+    read_only: false # exported replay packs are written to /app/packs
     build:
       context: .
       dockerfile: console/Dockerfile
     profiles: ["core", "replay"]
-    restart: on-failure
     ports:
       - "127.0.0.1:8080:8080"
     environment:
-      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}"
+      PALAMEDES_LOG_DIR: "/app/logs"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}?options=-c%20role%3Dpalamedes_app"
     depends_on:
       postgres:
         condition: service_healthy
@@ -219,14 +240,34 @@ services:
       timeout: 10s
       retries: 10
 
+  # Installs the retention policy and the index template once, before the first log arrives
+  elasticsearch-setup:
+    image: "docker.elastic.co/elasticsearch/elasticsearch:8.17.1"
+    profiles: ["logs"]
+    volumes:
+      - ./elk/elasticsearch:/setup:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        put() {
+          curl -sS --fail-with-body -X PUT "http://elasticsearch:9200/$$1" \
+            -H "Content-Type: application/json" --data-binary "@/setup/$$2"
+        }
+        put _ilm/policy/palamedes-logs-ilm ilm-policy.json
+        put _index_template/palamedes-logs index-template.json
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    mem_limit: 256m
+
   logstash:
     image: "docker.elastic.co/logstash/logstash:8.17.1"
     profiles: ["logs"]
     volumes:
       - ./elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
     depends_on:
-      elasticsearch:
-        condition: service_healthy
+      elasticsearch-setup:
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
     mem_limit: 1024m
@@ -259,7 +300,7 @@ services:
     user: "0:0"
     volumes:
       - ./elk/filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
-      - ./logs:/var/log/palamedes:ro
+      - service_logs:/var/log/palamedes:ro
     depends_on:
       kafka:
         condition: service_healthy
@@ -318,3 +359,4 @@ services:
 volumes:
   detector_state:
   pg_data:
+  service_logs:
