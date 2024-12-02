@@ -47,6 +47,8 @@ class FraudModel:
 
     def __init__(self, booster: xgb.Booster, metadata: ModelMetadata) -> None:
         self.booster = booster
+        # Payments are scored one by one, where starting many threads costs far more than it saves.
+        booster.set_param({"nthread": 1})
         self.metadata = metadata
 
     def predict_proba_batch(self, matrix: NDArray[np.float64]) -> NDArray[np.float64]:
