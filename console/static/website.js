@@ -166,21 +166,31 @@
   labForm?.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     labOut.textContent = "Running injector -> validator -> scorer -> SAMM -> classifier...";
-    const resp = await fetch("/api/simulate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        incident_type: document.getElementById("lab-type").value,
-        severity: document.getElementById("lab-sev").value,
-        seed: Number(document.getElementById("lab-seed").value || 7),
-        es_down: document.getElementById("lab-es").checked,
-      }),
-    });
-    if (!resp.ok) {
-      labOut.textContent = "Simulation error.";
+    const runButton = labForm.querySelector('button[type="submit"]');
+    runButton.disabled = true;
+    let data;
+    try {
+      const resp = await fetch("/api/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          incident_type: document.getElementById("lab-type").value,
+          severity: document.getElementById("lab-sev").value,
+          seed: Number(document.getElementById("lab-seed").value || 7),
+          es_down: document.getElementById("lab-es").checked,
+        }),
+      });
+      if (!resp.ok) {
+        labOut.textContent = "Simulation failed. Check the recipe and the seed.";
+        return;
+      }
+      data = await resp.json();
+    } catch {
+      labOut.textContent = "The console did not answer. Try again.";
       return;
+    } finally {
+      runButton.disabled = false;
     }
-    const data = await resp.json();
     labOut.replaceChildren();
     const h = document.createElement("strong");
     h.textContent = `${data.verdict_display} (${data.priority})`;

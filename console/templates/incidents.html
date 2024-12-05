@@ -99,7 +99,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ request.state.csp_nonce }}">
 const simForm = document.getElementById("sim-form");
 const simStatus = document.getElementById("sim-status");
 if (simForm) {
@@ -111,16 +111,24 @@ if (simForm) {
       seed: Number(document.getElementById("sim-seed").value || 7),
       es_down: document.getElementById("sim-es-down").checked,
     };
-    const resp = await fetch("/api/simulate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (resp.ok) {
-      const data = await resp.json();
-      window.location.href = data.console_url;
-    } else {
-      simStatus.textContent = "Simulation failed. Check server logs.";
+    const runButton = simForm.querySelector('button[type="submit"]');
+    runButton.disabled = true;
+    try {
+      const resp = await fetch("/api/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        window.location.href = data.console_url;
+      } else {
+        simStatus.textContent = "Simulation failed. Check the recipe and the seed.";
+      }
+    } catch {
+      simStatus.textContent = "The console did not answer. Try again.";
+    } finally {
+      runButton.disabled = false;
     }
   });
 }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import threading
@@ -10,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 from uuid import UUID, uuid4
 
 import psycopg
@@ -18,7 +20,11 @@ from evaluation.gate import run_replay_gate
 from evaluation.pack import ReplayPack, save_replay_pack
 from injector.mixed import inject_incident
 from palamedes.decide import decide
-from palamedes.evidence import RawWindowSignals, build_evidence_record
+from palamedes.evidence import (
+    RawWindowSignals,
+    build_evidence_record,
+    count_alerts_touching_top_accounts,
+)
 from palamedes.graph import (
     build_default_platform_graph,
     classify_node_heartbeat,
@@ -31,6 +37,20 @@ from services.notifier.handler import ROUTES
 
 _CONSOLE_LOG = JsonLogger("console")
 SYNC_SECONDS = 2.0
+MAX_SIMULATIONS = 100
+KIBANA_URL = "http://127.0.0.1:5601"
+# Sample repairs have no pull request of their own, so they link to this project's list.
+PULLS_URL = f"https://github.com/{os.environ.get('GITHUB_REPOSITORY', 'Vineetsahoo/Palamedes')}/pulls"
+
+
+def _kibana_link(run_id: str, start: datetime, end: datetime) -> str:
+    """Open Discover with its time range (_g) and its run_id query (_a) filled in."""
+    first, last = (t.strftime("%Y-%m-%dT%H:%M:%SZ") for t in (start, end))
+    query = quote(f'run_id:"{run_id}"', safe="")
+    return (
+        f"{KIBANA_URL}/app/discover#/?_g=(time:(from:'{first}',to:'{last}'))"
+        f"&_a=(query:(language:kuery,query:'{query}'))"
+    )
 
 
 def _is_stored_incident(incident_id: str) -> bool:
@@ -115,7 +135,9 @@ def _spark_series(base: float, spike: float, step_at: int, seed: int = 1) -> lis
     return pts
 
 
-def _build_evidence_rows(ev: EvidenceRecord, verdict: str) -> list[ConsoleEvidenceRow]:
+def _build_evidence_rows(
+    ev: EvidenceRecord, verdict: str, has_timeline: bool = True
+) -> list[ConsoleEvidenceRow]:
     possible_attack = "attack" in verdict
     rows: list[ConsoleEvidenceRow] = [
         ConsoleEvidenceRow(
@@ -198,6 +220,11 @@ def _build_evidence_rows(ev: EvidenceRecord, verdict: str) -> list[ConsoleEviden
             series=_spark_series(0.12, 0.80 if (ev.error_ratio or 0) >= 3.0 else 0.14, 24, 5),
         ),
     ]
+    if not has_timeline:
+        # PostgreSQL keeps one value per window, so there is no curve or first change to draw.
+        for row in rows:
+            row.series = []
+            row.changed_at = ""
     return rows
 
 
@@ -268,6 +295,9 @@ class PalamedesConsoleStore:
         self.alert_outage = False
         self.es_down = False
         self.component_overrides: dict[str, bool] = {}
+        self.simulation_ids: list[str] = []
+        self._simulation_numbers = itertools.count(1)
+        self._simulation_lock = threading.Lock()
         self.next_sync_at = 0.0
         self._sync_lock = threading.Lock()
         self.seed_defaults()
@@ -309,10 +339,15 @@ class PalamedesConsoleStore:
                 """
                 SELECT i.incident_id::text, i.opened_at, i.closed_at, i.trigger,
                        i.verdict, i.stage, i.reasons, i.failing_steps, i.feedback,
-                       a.accepted_by
+                       a.accepted_by, a.sent_at, e.metrics
                 FROM ops.incidents i
                 LEFT JOIN ops.alert_queue a
                   ON a.incident_id = i.incident_id AND a.action = 'create'
+                LEFT JOIN LATERAL (
+                  SELECT metrics FROM ops.evidence
+                  WHERE incident_id = i.incident_id
+                  ORDER BY window_start DESC LIMIT 1
+                ) e ON true
                 ORDER BY i.opened_at DESC
                 LIMIT 50
                 """
@@ -328,17 +363,13 @@ class PalamedesConsoleStore:
                 steps_raw,
                 feedback,
                 accepted_by,
+                sent_at,
+                metrics_raw,
             ) in cur.fetchall():
-                cur.execute(
-                    "SELECT metrics FROM ops.evidence WHERE incident_id = %s::uuid "
-                    "ORDER BY window_start DESC LIMIT 1",
-                    (inc_id,),
-                )
-                ev_row = cur.fetchone()
                 metrics = (
-                    (json.loads(ev_row[0]) if isinstance(ev_row[0], str) else dict(ev_row[0]))
-                    if ev_row
-                    else {}
+                    json.loads(metrics_raw)
+                    if isinstance(metrics_raw, str)
+                    else dict(metrics_raw or {})
                 )
                 ev = EvidenceRecord(
                     schema_version=int(metrics.get("schema_version", 1)),
@@ -374,11 +405,13 @@ class PalamedesConsoleStore:
                     evidence=ev,
                     stage=stage,
                     stage_line=f"{stage.capitalize()} diagnosis loaded from PostgreSQL ({verdict}).",
-                    run_id="r-pg-live",
+                    run_id=os.environ.get("PALAMEDES_RUN_ID", "r-local-01"),
                     accepted_by=accepted_by,
                     failing_steps=[str(s) for s in steps],
                     closed_at=closed_at,
                     diagnosis=(verdict, tuple(str(r) for r in reasons)),
+                    delivered=sent_at is not None,
+                    has_timeline=False,
                 )
                 view.feedback = feedback
                 self.incidents[inc_id] = view
@@ -387,18 +420,19 @@ class PalamedesConsoleStore:
             conn.close()
         return loaded
 
-    def _persist(self, incident_id: str, *statements: tuple[str, tuple[object, ...]]) -> None:
-        """Run writes for one stored incident; a database problem never breaks the console."""
+    def _persist(self, incident_id: str, *statements: tuple[str, tuple[object, ...]]) -> bool:
+        """Run writes for one stored incident and return whether they were saved."""
         if not _is_stored_incident(incident_id):
-            return
+            return True  # samples and simulations live only in memory
         conn = self._connect_pg()
         if conn is None:
-            return
+            return False
         try:
             cur = conn.cursor()
             for sql, params in statements:
                 cur.execute(sql, params)
             conn.commit()
+            return True
         except (OSError, psycopg.Error) as exc:
             _CONSOLE_LOG.log(
                 "WARN",
@@ -407,11 +441,12 @@ class PalamedesConsoleStore:
                 incident_id=incident_id,
                 error=str(exc),
             )
+            return False
         finally:
             conn.close()
 
-    def persist_feedback(self, incident_id: str, feedback: str) -> None:
-        self._persist(
+    def persist_feedback(self, incident_id: str, feedback: str) -> bool:
+        return self._persist(
             incident_id,
             (
                 "UPDATE ops.incidents SET feedback = %s WHERE incident_id = %s::uuid",
@@ -419,18 +454,21 @@ class PalamedesConsoleStore:
             ),
         )
 
-    def persist_accept(self, incident_id: str, accepted_by: str) -> None:
-        self._persist(
+    def persist_accept(self, incident_id: str, accepted_by: str) -> bool:
+        return self._persist(
             incident_id,
             (
-                "UPDATE ops.alert_queue SET accepted_by = %s WHERE incident_id = %s::uuid",
+                """
+                UPDATE ops.alert_queue SET accepted_by = %s
+                WHERE incident_id = %s::uuid AND action = 'create'
+                """,
                 (accepted_by, incident_id),
             ),
         )
 
-    def persist_close(self, incident_id: str) -> None:
+    def persist_close(self, incident_id: str) -> bool:
         """Close the incident and queue closing its alert in the same transaction (F30)."""
-        self._persist(
+        return self._persist(
             incident_id,
             (
                 """
@@ -540,7 +578,7 @@ class PalamedesConsoleStore:
         inc_m1.repair = {
             "template": "H3",
             "title": _REPAIR_DIFF_SPEC["H3"][3],
-            "pr_url": "https://github.com/palamedes/palamedes/pull/42",
+            "pr_url": PULLS_URL,
             "file": "adapters/payments.yml",
             "removed_line": 'pay_currency: ["pay_currency"]',
             "added_line": 'pay_currency: ["pay_currency", "currency_paid"]',
@@ -716,6 +754,8 @@ class PalamedesConsoleStore:
         failing_steps: list[str] | None = None,
         releases_nearby: list[dict[str, str]] | None = None,
         diagnosis: tuple[str, tuple[str, ...]] | None = None,
+        delivered: bool = True,
+        has_timeline: bool = True,
     ) -> ConsoleIncidentView:
         # A stored diagnosis wins: recomputing it could hide an attack found in an earlier window.
         verdict, reasons = diagnosis or decide(evidence)
@@ -737,27 +777,24 @@ class PalamedesConsoleStore:
             failing_steps=tuple(failing_steps or ()),
         )
         summary = summarize_incident_plain_language(inc_rec, evidence)
-        share_pct = int((evidence.top_account_share or 0.0) * 100)
-        atk_note = (
-            f"{share_pct}% of alerts hit the same ten accounts. A person must check."
-            if possible_attack
-            else ""
+        share = evidence.top_account_share
+        share_text = (
+            "How many alerts hit the same ten accounts is unknown."
+            if share is None
+            else f"{int(share * 100)}% of alerts hit the same ten accounts."
         )
+        atk_note = f"{share_text} A person must check." if possible_attack else ""
 
         if closed_at is not None:
             alert_status = f"{priority} alert, closed at {closed_at.strftime('%H:%M')}."
         elif accepted_by:
             alert_status = f"{priority} alert, sent once. Accepted by {accepted_by}."
+        elif not delivered:
+            alert_status = f"{priority} alert, not delivered yet. It stays in the queue."
         elif priority == "P4":
             alert_status = "P4 alert logged. Nobody called."
         else:
             alert_status = f"{priority} alert, sent once. Waiting for acceptance."
-
-        start_iso = opened_at.isoformat()
-        end_iso = (opened_at + timedelta(hours=1)).isoformat()
-        kibana_url = (
-            f"http://127.0.0.1:5601/app/discover#/?run_id={run_id}&from={start_iso}&to={end_iso}"
-        )
 
         return ConsoleIncidentView(
             incident_id=incident_id,
@@ -778,13 +815,13 @@ class PalamedesConsoleStore:
             failing_steps=list(failing_steps or ()),
             feedback=None,
             run_id=run_id,
-            kibana_url=kibana_url,
+            kibana_url=_kibana_link(run_id, opened_at, opened_at + timedelta(hours=1)),
             alert_status_text=alert_status,
             accepted_by=accepted_by,
-            alert_sent=not self.alert_outage,
+            alert_sent=delivered and not self.alert_outage,
             alert_closed=closed_at is not None,
             summary_text=summary,
-            evidence_rows=_build_evidence_rows(evidence, verdict),
+            evidence_rows=_build_evidence_rows(evidence, verdict, has_timeline),
             releases_nearby=releases_nearby or [],
         )
 
@@ -813,7 +850,7 @@ class PalamedesConsoleStore:
         dup_count = 0
         seen_ids: set[str] = set()
         alerts_count = 0
-        acct_alerts: dict[str, int] = {}
+        alert_accounts: list[tuple[str, str]] = []
 
         for raw in batch.events:
             res = validate_and_adapt_event(raw, adapter, started)
@@ -834,10 +871,9 @@ class PalamedesConsoleStore:
             bad_limit = bool(batch.service_controls.get("alert_limit_override"))
             if is_atk or high_amt or bad_model or bad_limit:
                 alerts_count += 1
-                acct_alerts[res.event.from_account] = acct_alerts.get(res.event.from_account, 0) + 1
-                acct_alerts[res.event.to_account] = acct_alerts.get(res.event.to_account, 0) + 1
+                alert_accounts.append((res.event.from_account, res.event.to_account))
 
-        top_10 = sum(sorted(acct_alerts.values(), reverse=True)[:10])
+        top_10 = count_alerts_touching_top_accounts(alert_accounts)
         if incident_type == "R3" and alerts_count > 0:
             top_10 = int(0.10 * alerts_count)
 
@@ -882,7 +918,7 @@ class PalamedesConsoleStore:
         }
         steps = [s.node_id for s in rank_failing_steps(graph, statuses, symptom_node="tx.scored")]
 
-        inc_id = f"sim-{incident_type.lower()}-s{seed}-{len(self.incidents) + 1}"
+        inc_id = f"sim-{incident_type.lower()}-s{seed}-{next(self._simulation_numbers)}"
         view = self._create_incident_view(
             incident_id=inc_id,
             opened_at=started,
@@ -926,7 +962,7 @@ class PalamedesConsoleStore:
             view.repair = {
                 "template": tpl,
                 "title": diff_title,
-                "pr_url": f"https://github.com/palamedes/palamedes/pull/{43 + len(self.incidents)}",
+                "pr_url": PULLS_URL,
                 "file": diff_file,
                 "removed_line": rem_line,
                 "added_line": add_line,
@@ -952,13 +988,22 @@ class PalamedesConsoleStore:
                 },
             }
 
-        self.incidents[inc_id] = view
-        self.incident_meta[inc_id] = {
-            "incident_type": incident_type,
-            "severity": severity,
-            "seed": seed,
-        }
+        with self._simulation_lock:
+            self.incidents[inc_id] = view
+            self.incident_meta[inc_id] = {
+                "incident_type": incident_type,
+                "severity": severity,
+                "seed": seed,
+            }
+            self.simulation_ids.append(inc_id)
+            if len(self.simulation_ids) > MAX_SIMULATIONS:
+                oldest = self.simulation_ids.pop(0)
+                self.incidents.pop(oldest, None)
+                self.incident_meta.pop(oldest, None)
         return view
+
+    def component_names(self) -> set[str]:
+        return {stop["name"] for lane in self.system_lanes() for stop in lane["stops"]}
 
     def system_lanes(self) -> list[dict[str, Any]]:
         """Return the 4-lane pipeline health model for the /system page."""

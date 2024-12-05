@@ -17,10 +17,10 @@
   </div>
 </section>
 
-<section id="gate-banner" class="on-dark" style="padding: 32px var(--s5); background: var(--blue); color: var(--bone);">
-  <h1 id="gate-title" class="loud" style="margin: 0; font-size: clamp(2.8rem, 6vw, 5.2rem); line-height: 0.96;">ATTACKER STILL CAUGHT</h1>
+<section id="gate-banner" class="on-dark" style="padding: 32px var(--s5); background: {% if repair.good_gate.passed %}var(--blue){% else %}var(--red){% endif %}; color: var(--bone);">
+  <h1 id="gate-title" class="loud" style="margin: 0; font-size: clamp(2.8rem, 6vw, 5.2rem); line-height: 0.96;">{% if repair.good_gate.passed %}ATTACKER STILL CAUGHT{% else %}GATE REFUSED THIS FIX{% endif %}</h1>
   <p id="gate-text" style="margin: 12px 0 0; max-width: 62ch;">
-    The false alerts are gone and attack recall stays intact. This fix may be merged once you approve in GitHub.
+    {% if repair.good_gate.passed %}The false alerts are gone and attack recall stays intact. This fix may be merged once you approve in GitHub.{% else %}At least one check failed, so GitHub blocks this merge. See the checks below.{% endif %}
   </p>
 </section>
 
@@ -93,7 +93,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ request.state.csp_nonce }}">
 const goodData = {{ repair.good_gate | tojson }};
 const goodDiff = {{ {"file": repair.file, "removed_line": repair.removed_line, "added_line": repair.added_line} | tojson }};
 const badData = {{ repair.bad_gate | tojson }};
@@ -102,6 +102,9 @@ const overlay = document.getElementById("wipe-overlay");
 const banner = document.getElementById("gate-banner");
 const title = document.getElementById("gate-title");
 const text = document.getElementById("gate-text");
+const goodTitle = title.textContent;
+const goodText = text.textContent.trim();
+const goodColor = goodData.passed ? "var(--blue)" : "var(--red)";
 const afterNote = document.getElementById("wipe-after-note");
 const checksBody = document.getElementById("gate-checks-body");
 const diffFile = document.getElementById("diff-file");
@@ -124,10 +127,10 @@ function renderGateMode(isGood) {
   btnBad.style.background = !isGood ? "var(--ink)" : "transparent";
   btnBad.style.color = !isGood ? "var(--bone)" : "var(--ink)";
 
-  banner.style.background = isGood ? "var(--blue)" : "var(--red)";
-  title.textContent = isGood ? "ATTACKER STILL CAUGHT" : "THIS HIDES THE ATTACKER";
+  banner.style.background = isGood ? goodColor : "var(--red)";
+  title.textContent = isGood ? goodTitle : "THIS HIDES THE ATTACKER";
   text.textContent = isGood
-    ? "The false alerts are gone and attack recall stays intact. This fix may be merged once you approve in GitHub."
+    ? goodText
     : "The spike disappears, and so does the attack. GitHub blocks this merge because attack_still_found fails.";
   afterNote.style.color = isGood ? "var(--blue)" : "var(--red)";
   afterNote.textContent = `False alerts: ${data.after.false_alerts} · Attack recall: ${Math.round(data.after.attack_recall * 100)}%`;

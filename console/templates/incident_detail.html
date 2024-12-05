@@ -57,6 +57,8 @@
         <td class="evidence-chart-cell">
           {% if row.is_missing %}
           <span style="color: var(--ink-soft);">{{ row.missing_reason or "Signal did not answer" }}</span>
+          {% elif not row.series %}
+          <span style="color: var(--ink-soft);">No timeline stored</span>
           {% else %}
           <div style="position: relative;">
             <svg aria-hidden="true" viewBox="0 0 600 56" preserveAspectRatio="none" style="display: block; width: 100%; height: 56px;">
@@ -103,56 +105,50 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ request.state.csp_nonce }}">
 const incidentId = {{ incident.incident_id | tojson }};
 const alertEl = document.getElementById("alert-status-text");
 const stageEl = document.querySelector('[data-testid="stage"]');
 
-document.getElementById("btn-feedback-wrong")?.addEventListener("click", async () => {
-  await fetch(`/api/incidents/${incidentId}/feedback`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ feedback: "wrong" }),
+const MESSAGE_MS = 15000;
+let messageUntil = 0;
+
+function showMessage(text) {
+  alertEl.textContent = text;
+  messageUntil = Date.now() + MESSAGE_MS;
+}
+
+// Runs one action and reports success only when the server confirmed it
+function onClick(buttonId, action, body, successText) {
+  const button = document.getElementById(buttonId);
+  button?.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      const resp = await fetch(`/api/incidents/${incidentId}/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok) {
+        showMessage(successText(data));
+        if (action === "close") button.remove();
+      } else {
+        showMessage(`Not done: ${typeof data.detail === "string" ? data.detail : "the request was refused"}.`);
+      }
+    } catch {
+      showMessage("Not done: the console did not answer.");
+    } finally {
+      button.disabled = false;
+    }
   });
-  alertEl.textContent = "Feedback saved: marked wrong.";
-});
+}
 
-document.getElementById("btn-feedback-right")?.addEventListener("click", async () => {
-  await fetch(`/api/incidents/${incidentId}/feedback`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ feedback: "right" }),
-  });
-  alertEl.textContent = "Feedback saved: marked right.";
-});
-
-document.getElementById("btn-accept-alert")?.addEventListener("click", async () => {
-  const resp = await fetch(`/api/incidents/${incidentId}/accept`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ accepted_by: "You" }),
-  });
-  if (resp.ok) {
-    const data = await resp.json();
-    alertEl.textContent = `Alert accepted by ${data.accepted_by}.`;
-  }
-});
-
-document.getElementById("btn-export-pack")?.addEventListener("click", async () => {
-  const resp = await fetch(`/api/incidents/${incidentId}/export-pack`, { method: "POST" });
-  if (resp.ok) {
-    const data = await resp.json();
-    alertEl.textContent = `Replay pack exported to ${data.path}.`;
-  }
-});
-
-document.getElementById("btn-close-incident")?.addEventListener("click", async () => {
-  const resp = await fetch(`/api/incidents/${incidentId}/close`, { method: "POST" });
-  if (resp.ok) {
-    const data = await resp.json();
-    alertEl.textContent = `Incident and alert closed at ${data.closed_at}.`;
-  }
-});
+onClick("btn-feedback-wrong", "feedback", { feedback: "wrong" }, () => "Feedback saved: marked wrong.");
+onClick("btn-feedback-right", "feedback", { feedback: "right" }, () => "Feedback saved: marked right.");
+onClick("btn-accept-alert", "accept", { accepted_by: "You" }, (d) => `Alert accepted. Accepted by ${d.accepted_by}.`);
+onClick("btn-export-pack", "export-pack", null, (d) => `Replay pack exported to ${d.path}.`);
+onClick("btn-close-incident", "close", null, (d) => `Incident and alert closed at ${d.closed_at}.`);
 
 // Live update polling without reloading the page or moving buttons
 setInterval(async () => {
@@ -161,7 +157,7 @@ setInterval(async () => {
     if (!resp.ok) return;
     const data = await resp.json();
     if (stageEl && data.stage_line) stageEl.textContent = data.stage_line;
-    if (alertEl && data.alert_status_text) alertEl.textContent = data.alert_status_text;
+    if (alertEl && data.alert_status_text && Date.now() > messageUntil) alertEl.textContent = data.alert_status_text;
   } catch (_) {}
 }, 4000);
 </script>

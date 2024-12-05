@@ -6,7 +6,7 @@
 <section style="padding: 36px var(--s5) 24px; border-bottom: var(--line-strong);">
   <h1 class="loud" style="margin: 0; font-size: clamp(2.8rem, 6vw, 5.2rem); line-height: 0.96;">System</h1>
   <p style="margin: 12px 0 0; max-width: 64ch; color: var(--ink-soft);">
-    Each lane is one flow through Palamedes. Select any component to inspect its health signal, failure mode, or simulate a silent service.
+    Each lane is one flow through Palamedes. Select any component to inspect its health signal, failure mode, or simulate a silent service. The numbers are sample values, not live measurements.
   </p>
 </section>
 
@@ -54,7 +54,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ request.state.csp_nonce }}">
 let selectedName = "Validator";
 const inspName = document.getElementById("insp-name");
 const inspJob = document.getElementById("insp-job");
@@ -67,9 +67,10 @@ function selectStop(btn) {
   inspName.textContent = selectedName;
   inspJob.textContent = btn.dataset.job;
   inspFail.textContent = btn.dataset.fail;
-  inspNow.textContent = btn.dataset.state === "silent"
-    ? "Silent: stopped answering without throwing an error."
-    : `Working: ${btn.dataset.val}`;
+  inspNow.textContent = {
+    silent: "Silent: stopped answering without throwing an error.",
+    waiting: "Waiting: nothing arrives from an earlier step.",
+  }[btn.dataset.state] ?? `Working: ${btn.dataset.val}`;
   inspToggle.textContent = btn.dataset.state === "silent" ? "Restore component" : "Simulate silent stop";
 }
 
@@ -77,9 +78,23 @@ document.querySelectorAll(".sys-stop").forEach((btn) => {
   btn.addEventListener("click", () => selectStop(btn));
 });
 
+// The address keeps the selection, so the page shows the same component after a reload
+const wanted = decodeURIComponent(window.location.hash.slice(1)) || selectedName;
+const initial = [...document.querySelectorAll(".sys-stop")].find((b) => b.dataset.name === wanted);
+if (initial) selectStop(initial);
+
 inspToggle?.addEventListener("click", async () => {
-  await fetch(`/api/system/toggle?name=${encodeURIComponent(selectedName)}`, { method: "POST" });
-  window.location.reload();
+  inspToggle.disabled = true;
+  try {
+    const resp = await fetch(`/api/system/toggle?name=${encodeURIComponent(selectedName)}`, { method: "POST" });
+    if (!resp.ok) throw new Error("refused");
+    window.history.replaceState(null, "", `#${encodeURIComponent(selectedName)}`);
+    window.location.reload();
+  } catch {
+    inspNow.textContent = "Not done: the console did not accept the change.";
+  } finally {
+    inspToggle.disabled = false;
+  }
 });
 </script>
 {% endblock %}
