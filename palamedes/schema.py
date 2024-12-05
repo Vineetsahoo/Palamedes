@@ -27,6 +27,7 @@ REQUIRED_CURRENCY_FIELDS: tuple[str, ...] = (
 
 # raw.transactions stores money as numeric(20,2), so larger amounts would block the sink.
 AMOUNT_LIMIT = Decimal(10) ** 18
+MAX_TEXT_LENGTH = 200
 
 
 @dataclass(frozen=True)
@@ -185,11 +186,11 @@ def parse_utc_timestamp(value: object) -> datetime | None:
         text = text[:-1] + "+00:00"
     try:
         parsed = datetime.fromisoformat(text)
-    except ValueError:
+        if parsed.tzinfo is None:
+            return parsed.replace(tzinfo=UTC)
+        return parsed.astimezone(UTC)
+    except ValueError, OverflowError:  # overflow: an offset moves year 1 or 9999 out of range
         return None
-    if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=UTC)
-    return parsed.astimezone(UTC)
 
 
 def _resolve_field(raw: Mapping[str, object], canonical: str, adapter: AdapterConfig) -> object:
@@ -235,6 +236,13 @@ def _apply_unit_conversion(
     return updated
 
 
+def _is_storable_text(value: str) -> bool:
+    """PostgreSQL refuses NUL bytes and lone surrogates; names are never longer than the limit."""
+    return len(value) <= MAX_TEXT_LENGTH and not any(
+        ch == "\x00" or "\ud800" <= ch <= "\udfff" for ch in value
+    )
+
+
 def strip_forbidden_labels(raw: Mapping[str, object]) -> dict[str, object]:
     """Return a shallow copy of raw with any laundering label keys removed."""
     return {k: v for k, v in raw.items() if k not in FORBIDDEN_LABEL_KEYS}
@@ -262,7 +270,11 @@ def validate_and_adapt_event(
             )
 
     raw_version = _resolve_field(raw_payload, "schema_version", adapter)
-    if not isinstance(raw_version, int) or raw_version not in adapter.accepted_schema_versions:
+    if (
+        not isinstance(raw_version, int)
+        or isinstance(raw_version, bool)
+        or raw_version not in adapter.accepted_schema_versions
+    ):
         return ValidationResult(
             event=None,
             rejected=RejectedEvent(
@@ -308,6 +320,16 @@ def validate_and_adapt_event(
                 rejected=RejectedEvent(
                     raw_payload=raw_payload,
                     reason="missing_required_field",
+                    field_name=field_name,
+                    rejected_at=wall_time.astimezone(UTC),
+                ),
+            )
+        if not _is_storable_text(val):
+            return ValidationResult(
+                event=None,
+                rejected=RejectedEvent(
+                    raw_payload=raw_payload,
+                    reason="invalid_text",
                     field_name=field_name,
                     rejected_at=wall_time.astimezone(UTC),
                 ),
