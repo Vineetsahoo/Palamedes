@@ -9,16 +9,21 @@ from typing import Any
 
 from services.common.logging import JsonLogger, ShutdownFlag, build_trace_headers
 
+BATCH_SIZE = 500
+POLL_MS = 1000
+SEND_TIMEOUT_SECONDS = 30.0
+MAX_QUOTED_CHARS = 10_000
+
 
 def decode_json_message(raw: bytes) -> dict[str, Any]:
     """Decode a message; malformed input is wrapped so it reaches the DLQ, not a crash loop."""
     try:
         decoded = json.loads(raw.decode("utf-8"))
-    except ValueError:
+    except ValueError, RecursionError:
         decoded = None
     if isinstance(decoded, dict):
         return decoded
-    return {"unparseable_message": raw.decode("utf-8", errors="replace")}
+    return {"unparseable_message": raw.decode("utf-8", errors="replace")[:MAX_QUOTED_CHARS]}
 
 
 def create_kafka_producer(bootstrap_servers: str) -> Any:
@@ -61,7 +66,7 @@ def run_kafka_worker(
     bootstrap_servers: str | None = None,
     logger: JsonLogger | None = None,
 ) -> None:
-    """Consume messages until SIGTERM, produce downstream records, then commit offsets."""
+    """Consume batches until SIGTERM; commit offsets only after every record was delivered."""
     bs = bootstrap_servers or os.environ.get("KAFKA_BOOTSTRAP", "127.0.0.1:9092")
     log = logger or JsonLogger(service_name)
     shutdown = ShutdownFlag()
@@ -73,22 +78,32 @@ def run_kafka_worker(
 
     try:
         while not shutdown.stop_requested:
-            for msg in consumer:
-                if shutdown.stop_requested:
-                    break
+            batches = consumer.poll(timeout_ms=POLL_MS, max_records=BATCH_SIZE)
+            messages = [msg for batch in batches.values() for msg in batch]
+            if not messages:
+                continue
+            pending = []
+            for msg in messages:
                 headers = {
-                    str(k): (v.decode("utf-8") if isinstance(v, (bytes, bytearray)) else str(v))
+                    str(k): (
+                        v.decode("utf-8", errors="replace")
+                        if isinstance(v, (bytes, bytearray))
+                        else str(v)
+                    )
                     for k, v in (msg.headers or [])
                 }
                 payload = msg.value if isinstance(msg.value, dict) else {}
-                out_records = handler_fn(payload, headers)
-                for out_topic, out_key, out_val in out_records:
+                for out_topic, out_key, out_val in handler_fn(payload, headers):
                     trace_hdrs = build_trace_headers(trace_id=headers.get("x-trace-id"))
-                    kafka_hdrs = [(k, v.encode("utf-8")) for k, v in trace_hdrs.items()]
-                    producer.send(out_topic, key=out_key, value=out_val, headers=kafka_hdrs)
-                if out_records:
-                    producer.flush()
-                consumer.commit()
+                    kafka_hdrs = kafka_headers_from_mapping(trace_hdrs)
+                    pending.append(
+                        producer.send(out_topic, key=out_key, value=out_val, headers=kafka_hdrs)
+                    )
+            producer.flush()
+            for future in pending:
+                # Raises when the broker refused the record, so the batch is read again.
+                future.get(timeout=SEND_TIMEOUT_SECONDS)
+            consumer.commit()
     finally:
         producer.close()
         consumer.close()
