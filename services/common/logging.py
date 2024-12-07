@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import signal
@@ -10,6 +11,7 @@ import sys
 import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
 
@@ -28,12 +30,38 @@ ALLOWED_LOG_FIELDS: tuple[str, ...] = (
 )
 
 
+MAX_LOG_BYTES = 50_000_000
+
+
+def _open_log_file(service: str) -> RotatingFileHandler | None:
+    """Open <PALAMEDES_LOG_DIR>/<service>.jsonl for Filebeat, or None when there is no such folder."""
+    folder = os.environ.get("PALAMEDES_LOG_DIR")
+    if not folder:
+        return None
+    try:
+        Path(folder).mkdir(parents=True, exist_ok=True)
+        return RotatingFileHandler(
+            Path(folder) / f"{service}.jsonl",
+            maxBytes=MAX_LOG_BYTES,
+            backupCount=1,
+            encoding="utf-8",
+        )
+    except OSError as exc:
+        sys.stderr.write(f"Log file for {service} is not writable: {exc}\n")
+        return None
+
+
 class JsonLogger:
-    """Writes one JSON object per line to stdout following docs/CODE_STYLE.md."""
+    """Writes one JSON object per line to stdout, and to a file when PALAMEDES_LOG_DIR is set."""
 
     def __init__(self, service: str, run_id: str | None = None) -> None:
         self.service = service
         self.run_id = run_id or os.environ.get("PALAMEDES_RUN_ID", f"r-{uuid.uuid4().hex[:12]}")
+        self._file = _open_log_file(service)
+
+    def close(self) -> None:
+        if self._file is not None:
+            self._file.close()
 
     def log(
         self,
@@ -60,8 +88,11 @@ class JsonLogger:
         for key, value in extra.items():
             if key not in record and key != "is_laundering":
                 record[key] = value
-        sys.stdout.write(json.dumps(record, default=str) + "\n")
+        line = json.dumps(record, default=str)
+        sys.stdout.write(line + "\n")
         sys.stdout.flush()
+        if self._file is not None:
+            self._file.handle(logging.makeLogRecord({"msg": line}))
         return record
 
 
