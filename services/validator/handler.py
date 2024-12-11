@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from collections.abc import Mapping
 from dataclasses import asdict
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from palamedes.schema import (
@@ -14,14 +16,24 @@ from palamedes.schema import (
     validate_and_adapt_event,
 )
 
+MAX_REMEMBERED = 200_000
+
+
+def _remember(seen: OrderedDict[Any, None], key: UUID | str, limit: int) -> None:
+    """Add a key and drop the oldest one above the limit."""
+    seen[key] = None
+    if len(seen) > limit:
+        seen.popitem(last=False)  # a plain dict would scan all deleted slots here
+
 
 class ValidatorProcessor:
     """Stateful validator tracking invalid and duplicate rates before dropping repeats."""
 
-    def __init__(self, adapter: AdapterConfig) -> None:
+    def __init__(self, adapter: AdapterConfig, max_remembered: int = MAX_REMEMBERED) -> None:
         self.adapter = adapter
-        self._seen_ids: set[UUID] = set()
-        self._seen_contents: set[str] = set()
+        self.max_remembered = max_remembered
+        self._seen_ids: OrderedDict[UUID, None] = OrderedDict()
+        self._seen_contents: OrderedDict[str, None] = OrderedDict()
         self.total_seen = 0
         self.invalid_count = 0
         self.duplicate_count = 0
@@ -48,7 +60,7 @@ class ValidatorProcessor:
             if fp in self._seen_contents:
                 is_dup = True
             else:
-                self._seen_contents.add(fp)
+                _remember(self._seen_contents, fp, self.max_remembered)
 
         if is_dup:
             self.duplicate_count += 1
@@ -59,7 +71,7 @@ class ValidatorProcessor:
                 "rejected_at": now_wall.astimezone(UTC).isoformat().replace("+00:00", "Z"),
             }
 
-        self._seen_ids.add(event.event_id)
+        _remember(self._seen_ids, event.event_id, self.max_remembered)
         return "tx.valid", self._serialize_valid(event)
 
     @staticmethod
