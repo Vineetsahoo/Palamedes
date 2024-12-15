@@ -2,7 +2,7 @@ FROM python:3.15.0-slim AS base
 
 RUN useradd --create-home --uid 10001 palamedes
 WORKDIR /app
-RUN pip install --no-cache-dir pydantic pyyaml numpy xgboost kafka-python-ng
+RUN pip install --no-cache-dir pydantic==2.14.4 PyYAML==6.0.5 numpy==2.5.5 xgboost==3.5.0 kafka-python-ng==2.2.3
 COPY palamedes ./palamedes
 
 # models/ is git-ignored, so train the deterministic seeded model here instead of copying it.
@@ -16,6 +16,7 @@ COPY config ./config
 COPY services/common ./services/common
 COPY services/scorer ./services/scorer
 COPY --from=trainer /app/models ./models
+RUN mkdir -p logs && chown 10001 logs
 
 USER 10001
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD python -c "import palamedes; print('ok')"
