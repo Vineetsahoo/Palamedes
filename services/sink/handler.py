@@ -29,8 +29,8 @@ ON CONFLICT (event_id, revision, model_version) DO NOTHING
 """
 
 
-def write_transaction_idempotent(conn: DbConnection, event: Mapping[str, object]) -> None:
-    """Persist one validated event safely and commit before Kafka offset commit."""
+def insert_transaction(conn: DbConnection, event: Mapping[str, object]) -> None:
+    """Insert one validated event without committing."""
     params = (
         event["event_id"],
         event["event_time"],
@@ -45,11 +45,10 @@ def write_transaction_idempotent(conn: DbConnection, event: Mapping[str, object]
         event["pay_format"],
     )
     conn.execute(INSERT_TX_SQL, params)
-    conn.commit()
 
 
-def write_score_idempotent(conn: DbConnection, score: Mapping[str, object]) -> None:
-    """Persist one score revision safely without overwriting prior revisions."""
+def insert_score(conn: DbConnection, score: Mapping[str, object]) -> None:
+    """Insert one score revision without committing or overwriting prior revisions."""
     params = (
         score["event_id"],
         int(score.get("revision", 1)),
@@ -60,4 +59,15 @@ def write_score_idempotent(conn: DbConnection, score: Mapping[str, object]) -> N
         bool(score.get("is_shadow", False)),
     )
     conn.execute(INSERT_SCORE_SQL, params)
+
+
+def write_transaction_idempotent(conn: DbConnection, event: Mapping[str, object]) -> None:
+    """Persist one validated event and commit."""
+    insert_transaction(conn, event)
+    conn.commit()
+
+
+def write_score_idempotent(conn: DbConnection, score: Mapping[str, object]) -> None:
+    """Persist one score revision and commit."""
+    insert_score(conn, score)
     conn.commit()
