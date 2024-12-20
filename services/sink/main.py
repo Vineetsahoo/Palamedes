@@ -3,12 +3,62 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+import psycopg
+
 from services.common import JsonLogger, ShutdownFlag
-from services.common.bus import create_kafka_consumer, open_postgres_connection
-from services.sink.handler import write_score_idempotent, write_transaction_idempotent
+from services.common.bus import (
+    BATCH_SIZE,
+    POLL_MS,
+    create_kafka_consumer,
+    open_postgres_connection,
+)
+from services.sink.handler import insert_score, insert_transaction
 from services.sink.settings import SinkSettings
+
+INSERTS: dict[str, Callable[[Any, Mapping[str, object]], None]] = {
+    "tx.valid": insert_transaction,
+    "tx.scored": insert_score,
+}
+# Only a problem with the row itself may skip it. A lost connection or a missing table must stop
+# the sink, so Kafka keeps the messages.
+BAD_ROW = (
+    psycopg.DataError,
+    psycopg.IntegrityError,
+    KeyError,
+    TypeError,
+    ValueError,
+    OverflowError,
+)
+
+
+def store_batch(
+    conn: Any, rows: Sequence[tuple[str, Mapping[str, object]]], logger: JsonLogger
+) -> None:
+    """Save a batch in one commit; if one row is bad, save the others and log the bad one."""
+    try:
+        for topic, payload in rows:
+            INSERTS[topic](conn, payload)
+        conn.commit()
+        return
+    except BAD_ROW:
+        conn.rollback()
+    for topic, payload in rows:
+        try:
+            INSERTS[topic](conn, payload)
+            conn.commit()
+        except BAD_ROW as exc:
+            conn.rollback()
+            logger.log(
+                "ERROR",
+                "row_skipped",
+                "Row cannot be stored",
+                topic=topic,
+                event_id=payload.get("event_id"),
+                error=type(exc).__name__,
+            )
 
 
 def run() -> None:
@@ -27,14 +77,14 @@ def run() -> None:
         )
         try:
             while not shutdown.stop_requested:
-                for msg in consumer:
-                    if shutdown.stop_requested:
-                        break
-                    payload: dict[str, Any] = msg.value if isinstance(msg.value, dict) else {}
-                    if msg.topic == settings.valid_topic:
-                        write_transaction_idempotent(conn, payload)
-                    elif msg.topic == settings.scored_topic:
-                        write_score_idempotent(conn, payload)
+                batches = consumer.poll(timeout_ms=POLL_MS, max_records=BATCH_SIZE)
+                rows = [
+                    (msg.topic, msg.value if isinstance(msg.value, dict) else {})
+                    for batch in batches.values()
+                    for msg in batch
+                ]
+                if rows:
+                    store_batch(conn, rows, logger)
                     consumer.commit()
         finally:
             consumer.close()
