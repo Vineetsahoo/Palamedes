@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Mapping
 from dataclasses import asdict
 from pathlib import Path
@@ -76,7 +77,10 @@ class DetectorProcessor:
             return
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
         snap = self.drift.snapshot()
-        self.state_path.write_text(json.dumps(asdict(snap)), encoding="utf-8")
+        # Replace the file in one step, so a crash never leaves half a file behind.
+        partial = self.state_path.with_name(self.state_path.name + ".tmp")
+        partial.write_text(json.dumps(asdict(snap)), encoding="utf-8")
+        os.replace(partial, self.state_path)
 
     def process_score_event(self, scored: Mapping[str, object]) -> DriftReading | None:
         """Ignore shadow scores; update SAMM detector on primary production scores."""
