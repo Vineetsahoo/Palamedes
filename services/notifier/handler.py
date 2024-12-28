@@ -86,8 +86,13 @@ class JiraServiceManagementClient:
             method="POST",
             headers=self._headers(),
         )
-        with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-            return int(resp.status)
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                return int(resp.status)
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:  # already gone, so there is nothing left to close
+                return 404
+            raise
 
     def get_status(self, alias: str) -> dict[str, object] | None:
         req = urllib.request.Request(
