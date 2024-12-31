@@ -7,6 +7,7 @@ import json
 import urllib.error
 import urllib.request
 from collections.abc import Mapping
+from typing import Any
 
 from palamedes.repair import is_allowed_repair_path, validate_repair_proposal
 from palamedes.schema import RepairProposal
@@ -25,7 +26,7 @@ class GitHubAppPRClient:
 
     def _request(
         self, method: str, path: str, body: Mapping[str, object] | None = None
-    ) -> dict[str, object]:
+    ) -> Any:
         data = json.dumps(body).encode("utf-8") if body is not None else None
         req = urllib.request.Request(
             f"{self.api_base}{path}",
@@ -40,7 +41,7 @@ class GitHubAppPRClient:
         )
         with urllib.request.urlopen(req, timeout=10) as resp:
             raw = resp.read().decode("utf-8")
-            return dict(json.loads(raw)) if raw else {}
+            return json.loads(raw) if raw else {}
 
     def create_branch_and_pr(
         self,
@@ -62,7 +63,7 @@ class GitHubAppPRClient:
                 raise PermissionError(f"Disallowed repair path: {rel_path}")
 
         ref_doc = self._request("GET", f"/repos/{self.repo}/git/ref/heads/{base_branch}")
-        base_sha = str(dict(ref_doc["object"])["sha"])  # type: ignore[arg-type]
+        base_sha = str(ref_doc["object"]["sha"])
 
         try:
             self._request(
@@ -90,13 +91,26 @@ class GitHubAppPRClient:
                 },
             )
 
-        return self._request(
-            "POST",
-            f"/repos/{self.repo}/pulls",
-            {
-                "title": pr_title,
-                "head": branch_name,
-                "base": base_branch,
-                "body": pr_body,
-            },
-        )
+        try:
+            created = self._request(
+                "POST",
+                f"/repos/{self.repo}/pulls",
+                {
+                    "title": pr_title,
+                    "head": branch_name,
+                    "base": base_branch,
+                    "body": pr_body,
+                },
+            )
+        except urllib.error.HTTPError as exc:
+            if exc.code != 422:
+                raise
+            # 422 can mean an interrupted attempt already opened this pull request
+            owner = self.repo.split("/")[0]
+            found = self._request(
+                "GET", f"/repos/{self.repo}/pulls?head={owner}:{branch_name}&state=all"
+            )
+            if not found:
+                raise
+            created = found[0]
+        return dict(created)
