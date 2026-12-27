@@ -141,7 +141,7 @@ G6 and G9 matter most. A slow repair wastes time, but a repair that hides an att
 |---|---|---|---|
 | F32 | Explain the project on a public intro page that follows [the design system](DESIGN_SYSTEM.md) | Could | The page passes the checks in the design system |
 
-F32 has no hours in the plan. Do it only after version 1 is published.
+F32 has no hours in the plan. The owner asked for it on 27 December 2026. It is published without the console.
 
 ## 7. Non-functional requirements
 

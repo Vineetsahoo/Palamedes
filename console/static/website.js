@@ -1,18 +1,20 @@
-/* Scroll-velocity physics, responsive 1440x900 artboard scaling, wireframe & hyperframe lab */
+/* Scroll-velocity physics, artboard scaling (1440x900, or 780x1400 on phones), wireframe & hyperframe lab */
 (() => {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const stages = [...document.querySelectorAll(".scene-stage")];
   const railLinks = [...document.querySelectorAll(".scene-rail a")];
 
-  // Scale 1440x900 editorial artboards cleanly to any viewport (including 360px phones)
+  // Scale each artboard to the screen. website.css lays the scenes out again for phones.
+  const phone = window.matchMedia("(max-width: 760px)");
   function fitArtboards() {
+    const [boardWidth, boardHeight] = phone.matches ? [780, 1400] : [1440, 900];
     for (const stage of stages) {
       const canvas = stage.querySelector(".scene-canvas");
       if (!canvas) continue;
       const vw = stage.clientWidth || window.innerWidth;
-      const scale = vw / 1440;
+      const scale = vw / boardWidth;
       canvas.style.transform = `scale(${scale})`;
-      stage.style.height = `${Math.max(240, Math.round(900 * scale))}px`;
+      stage.style.height = `${Math.max(240, Math.round(boardHeight * scale))}px`;
       stage.style.minHeight = "0";
     }
   }
@@ -30,6 +32,8 @@
           for (const link of railLinks) {
             if (link.getAttribute("href") === `#${id}`) {
               link.setAttribute("aria-current", "true");
+              const rail = link.parentElement;
+              rail.scrollTo({ left: link.offsetLeft - (rail.clientWidth - link.offsetWidth) / 2 });
             } else {
               link.removeAttribute("aria-current");
             }
@@ -163,8 +167,34 @@
   // ---- Live Interactive Incident Simulator ----
   const labForm = document.getElementById("lab-sim-form");
   const labOut = document.getElementById("lab-sim-result");
+
+  // The public website has no server behind it, so it reads recorded answers from a file.
+  async function showRecorded(url) {
+    const type = document.getElementById("lab-type").value;
+    const level = document.getElementById("lab-sev").value;
+    let result;
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(String(resp.status));
+      result = (await resp.json()).results[`${type}-${level}`];
+    } catch {
+      labOut.textContent = "The recorded results did not load. Check your connection and try again.";
+      return;
+    }
+    const verdict = document.createElement("strong");
+    verdict.textContent = `${result.verdict} (${result.priority})`;
+    const list = document.createElement("ul");
+    for (const line of result.lines) {
+      const item = document.createElement("li");
+      item.textContent = line;
+      list.append(item);
+    }
+    labOut.replaceChildren(verdict, list);
+  }
+
   labForm?.addEventListener("submit", async (ev) => {
     ev.preventDefault();
+    if (labForm.dataset.results) return showRecorded(labForm.dataset.results);
     labOut.textContent = "Running injector -> validator -> scorer -> SAMM -> classifier...";
     const runButton = labForm.querySelector('button[type="submit"]');
     runButton.disabled = true;

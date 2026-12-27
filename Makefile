@@ -13,7 +13,7 @@ S ?=
 
 .PHONY: help setup up ps logs down reset data-check db-migrate format lint test \
 	test-contract test-db test-integration test-load test-e2e test-gate secrets check \
-	train replay dbt inject console pack gate eval-dev eval-test chaos release-check
+	train replay dbt inject site site-data console pack gate eval-dev eval-test chaos release-check
 
 help:
 	@printf '%s\n' \
@@ -97,6 +97,12 @@ dbt:
 
 inject:
 	"$(VENV_PYTHON)" -m injector.mixed --type $(or $(TYPE),M1) --level $(or $(LEVEL),medium) --seed $(or $(SEED),7)
+
+site-data: ## record the simulator answers that the public website shows
+	"$(VENV_PYTHON)" scripts/record_scenarios.py
+
+site: ## build the public website into dist/
+	"$(VENV_PYTHON)" scripts/build_site.py dist
 
 console:
 	"$(VENV_PYTHON)" -m uvicorn console.app:app --host 127.0.0.1 --port 8080

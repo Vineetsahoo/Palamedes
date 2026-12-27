@@ -1,5 +1,10 @@
 /* Scrollytelling 11-scene layout + Wireframe & Hyperframe Lab (DESIGN_SYSTEM.md) */
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 .story-shell {
   position: relative;
   width: 100%;
@@ -63,8 +68,11 @@
   line-height: 1;
   letter-spacing: -0.012em;
   white-space: nowrap;
+  text-transform: uppercase;
   transform-origin: 0 0;
 }
+
+.phone-break { display: none; }
 
 .scene-caption {
   position: absolute;
@@ -72,18 +80,6 @@
   font-family: var(--quiet);
   line-height: 1.12;
   letter-spacing: -0.01em;
-}
-
-.scene-badge {
-  position: absolute;
-  right: 36px;
-  top: 28px;
-  padding: 6px 14px;
-  font-family: var(--quiet);
-  font-size: 0.95rem;
-  border: 1px solid currentColor;
-  background: transparent;
-  z-index: 15;
 }
 
 .cut-shadow {
@@ -236,6 +232,14 @@
   margin-top: 24px;
 }
 
+.wf-node,
+.hf-step {
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
 .wf-node {
   border: var(--line-strong);
   padding: 16px;
@@ -292,6 +296,104 @@
   .lab-section {
     padding: 36px 20px 80px;
   }
+}
+
+.site-foot {
+  padding: 36px var(--s5) 72px;
+  background: var(--ink);
+  color: var(--bone);
+}
+
+.site-foot p { margin: 0 0 12px; max-width: 72ch; }
+.site-foot a { color: var(--bone); }
+
+/* Phones: every scene is laid out again on a tall 780 x 1400 artboard, so words and captions stay readable.
+   The !important marks beat the desktop positions, which are written on the elements. */
+@media (max-width: 760px) {
+  .scene-canvas { width: 780px; height: 1400px; }
+  .scene-draft { width: 780px; height: 1400px; }
+  .phone-break { display: inline; }
+  .scene-caption { left: 40px !important; top: 36px !important; width: 700px !important; font-size: 46px !important; }
+  #scene-01 .poster-word { left: 30px !important; top: 130px !important; font-size: 296px !important; transform: scaleY(1.36) !important; }
+  #scene-01 img:nth-of-type(1) { left: 430px !important; top: 985px !important; width: 560px !important; }
+  #scene-01 img:nth-of-type(2) { left: 10px !important; top: 770px !important; width: 790px !important; }
+  #scene-01 img:nth-of-type(3) { left: 200px !important; top: 1001px !important; width: 412px !important; }
+  #scene-01 img:nth-of-type(4) { left: -300px !important; top: 1180px !important; width: 900px !important; }
+  #scene-01 .scene-caption:last-of-type { left: 0px !important; top: 1210px !important; width: 780px !important; padding: 26px 40px 110px !important; background: var(--ink) !important; color: var(--bone) !important; font-size: 42px !important; }
+  #scene-02 .poster-word { left: 34px !important; top: 130px !important; font-size: 290px !important; }
+  #scene-02 img:nth-of-type(1) { left: 640px !important; top: 60px !important; width: 110px !important; }
+  #scene-02 img:nth-of-type(2) { left: 520px !important; top: 30px !important; width: 100px !important; }
+  #scene-02 img:nth-of-type(3) { left: 30px !important; top: 1090px !important; width: 280px !important; }
+  #scene-02 img:nth-of-type(4) { left: 300px !important; top: 1020px !important; width: 340px !important; }
+  #scene-02 img:nth-of-type(5) { left: 570px !important; top: 970px !important; width: 190px !important; }
+  #scene-02 img:nth-of-type(6) { left: 110px !important; top: 940px !important; width: 150px !important; }
+  #scene-02 img:nth-of-type(7) { left: 450px !important; top: 1200px !important; width: 480px !important; }
+  #scene-03 .scene-canvas > div.l2 { left: 230px !important; top: 500px !important; }
+  #scene-03 .poster-word { left: 30px !important; top: 110px !important; font-size: 700px !important; }
+  #scene-03 img:nth-of-type(1) { left: -650px !important; top: 640px !important; width: 1660px !important; }
+  #scene-03 img:nth-of-type(2) { left: 510px !important; top: 528px !important; width: 250px !important; }
+  #scene-03 div.l4 { left: 509px !important; top: 546px !important; }
+  #scene-04 .poster-word { top: 110px !important; font-size: 210px !important; }
+  #scene-04 img:nth-of-type(1) { left: -60px !important; top: 800px !important; width: 900px !important; }
+  #scene-04 .clock-hand-sweep { left: -313px !important; top: 1248px !important; width: 700px !important; }
+  #scene-04 .clock-hand-sweep + div { left: 372px !important; top: 1239px !important; }
+  #scene-05 .scene-canvas > div.l2 { left: 70px !important; top: 420px !important; }
+  #scene-05 .poster-word { left: 30px !important; top: 300px !important; font-size: 240px !important; transform: scaleY(2.3) !important; }
+  #scene-05 img:nth-of-type(1) { left: 184px !important; top: 480px !important; width: 412px !important; }
+  #scene-05 img:nth-of-type(2) { left: 130px !important; top: 1110px !important; width: 200px !important; }
+  #scene-05 img:nth-of-type(3) { left: 450px !important; top: 1110px !important; width: 200px !important; }
+  #scene-05 img:nth-of-type(4) { left: 0px !important; top: 1080px !important; width: 210px !important; }
+  #scene-05 img:nth-of-type(5) { left: 570px !important; top: 1080px !important; width: 210px !important; }
+  #scene-05 img:nth-of-type(6) { left: 110px !important; top: 1160px !important; width: 250px !important; }
+  #scene-05 img:nth-of-type(7) { left: 420px !important; top: 1160px !important; width: 250px !important; }
+  #scene-05 img:nth-of-type(8) { left: -240px !important; top: 1180px !important; width: 440px !important; }
+  #scene-05 img:nth-of-type(9) { left: 580px !important; top: 1180px !important; width: 440px !important; }
+  #scene-05 .scene-caption:last-of-type { top: 96px !important; }
+  #scene-06 .poster-word { left: 34px !important; top: 170px !important; font-size: 306px !important; }
+  #scene-06 img:nth-of-type(1) { left: -190px !important; top: 690px !important; width: 1130px !important; }
+  #scene-06 img:nth-of-type(2) { left: 430px !important; top: 790px !important; width: 140px !important; }
+  #scene-06 img:nth-of-type(3) { left: 250px !important; top: 860px !important; width: 170px !important; }
+  #scene-06 img:nth-of-type(4) { left: 520px !important; top: 930px !important; width: 220px !important; }
+  #scene-06 img:nth-of-type(5) { left: 130px !important; top: 980px !important; width: 240px !important; }
+  #scene-06 img:nth-of-type(6) { left: 350px !important; top: 1040px !important; width: 310px !important; }
+  #scene-06 img:nth-of-type(7) { left: 10px !important; top: 1140px !important; width: 350px !important; }
+  #scene-06 img:nth-of-type(8) { left: 480px !important; top: 1220px !important; width: 440px !important; }
+  #scene-06 .scene-canvas > div:nth-of-type(1) { display: none !important; }
+  #scene-07 h2.poster-word { left: 36px !important; top: 170px !important; font-size: 296px !important; }
+  #scene-07 h2 ~ div.poster-word:nth-of-type(4) { left: 52px !important; top: 170px !important; font-size: 296px !important; }
+  #scene-07 h2 ~ div.poster-word:nth-of-type(5) { left: 36px !important; top: 170px !important; font-size: 296px !important; }
+  #scene-07 h2 ~ div.poster-word:nth-of-type(6) { left: 22px !important; top: 170px !important; font-size: 296px !important; }
+  #scene-07 .scene-canvas > div:not(.poster-word) { display: none !important; }
+  #scene-07 img:nth-of-type(1) { left: -160px !important; top: 1230px !important; width: 640px !important; }
+  #scene-07 img:nth-of-type(2) { left: 30px !important; top: 890px !important; width: 700px !important; }
+  #scene-08 h2 span:nth-of-type(1) { left: 78px !important; top: 240px !important; font-size: 370px !important; }
+  #scene-08 h2 span:nth-of-type(2) { left: 260px !important; top: 218px !important; font-size: 370px !important; }
+  #scene-08 h2 span:nth-of-type(3) { left: 424px !important; top: 204px !important; font-size: 370px !important; }
+  #scene-08 h2 span:nth-of-type(4) { left: 30px !important; top: 700px !important; font-size: 244px !important; }
+  #scene-08 img:nth-of-type(1) { left: -20px !important; top: 960px !important; width: 1300px !important; }
+  #scene-08 .scene-draft { display: none !important; }
+  #scene-09 .poster-word { left: 30px !important; top: 160px !important; font-size: 280px !important; transform: scaleY(1.5) !important; }
+  #scene-09 img:nth-of-type(1) { left: -800px !important; top: 640px !important; width: 2300px !important; }
+  #scene-09 img:nth-of-type(2) { left: 150px !important; top: 680px !important; width: 560px !important; }
+  #scene-09 p:nth-of-type(2) { left: 40px !important; top: 1040px !important; font-size: 360px !important; }
+  #scene-10 .poster-word { left: 30px !important; top: 160px !important; font-size: 262px !important; transform: scaleY(1.28) !important; }
+  #scene-10 img:nth-of-type(1) { left: 180px !important; top: 830px !important; width: 390px !important; }
+  #scene-10 img:nth-of-type(2) { left: 287px !important; top: 940px !important; width: 187px !important; }
+  #scene-10 img:nth-of-type(3) { left: 180px !important; top: 830px !important; width: 390px !important; }
+  #scene-10 .scene-draft { display: none !important; }
+  #scene-10 .scene-canvas > div:nth-of-type(2) { left: 35px !important; height: 1400px !important; }
+  #scene-11 .scene-canvas > div { width: 780px !important; height: 800px !important; }
+  #scene-11 .scene-draft { display: none !important; }
+  #scene-11 h2 span:nth-of-type(1) { left: 36px !important; top: 110px !important; font-size: 330px !important; }
+  #scene-11 h2 span:nth-of-type(2) { left: 60px !important; top: 960px !important; font-size: 340px !important; }
+  #scene-11 img:nth-of-type(1) { left: 540px !important; top: 60px !important; width: 420px !important; }
+  #scene-11 img:nth-of-type(2) { left: 120px !important; top: 390px !important; width: 540px !important; }
+  #scene-11 img:nth-of-type(3) { left: 185px !important; top: 544px !important; width: 410px !important; }
+  #scene-11 img:nth-of-type(4) { left: 600px !important; top: 850px !important; width: 140px !important; }
+  #scene-11 img:nth-of-type(5) { left: 40px !important; top: 860px !important; width: 150px !important; }
+  #scene-11 img:nth-of-type(6) { left: -140px !important; top: 1180px !important; width: 300px !important; }
+  #scene-11 .scene-caption { color: var(--ink) !important; }
+  #scene-11 .scene-link { left: 40px !important; top: 1290px !important; height: 80px !important; padding: 0 44px !important; font-size: 36px !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {

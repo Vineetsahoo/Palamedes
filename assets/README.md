@@ -16,6 +16,7 @@ Everything drawn for Palamedes: each object, each background, each headline, the
 | [`scenes/html/`](scenes/html) | The same scenes as web pages. Open one in a browser. Every layer is a separate element, ready to animate. |
 | [`previews/`](previews) | Smaller pictures used in the documents, and the catalogue sheets below |
 | [`canvas/`](canvas) | Copy of the design canvas |
+| [`web/`](web) | Smaller copies of the objects for the public website, made by `source/web_images.py` |
 | [`fonts/`](fonts) | Anton, STIX Two Text and Grenze Gotisch, each with its licence |
 | [`source/`](source) | The Python scripts that draw everything |
 | [`film/`](film), [`first-draft/`](first-draft) | Earlier directions, kept for reference. Not the current look. |

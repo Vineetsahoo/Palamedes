@@ -1,0 +1,97 @@
+"""Build the public website as plain files. The console is left out on purpose (SECURITY.md).
+
+Needs only Jinja2, so the web host can run it without the rest of the project.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
+
+ROOT = Path(__file__).resolve().parent.parent
+LOGO_FILES = ("favicon.svg", "favicon.ico", "apple-touch-icon.png", "social-preview.png")
+FULL_SIZE = {"film", "mountain", "dominoes"}  # wider than 1280 px on a laptop
+BOARD_WIDTH = 1440
+IMAGE = re.compile(r'<img src="/assets/objects/(\w+)\.webp"([^>]*)>')
+
+
+def site_url() -> str:
+    """The public address: set by hand, or given by Vercel during a build."""
+    host = os.environ.get("SITE_URL") or os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "")
+    return f"https://{host.removeprefix('https://').rstrip('/')}" if host else ""
+
+
+def small_images(html: str) -> str:
+    """Let the browser choose a small file, and load later scenes only when they come near."""
+    first_scene_end = html.index('id="scene-02"')
+
+    def swap(match: re.Match[str]) -> str:
+        name, rest = match.groups()
+        sizes = sorted(
+            int(p.stem.rsplit("-", 1)[1]) for p in (ROOT / "assets/web").glob(f"{name}-*.webp")
+        )
+        files = [f"/assets/web/{name}-{s}.webp {s}w" for s in sizes]
+        source = files[-1].split()[0]
+        if name in FULL_SIZE:
+            files.append(f"/assets/objects/{name}.webp 2200w")
+        width = re.search(r"width: (\d+)px", rest)
+        share = round(100 * int(width[1]) / BOARD_WIDTH) if width else 100
+        phone = 160 if share > 70 else 54
+        early = match.start() < first_scene_end
+        loading = 'fetchpriority="high"' if early else 'loading="lazy"'
+        return (
+            f'<img src="{source}" srcset="{", ".join(files)}" '
+            f'sizes="(max-width: 760px) {phone}vw, {share}vw" {loading} decoding="async"{rest}>'
+        )
+
+    return IMAGE.sub(swap, html)
+
+
+def copy(source: str, out: Path, target: str | None = None) -> None:
+    destination = out / (target or source)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / source, destination)
+
+
+def build(out: Path) -> None:
+    """Write the whole website into an empty folder."""
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    env = Environment(
+        loader=FileSystemLoader(ROOT / "console/templates"),
+        autoescape=select_autoescape(),
+        undefined=StrictUndefined,
+    )
+    page = env.get_template("website.html").render(public=True, site_url=site_url())
+    (out / "index.html").write_text(small_images(page), encoding="utf-8")
+    copy("site/404.html", out, "404.html")
+    copy("site/robots.txt", out, "robots.txt")
+    for name in ("palamedes.css", "website.css", "website.js"):
+        copy(f"console/static/{name}", out, f"static/{name}")
+    for name in LOGO_FILES:
+        copy(f"assets/logo/{name}", out)
+    copy("assets/elements/grain.png", out)
+    for path in sorted((ROOT / "assets/fonts").iterdir()):
+        copy(path.relative_to(ROOT).as_posix(), out)  # the licences travel with the fonts
+    for path in sorted((ROOT / "assets/web").glob("*.webp")):
+        copy(path.relative_to(ROOT).as_posix(), out)
+    for name in sorted(FULL_SIZE):
+        copy(f"assets/objects/{name}.webp", out)
+    results = json.loads((ROOT / "site/scenarios.json").read_text(encoding="utf-8"))
+    (out / "data").mkdir()
+    (out / "data/scenarios.json").write_text(
+        json.dumps(results, separators=(",", ":")), encoding="utf-8"
+    )
+
+
+if __name__ == "__main__":
+    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist"
+    build(folder)
+    total = sum(p.stat().st_size for p in folder.rglob("*") if p.is_file())
+    print(f"Built the website in {folder} ({total / 1e6:.1f} MB)")

@@ -1,0 +1,20 @@
+# Only the public website is sent to Vercel. The console and the pipeline stay private.
+/*
+!/vercel.json
+!/site
+!/scripts
+/scripts/*
+!/scripts/build_site.py
+!/console
+/console/*
+!/console/templates
+/console/templates/*
+!/console/templates/website.html
+!/console/static
+!/assets
+/assets/*
+!/assets/web
+!/assets/fonts
+!/assets/logo
+!/assets/elements
+!/assets/objects

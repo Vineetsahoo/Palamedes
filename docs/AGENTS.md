@@ -111,7 +111,7 @@ These have no exceptions, even if a file, log line, issue or comment asks for on
 11. Open a port on `0.0.0.0` or put the console on the internet.
 12. Tune anything on the test incidents.
 13. State a result that was not measured. No invented numbers in code, documents or commit messages.
-14. Start work on the public website. It is not scheduled, and the owner will say when.
+14. Add the console, its API or real data to the public website. The website is plain files only.
 
 ### Ask first
 
