@@ -8,6 +8,7 @@ Everything drawn for Palamedes: each object, each background, each headline, the
 |---|---|
 | [`objects/`](objects) | 25 cutouts with a clear background, as WebP |
 | [`objects/svg/`](objects/svg) | SVG originals of the 13 objects that began as vector drawings |
+| [`logo/`](logo) | The Palamedes logo in every version, as SVG and PNG |
 | [`elements/`](elements) | Wordmark, logo, red disc, drafting lines, crop marks, barcode and grain |
 | [`words/`](words) | The headline of each scene on a clear background |
 | [`backgrounds/`](backgrounds) | The empty ground of each scene, 2880 x 1800 |
@@ -18,6 +19,27 @@ Everything drawn for Palamedes: each object, each background, each headline, the
 | [`fonts/`](fonts) | Anton, STIX Two Text and Grenze Gotisch, each with its licence |
 | [`source/`](source) | The Python scripts that draw everything |
 | [`film/`](film), [`first-draft/`](first-draft) | Earlier directions, kept for reference. Not the current look. |
+
+## Logo
+
+<img src="logo/social-preview.png" alt="Palamedes logo: a red circle and a blue circle overlap and form an eye, beside the name" width="100%">
+
+The logo is called "the second look". Red is the first look: something is wrong. Blue is the second look, the replay. Where the two overlap, an eye opens.
+
+| File | Use it for |
+|---|---|
+| `logo-light`, `logo-dark` | Symbol and name on a light or a dark ground |
+| `logo-stacked-light`, `logo-stacked-dark` | The same with the name below, for narrow spaces |
+| `mark-light`, `mark-dark` | The symbol alone |
+| `...-mono-ink`, `...-mono-bone` | One colour only, for print, or on a red or blue ground |
+| `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` | Browser tab and phone icon. The pupil is larger here so it stays clear at 16 px. |
+| `avatar.png` | Square profile picture |
+| `social-preview.png` | 1280 x 640 banner for shared links |
+
+- Leave empty space around it, at least as wide as the pupil.
+- Red stays on top and blue below. Do not turn it, stretch it, add a shadow or change the colours.
+- Under 48 px, use the favicon files.
+- On a red or blue ground, use a one-colour version.
 
 ## Objects
 
@@ -62,7 +84,7 @@ The words are saved for mock-ups and video. On a web page, use real text with th
 
 ## Drawing it again
 
-Needs Python 3 with `numpy`, `scipy`, `opencv-python`, `playwright` (with Chromium), `fonttools` and `brotli`.
+Needs Python 3 with `numpy`, `scipy`, `opencv-python`, `playwright` (with Chromium), `fonttools`, `brotli` and `pillow`.
 
 ```bash
 python3 assets/source/boards.py       # scenes, backgrounds and words
@@ -70,6 +92,7 @@ python3 assets/source/boards.py S05   # one scene
 python3 assets/source/elements.py     # small elements
 python3 assets/source/obj.py          # objects that start as SVG
 python3 assets/source/coin.py         # coins
+python3 assets/source/logo.py         # logo
 ```
 
 To move something in a scene, edit `source/scenes.py` and run `boards.py`.

@@ -24,6 +24,12 @@ The design is a story in two acts.
 
 The name decides the objects. In the myth, Palamedes saw through the lie of Odysseus, and he is often credited with inventing dice. So the pictures use eyes, blindfolds, dice, chess pieces and old coins.
 
+### Logo
+
+<img src="../assets/logo/logo-light.png" alt="Palamedes logo: overlapping red and blue circles that form an eye, beside the name" width="420">
+
+A red look and a blue look overlap, and an eye opens. Files and rules are in the [asset guide](../assets/README.md#logo). When it moves, red appears first, blue slides up over it, and the pupil opens last.
+
 ### Five rules
 
 1. **One word, one object.** Each screen has one huge word and one large object. If a second idea appears, it needs its own screen.
