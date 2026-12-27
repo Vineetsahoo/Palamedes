@@ -98,6 +98,8 @@ make gate INCIDENT=sample-m1-seed7
 
 ## The public website
 
+**Live: [palamedes-gules.vercel.app](https://palamedes-gules.vercel.app)**
+
 The website is published on Vercel as plain files. The console is not part of it, because it has no login.
 
 ```sh

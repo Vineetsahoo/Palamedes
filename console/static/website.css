@@ -184,6 +184,7 @@ html {
   z-index: 50;
   display: flex;
   overflow-x: auto;
+  scrollbar-width: none;
   background: var(--ink);
   color: var(--bone);
   border-top: 2px solid var(--bone);

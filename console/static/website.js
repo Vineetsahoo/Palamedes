@@ -22,31 +22,41 @@
   fitArtboards();
   window.addEventListener("resize", fitArtboards);
 
-  // IntersectionObserver for active scene & bottom rail highlight
-  const observer = new IntersectionObserver(
+  // Play a scene's movement once enough of it is on the screen
+  const player = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-active");
-          const id = entry.target.getAttribute("id");
-          for (const link of railLinks) {
-            if (link.getAttribute("href") === `#${id}`) {
-              link.setAttribute("aria-current", "true");
-              const rail = link.parentElement;
-              rail.scrollTo({ left: link.offsetLeft - (rail.clientWidth - link.offsetWidth) / 2 });
-            } else {
-              link.removeAttribute("aria-current");
-            }
-          }
-        }
+        if (entry.isIntersecting) entry.target.classList.add("is-active");
       }
     },
     { threshold: 0.38 }
   );
 
-  for (const st of stages) observer.observe(st);
+  // Mark the scene that crosses the middle of the screen in the bottom rail
+  const marker = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        for (const link of railLinks) {
+          if (link.getAttribute("href") !== `#${entry.target.id}`) {
+            link.removeAttribute("aria-current");
+            continue;
+          }
+          link.setAttribute("aria-current", "true");
+          const rail = link.parentElement;
+          rail.scrollTo({ left: link.offsetLeft - (rail.clientWidth - link.offsetWidth) / 2 });
+        }
+      }
+    },
+    { rootMargin: "-50% 0px -50% 0px" }
+  );
+
+  for (const st of stages) {
+    player.observe(st);
+    marker.observe(st);
+  }
   const labEl = document.getElementById("wireframe");
-  if (labEl) observer.observe(labEl);
+  if (labEl) marker.observe(labEl);
 
   // Scroll-velocity & multi-layer parallax ticker (0.2, 0.4, 0.6, 1.0, 1.6)
   if (!reducedMotion) {
