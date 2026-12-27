@@ -3,7 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Palamedes — Look twice at fraud alert spikes</title>
+  <title>Palamedes: look twice at fraud alert spikes</title>
+  <meta name="description" content="Palamedes finds out why fraud alerts suddenly jump: attack, sales rush, broken data or bad release. Then it proposes a fix and proves it by replaying the incident.">
+  <meta name="theme-color" content="#EFE6DA">
+  <link rel="icon" href="/assets/logo/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/logo/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="apple-touch-icon" href="/assets/logo/apple-touch-icon.png">
+  {% if public and site_url %}
+  <link rel="canonical" href="{{ site_url }}/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="{{ site_url }}/">
+  <meta property="og:title" content="Palamedes: look twice at fraud alert spikes">
+  <meta property="og:description" content="Attack, sales rush, broken data or bad release? Palamedes finds the cause and proves the fix.">
+  <meta property="og:image" content="{{ site_url }}/assets/logo/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Palamedes logo: a red and a blue circle overlap and form an eye">
+  <meta name="twitter:card" content="summary_large_image">
+  {% endif %}
   <link rel="stylesheet" href="/static/palamedes.css">
   <link rel="stylesheet" href="/static/website.css">
 </head>
@@ -18,7 +35,7 @@
       <svg aria-hidden="true" class="scene-draft l1" viewBox="0 0 1440 900" style="opacity: 0.34;">
         <path d="M388 430a372 372 0 1 0 744 0a372 372 0 1 0 -744 0M340 430a420 420 0 1 0 840 0a420 420 0 1 0 -840 0M0 430H1440M760 0V900M1070 716V690h26M1374 690h26v26M1400 784v26h-26M1096 810h-26v-26" stroke="#0E0C0C" stroke-width="1.5" fill="none"/>
       </svg>
-      <h1 class="poster-word l3" style="left: 34px; top: 92px; font-size: 319px; color: #0E0C0C; transform: scaleY(1.5);">Palamedes</h1>
+      <h1 aria-label="Palamedes" class="poster-word l3" style="left: 34px; top: 92px; font-size: 319px; color: #0E0C0C; transform: scaleY(1.5);">Pala<br class="phone-break">medes</h1>
       <img src="/assets/objects/ribbon.webp" alt="" class="l4 cloth-ripple" style="position: absolute; left: 888px; top: 326px; width: 760px; height: auto;">
       <img src="/assets/objects/head.webp" alt="A head wrapped in cloth strips, blindfolded in red" class="l4 cut-shadow" style="position: absolute; left: 440px; top: 150px; width: 640px; height: auto;">
       <img src="/assets/objects/blind.webp" alt="" class="l4" style="position: absolute; left: 592px; top: 338px; width: 334px; height: auto;">
@@ -26,7 +43,6 @@
       <p class="scene-caption" style="left: 48px; top: 640px; width: 360px; font-size: 46px; color: #0E0C0C;">Your fraud alerts are blindfolded.</p>
       <p class="scene-caption" style="left: 1096px; top: 716px; width: 280px; font-size: 26px; color: #0E0C0C;">They count the spike. They cannot see the cause.</p>
     </div>
-    <span class="scene-badge" style="color: #0E0C0C;">01 / 11 · Act One</span>
   </section>
 
   <!-- Scene 2: Money never stops -->
@@ -38,15 +54,14 @@
       </svg>
       <img src="/assets/objects/coinB.webp" alt="" class="l2 coin-spin" data-rot="20" data-sx="0.6" style="position: absolute; left: 1330px; top: -40px; width: 120px; filter: blur(5px) brightness(.92);">
       <img src="/assets/objects/coinA.webp" alt="" class="l2 coin-spin" data-rot="-30" data-sx="0.7" style="position: absolute; left: 930px; top: 40px; width: 110px; filter: blur(3px) brightness(.92);">
-      <h2 class="poster-word l3" style="left: 40px; top: 112px; font-size: 222px; line-height: 1.02; color: #0E0C0C; transform: scaleY(1.04);">Money<br>never<br>stops</h2>
+      <h2 class="poster-word l3" style="left: 40px; top: 92px; font-size: 222px; line-height: 1.02; color: #0E0C0C; transform: scaleY(1.04);">Money<br>never<br>stops</h2>
       <img src="/assets/objects/coinB.webp" alt="" class="l4 coin-spin cut-shadow" data-rot="-22" data-sx="0.72" data-blurrable="1" style="position: absolute; left: 620px; top: 560px; width: 300px;">
       <img src="/assets/objects/coinA.webp" alt="" class="l4 coin-spin cut-shadow" data-rot="-14" data-sx="0.94" data-blurrable="1" style="position: absolute; left: 700px; top: 170px; width: 360px;">
       <img src="/assets/objects/coinB.webp" alt="" class="l4 coin-spin cut-shadow" data-rot="34" data-sx="0.55" style="position: absolute; left: 1120px; top: 130px; width: 230px;">
       <img src="/assets/objects/coinA.webp" alt="" class="l4 coin-spin cut-shadow" data-rot="26" data-sx="0.8" style="position: absolute; left: 1080px; top: 380px; width: 250px;">
       <img src="/assets/objects/coinA.webp" alt="" class="l5 coin-spin" data-rot="18" data-sx="0.92" style="position: absolute; left: 1010px; top: 640px; width: 560px; filter: blur(10px) brightness(.92);">
-      <p class="scene-caption" style="left: 48px; top: 828px; width: 560px; font-size: 32px; color: #EFE6DA;">Every payment is read as it passes.</p>
+      <p class="scene-caption" style="left: 48px; top: 806px; width: 560px; font-size: 32px; color: #EFE6DA;">Every payment is read as it passes.</p>
     </div>
-    <span class="scene-badge" style="color: #EFE6DA;">02 / 11 · Scroll drives coin spin</span>
   </section>
 
   <!-- Scene 3: The spike -->
@@ -63,7 +78,6 @@
       <div class="l4" style="position: absolute; left: 1009px; top: 96px; width: 5px; height: 150px; background: #0E0C0C; transform: rotate(2deg);"></div>
       <p class="scene-caption" style="left: 48px; top: 46px; width: 400px; font-size: 36px; color: #0E0C0C;">At 10:18, alerts jump to five times normal.</p>
     </div>
-    <span class="scene-badge" style="color: #0E0C0C;">03 / 11 · The Spike</span>
   </section>
 
   <!-- Scene 4: Stop the clock -->
@@ -79,7 +93,6 @@
       <div style="position: absolute; left: 1082px; top: 440px; width: 30px; height: 30px; background: #C8151C; border-radius: 50%;"></div>
       <p class="scene-caption" style="left: 48px; top: 804px; width: 400px; font-size: 44px; color: #EFE6DA;">What moved first?</p>
     </div>
-    <span class="scene-badge" style="color: #EFE6DA;">04 / 11 · Frozen at 10:14</span>
   </section>
 
   <!-- Scene 5: Attack -->
@@ -102,7 +115,6 @@
       <p class="scene-caption" style="left: 48px; top: 44px; width: 320px; font-size: 34px; color: #0E0C0C;">Hundreds of accounts, one target.</p>
       <p class="scene-caption" style="left: 1150px; top: 44px; width: 240px; font-size: 34px; color: #0E0C0C;">Call the fraud team.</p>
     </div>
-    <span class="scene-badge" style="color: #0E0C0C;">05 / 11 · Cause 1: Attack</span>
   </section>
 
   <!-- Scene 6: Sales rush -->
@@ -118,9 +130,8 @@
       <img src="/assets/objects/box1.webp" alt="" class="l4 parcel-tumble cut-shadow" data-rot="-9" style="position: absolute; left: 560px; top: 610px; width: 400px;">
       <img src="/assets/objects/box2.webp" alt="" class="l5" style="position: absolute; left: 1130px; top: 640px; width: 520px; transform: rotate(12deg); filter: blur(9px) brightness(.92);">
       <h2 class="poster-word l3" style="left: 40px; top: 170px; font-size: 290px; line-height: 1.02; color: #EFE6DA;">Sales<br>rush</h2>
-      <p class="scene-caption" style="left: 48px; top: 786px; width: 400px; font-size: 30px; color: #EFE6DA;">More of everything, in the usual shape. Block nobody.</p>
+      <p class="scene-caption" style="left: 48px; top: 772px; width: 400px; font-size: 30px; color: #EFE6DA;">More of everything, in the usual shape. Block nobody.</p>
     </div>
-    <span class="scene-badge" style="color: #EFE6DA;">06 / 11 · Cause 2: Sales Rush</span>
   </section>
 
   <!-- Scene 7: Data fault -->
@@ -135,9 +146,8 @@
       <div aria-hidden="true" class="poster-word l3" style="left: 30px; top: 130px; font-size: 276px; color: #0E0C0C; transform: scaleY(1.16); clip-path: inset(80% -20% 0% -20%);">DATA<br>FAULT</div>
       <img src="/assets/objects/plug.webp" alt="" class="l4" style="position: absolute; left: -120px; top: 590px; width: 700px; transform: rotate(4deg); filter: drop-shadow(14px 22px 12px rgba(0,0,0,.4));">
       <img src="/assets/objects/tv.webp" alt="An old television showing a broken picture of an eye" class="l4 cut-shadow" style="position: absolute; left: 650px; top: 80px; width: 800px; transform: rotate(7deg);">
-      <p class="scene-caption" style="left: 930px; top: 804px; width: 470px; font-size: 32px; color: #EFE6DA;">The data broke before the model could see it.</p>
+      <p class="scene-caption" style="left: 930px; top: 768px; width: 470px; font-size: 32px; color: #EFE6DA;">The data broke before the model could see it.</p>
     </div>
-    <span class="scene-badge" style="color: #EFE6DA;">07 / 11 · Cause 3: Pipeline Fault</span>
   </section>
 
   <!-- Scene 8: Bad release -->
@@ -155,7 +165,6 @@
       <img src="/assets/objects/dominoes.webp" alt="A row of dominoes falling, the first one red" class="l4" style="position: absolute; left: -30px; top: 440px; width: 1500px;">
       <p class="scene-caption" style="left: 48px; top: 424px; width: 350px; font-size: 34px; color: #0E0C0C;">One change went live. Everything after it fell.</p>
     </div>
-    <span class="scene-badge" style="color: #0E0C0C;">08 / 11 · Cause 4: Bad Release</span>
   </section>
 
   <!-- ACT TWO: BLUE — LOOK AGAIN -->
@@ -171,7 +180,6 @@
       <p style="position: absolute; left: 36px; top: 520px; margin: 0; font-family: var(--twice); font-weight: 800; font-size: 330px; line-height: 1; letter-spacing: -0.03em; color: #EFE6DA; filter: drop-shadow(10px 16px 10px rgba(0,0,0,.45));">again</p>
       <p class="scene-caption" style="left: 1070px; top: 48px; width: 330px; font-size: 34px; color: #EFE6DA;">Same hour, same payments, with the fix in place.</p>
     </div>
-    <span class="scene-badge" style="color: #EFE6DA;">09 / 11 · Act Two: The Replay Gate</span>
   </section>
 
   <!-- Scene 10: Still caught -->
@@ -189,7 +197,6 @@
       </svg>
       <p class="scene-caption" style="left: 640px; top: 150px; width: 220px; font-size: 32px; color: #EFE6DA;">The false alerts are gone. The attacker is not.</p>
     </div>
-    <span class="scene-badge" style="color: #EFE6DA;">10 / 11 · Safety Invariant G9</span>
   </section>
 
   <!-- Scene 11: Look twice -->
@@ -211,23 +218,23 @@
       <img src="/assets/objects/die.webp" alt="" class="l4 cut-shadow" style="position: absolute; left: 60px; top: 560px; width: 170px; transform: rotate(-18deg);">
       <img src="/assets/objects/die.webp" alt="" class="l5" style="position: absolute; left: -120px; top: 720px; width: 330px; transform: rotate(14deg); filter: blur(9px) brightness(.92);">
       <p class="scene-caption" style="left: 1040px; top: 450px; width: 350px; font-size: 32px; color: #EFE6DA;">Named after the Greek who saw through a lie.</p>
-      <a href="/incidents" class="btn btn-main" style="position: absolute; left: 250px; top: 800px; height: 56px; padding: 0 28px; font-size: 24px;">Open the console</a>
+      <a href="{{ '#wireframe' if public else '/incidents' }}" class="btn btn-main scene-link" style="position: absolute; left: 250px; top: 800px; height: 56px; padding: 0 28px; font-size: 24px;">{{ 'See how it works' if public else 'Open the console' }}</a>
     </div>
-    <span class="scene-badge" style="color: #EFE6DA;">11 / 11 · Look Twice</span>
   </section>
 
   <!-- INTERACTIVE ARCHITECTURE WIREFRAME, HYPERFRAME TIMELINE & LIVE SIMULATOR -->
   <section id="wireframe" class="lab-section" aria-label="Interactive architecture wireframe and simulator">
     <h2 class="loud" style="margin: 0; font-size: clamp(2.8rem, 6vw, 4.8rem); line-height: 0.96;">Inside the pipeline</h2>
     <p style="margin: 12px 0 0; max-width: 66ch; color: var(--ink-soft);">
-      Explore the live architecture wireframe, scrub through the 13 hyperframes of an incident, or inject a synthetic scenario below to watch Palamedes diagnose and gate a repair.
+      {% if public %}Look inside each part, step through one example incident, or pick a scenario and see what Palamedes decides. Everything here uses synthetic data.
+      {% else %}Explore the live architecture wireframe, scrub through the 13 hyperframes of an incident, or inject a synthetic scenario below to watch Palamedes diagnose and gate a repair.{% endif %}
     </p>
 
     <!-- 1. Clickable Architecture Wireframe -->
     <div style="margin-top: 32px; border-top: var(--line-strong); padding-top: 24px;">
       <h3 style="margin: 0; font-size: 1.4rem;">1. Architecture wireframe</h3>
       <div class="wireframe-grid" role="group" aria-label="Pipeline components">
-        <button type="button" class="wf-node" aria-pressed="true" data-name="Replayer + Injector" data-role="Streams synthetic HI-Small payments in time order at 60x speed. Injector logs stay isolated from Filebeat." data-health="1,400 events/sec" data-fail="Stream stops; resumes from last Kafka offset.">
+        <button type="button" class="wf-node" aria-pressed="true" data-name="Replayer + Injector" data-role="Streams synthetic HI-Small payments in time order at 60x speed. Injector logs stay isolated from Filebeat." data-health="Events per second" data-fail="Stream stops; resumes from last Kafka offset.">
           <strong style="display: block;">01. Replayer + Injector</strong>
           <span style="font-size: 0.92rem;">-> topic tx.raw</span>
         </button>
@@ -262,7 +269,7 @@
       </div>
       <div aria-live="polite" style="margin-top: 16px; padding: 18px 22px; border: var(--line); background: var(--bone); display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
         <div><strong id="wf-detail-title">Replayer + Injector</strong><p id="wf-detail-role" style="margin: 6px 0 0; font-size: 1rem;">Streams synthetic HI-Small payments in time order at 60x speed. Injector logs stay isolated from Filebeat.</p></div>
-        <div><p id="wf-detail-health" style="margin: 0; font-size: 1rem;">Health signal: 1,400 events/sec</p></div>
+        <div><p id="wf-detail-health" style="margin: 0; font-size: 1rem;">Health signal: Events per second</p></div>
         <div><p id="wf-detail-fail" style="margin: 0; font-size: 1rem; color: var(--ink-soft);">If it fails: Stream stops; resumes from last Kafka offset.</p></div>
       </div>
     </div>
@@ -304,8 +311,8 @@
 
     <!-- 3. Live Interactive Incident & Replay Gate Simulator -->
     <div style="margin-top: 40px; border-top: var(--line-strong); padding-top: 24px;">
-      <h3 style="margin: 0; font-size: 1.4rem;">3. Interactive incident simulator</h3>
-      <form id="lab-sim-form" style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
+      <h3 style="margin: 0; font-size: 1.4rem;">3. {{ "Try a scenario" if public else "Interactive incident simulator" }}</h3>
+      <form id="lab-sim-form"{% if public %} data-results="/data/scenarios.json"{% endif %} style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
         <select id="lab-type" aria-label="Incident recipe" style="min-height: 44px; padding: 0 12px; border: var(--line-strong); background: var(--bone); font-family: var(--quiet); font-size: 1rem;">
           <optgroup label="Mixed scenarios">
             <option value="M1">M1 · Renamed field during attack</option>
@@ -345,6 +352,9 @@
           <option value="medium" selected>Medium</option>
           <option value="hard">Hard</option>
         </select>
+        {% if public %}
+        <button type="submit" class="btn btn-main">Show the verdict</button>
+        {% else %}
         <input id="lab-seed" type="number" value="7" min="1" max="99999" aria-label="Seed" style="min-height: 44px; width: 88px; padding: 0 10px; border: var(--line-strong); background: var(--bone); font-family: var(--quiet); font-size: 1rem;">
         <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 1rem;">
           <input id="lab-es" type="checkbox"> Stop Elasticsearch
@@ -352,12 +362,20 @@
         <button type="submit" class="btn btn-main">Run live diagnosis</button>
         <a href="/incidents/inc-m1-seed7" class="btn">Inspect M1 sample</a>
         <a href="/incidents/inc-m1-seed7/repair" class="btn btn-replay">Open Replay Gate</a>
+        {% endif %}
       </form>
       <div id="lab-sim-result" aria-live="polite" style="margin-top: 16px; padding: 18px 20px; border: var(--line); min-height: 76px;">
-        Choose an incident recipe above and click <strong>Run live diagnosis</strong>, or jump directly into the Console.
+        {% if public %}Choose a scenario and press <strong>Show the verdict</strong>. The answers were recorded from the project's simulator.
+        {% else %}Choose an incident recipe above and click <strong>Run live diagnosis</strong>, or jump directly into the Console.{% endif %}
       </div>
     </div>
   </section>
+  {% if public %}
+  <footer class="site-foot">
+    <p>Palamedes is a research project built only on public synthetic payment data (<a href="https://arxiv.org/abs/2306.16424">IBM AMLworld</a>). It is not a compliance product and must not be used for decisions about real customers.</p>
+    <p>Designed and built by Vineet Sahoo.</p>
+  </footer>
+  {% endif %}
 </div>
 
 <nav class="scene-rail" aria-label="Story scenes">

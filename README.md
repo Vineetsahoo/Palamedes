@@ -96,6 +96,19 @@ make inject TYPE=M1 LEVEL=medium SEED=7
 make gate INCIDENT=sample-m1-seed7
 ```
 
+## The public website
+
+**Live: [palamedes-gules.vercel.app](https://palamedes-gules.vercel.app)**
+
+The website is published on Vercel as plain files. The console is not part of it, because it has no login.
+
+```sh
+make site-data    # record the simulator answers again, after a change to the rules
+make site         # build the website into dist/
+```
+
+Vercel runs the same build on every push to `main`. [`vercel.json`](vercel.json) holds its settings and security headers.
+
 ## Settings
 
 Local secrets live in `.env` (git-ignored). Commit only [`.env.example`](.env.example).

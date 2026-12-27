@@ -68,7 +68,7 @@ Anything that crosses from left to right is checked as untrusted input.
 ### Network
 
 1. Bind every port to `127.0.0.1`, including PostgreSQL, Kafka, Elasticsearch, Kibana and the console.
-2. The console has no login in version 1. Do not put it on the internet or behind a tunnel.
+2. The console has no login in version 1. Do not put it on the internet or behind a tunnel. The public website is a separate build of plain files without it (`scripts/build_site.py`, `tests/unit/test_public_site.py`).
 3. Containers run as a non-root user without Linux privileges and with a read-only file system. The console is the one exception: it writes exported replay packs.
 4. The console answers only to `127.0.0.1` and `localhost`, refuses changes sent by other websites, and allows only its own scripts (`tests/unit/test_console_security.py`).
 5. Services switch to the `palamedes_app` database role when they connect, so they cannot read the `truth` schema or change tables.

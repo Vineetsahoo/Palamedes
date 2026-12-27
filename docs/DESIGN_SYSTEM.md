@@ -7,7 +7,7 @@
 | | Covers | Status |
 |---|---|---|
 | **Console** | Incidents, incident detail, system | Planned, task 10.1. Rules in [section 8](#8-console). |
-| **Website** | Eleven scenes moved by scrolling | Designed, not built. Scenes in [section 9](#9-website-scenes). Do not start until the owner says so. |
+| **Website** | Eleven scenes moved by scrolling | Built. `make site` writes the public version to `dist/`, and Vercel serves it. Scenes in [section 9](#9-website-scenes). |
 
 Every object, background and scene on this page is a file you can use. See the [asset guide](../assets/README.md).
 
@@ -280,7 +280,7 @@ The other pages use the same parts. The incident list is the evidence table with
 
 ## 9. Website scenes
 
-**Not scheduled.** Do not build this until the owner asks for it (F32).
+Built for F32. Wide screens use a 1440 x 900 artboard. Phones use a tall 780 x 1400 one, laid out again in `website.css`.
 
 ### Act one: something is wrong
 
