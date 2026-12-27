@@ -32,7 +32,7 @@
     { threshold: 0.38 }
   );
 
-  // Mark the scene that crosses the middle of the screen in the bottom rail
+  // Mark the scene that crosses a line just above the middle of the screen in the bottom rail
   const marker = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
@@ -48,7 +48,7 @@
         }
       }
     },
-    { rootMargin: "-50% 0px -50% 0px" }
+    { rootMargin: "-40% 0px -60% 0px" }
   );
 
   for (const st of stages) {
