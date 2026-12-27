@@ -14,12 +14,17 @@ spec:
       labels:
         app: palamedes-console
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
       containers:
         - name: console
-          image: ghcr.io/palamedes/console:1.0.0
+          image: ghcr.io/vineetsahoo/palamedes/console:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - containerPort: 8080
           resources:
@@ -30,6 +35,9 @@ spec:
             httpGet:
               path: /healthz
               port: 8080
+              httpHeaders: # the console refuses host names it does not know, such as the pod IP
+                - name: Host
+                  value: 127.0.0.1
             initialDelaySeconds: 5
             periodSeconds: 10
 ---

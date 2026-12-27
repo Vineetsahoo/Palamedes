@@ -27,7 +27,7 @@ def test_s1_fault_during_attack(page: Page, console_url: str, alerts: object) ->
     expect(page.get_by_test_id("possible-attack")).to_be_visible()
     expect(page.get_by_role("row", name=re.compile("Invalid payments"))).to_be_visible()
     expect(page.get_by_role("link", name="Open logs in Kibana")).to_have_attribute(
-        "href", re.compile("run_id=")
+        "href", re.compile("run_id%3A")
     )
 
     sent = alerts.for_incident(inc_id)  # type: ignore[attr-defined]
@@ -135,7 +135,9 @@ def test_s7_s8_missing_es_and_kibana_link(page: Page, console_url: str) -> None:
     expect(error_row).to_contain_text("Elasticsearch did not answer")
     kibana_href = page.get_by_role("link", name="Open logs in Kibana").get_attribute("href")
     assert kibana_href is not None
-    assert "run_id=" in kibana_href and "from=" in kibana_href and "to=" in kibana_href
+    # Kibana reads the time range from _g and the query from _a; it ignores other parameters
+    assert "_g=(time:(from:'2022-09-06T10:14:00Z',to:'2022-09-06T11:14:00Z'))" in kibana_href
+    assert "_a=(query:(language:kuery,query:'run_id%3A" in kibana_href
 
 
 def test_s9_s10_bad_release_and_system_silent_step(page: Page, console_url: str) -> None:

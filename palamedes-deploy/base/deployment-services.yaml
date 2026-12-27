@@ -14,12 +14,17 @@ spec:
       labels:
         app: palamedes-replayer
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
       containers:
         - name: replayer
-          image: ghcr.io/palamedes/replayer:1.0.0
+          image: ghcr.io/vineetsahoo/palamedes/replayer:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           resources:
             limits:
               memory: "256Mi"
@@ -41,12 +46,17 @@ spec:
       labels:
         app: palamedes-validator
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
       containers:
         - name: validator
-          image: ghcr.io/palamedes/validator:1.0.0
+          image: ghcr.io/vineetsahoo/palamedes/validator:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           resources:
             limits:
               memory: "256Mi"
@@ -68,12 +78,17 @@ spec:
       labels:
         app: palamedes-scorer
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
       containers:
         - name: scorer
-          image: ghcr.io/palamedes/scorer:1.0.0
+          image: ghcr.io/vineetsahoo/palamedes/scorer:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           resources:
             limits:
               memory: "512Mi"
@@ -100,12 +115,17 @@ spec:
       labels:
         app: palamedes-sink
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
       containers:
         - name: sink
-          image: ghcr.io/palamedes/sink:1.0.0
+          image: ghcr.io/vineetsahoo/palamedes/sink:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           resources:
             limits:
               memory: "256Mi"
@@ -127,12 +147,17 @@ spec:
       labels:
         app: palamedes-detector
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
       containers:
         - name: detector
-          image: ghcr.io/palamedes/detector:1.0.0
+          image: ghcr.io/vineetsahoo/palamedes/detector:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           resources:
             limits:
               memory: "256Mi"
@@ -154,12 +179,17 @@ spec:
       labels:
         app: palamedes-classifier
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
       containers:
         - name: classifier
-          image: ghcr.io/palamedes/classifier:1.0.0
+          image: ghcr.io/vineetsahoo/palamedes/classifier:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           resources:
             limits:
               memory: "256Mi"
@@ -181,12 +211,17 @@ spec:
       labels:
         app: palamedes-notifier
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
       containers:
         - name: notifier
-          image: ghcr.io/palamedes/notifier:1.0.0
+          image: ghcr.io/vineetsahoo/palamedes/notifier:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           resources:
             limits:
               memory: "256Mi"
@@ -208,12 +243,17 @@ spec:
       labels:
         app: palamedes-fixbot
     spec:
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
       containers:
         - name: fixbot
-          image: ghcr.io/palamedes/fixbot:1.0.0
+          image: ghcr.io/vineetsahoo/palamedes/fixbot:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           resources:
             limits:
               memory: "256Mi"

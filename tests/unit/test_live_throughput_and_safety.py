@@ -10,9 +10,8 @@ from typing import Any
 import psycopg
 import pytest
 
-import services.common.bus as bus
 from palamedes.schema import AdapterConfig
-from services.common import JsonLogger
+from services.common import JsonLogger, bus
 from services.sink.main import store_batch
 from services.validator.handler import ValidatorProcessor
 

@@ -69,7 +69,9 @@ Anything that crosses from left to right is checked as untrusted input.
 
 1. Bind every port to `127.0.0.1`, including PostgreSQL, Kafka, Elasticsearch, Kibana and the console.
 2. The console has no login in version 1. Do not put it on the internet or behind a tunnel.
-3. Containers run as a non-root user with a read-only file system where possible.
+3. Containers run as a non-root user without Linux privileges and with a read-only file system. The console is the one exception: it writes exported replay packs.
+4. The console answers only to `127.0.0.1` and `localhost`, refuses changes sent by other websites, and allows only its own scripts (`tests/unit/test_console_security.py`).
+5. Services switch to the `palamedes_app` database role when they connect, so they cannot read the `truth` schema or change tables.
 
 ### Untrusted text
 
@@ -128,7 +130,9 @@ Before making it public, scan the whole Git history for secrets. Deleting a file
 ## Check before every release
 
 - [x] The secret scan is clean, including history (`scripts/secret_scan.py` + `scripts/release_check.py`)
-- [ ] Dependencies have no known high or critical problems, or the exception is written down
+- [x] Dependencies have no known high or critical problems, or the exception is written down
+
+  Checked with `pip-audit` on 27 December 2026. One finding: `pillow` 13.0.0 (CVE-2026-137940), which has no fixed version yet. Only the optional `viz` group installs it, through `matplotlib`. The problem needs `ImageMath` and a crafted image; no Palamedes code uses `ImageMath` or opens images from other people. Check again before each release.
 - [x] Every action is pinned to a full commit hash (`scripts/release_check.py`)
 - [x] No service listens on `0.0.0.0` (`verify_localhost_bindings`)
 - [x] The database permission tests pass (`tests/db/test_migrations_and_roles.py`)

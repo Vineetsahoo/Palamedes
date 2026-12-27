@@ -9,7 +9,7 @@
       "index.lifecycle.rollover_alias": "palamedes-logs"
     },
     "mappings": {
-      "dynamic": "strict",
+      "dynamic": false,
       "properties": {
         "@timestamp": { "type": "date" },
         "ts": { "type": "date" },

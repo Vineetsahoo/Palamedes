@@ -121,7 +121,7 @@ class _LiveCursor:
         if "FROM ops.incidents" in sql:
             reasons, steps = ["alert_rate_ratio"], ["scorer"]
             self.rows = [
-                (LIVE_ID, T0, None, "drift", "attack", "final", reasons, steps, None, None)
+                (LIVE_ID, T0, None, "drift", "attack", "final", reasons, steps, None, None, T0, {})
             ]
 
     def fetchall(self) -> list[tuple[Any, ...]]:
@@ -203,7 +203,7 @@ def test_repair_page_describes_its_own_template(tmp_path: Path) -> None:
     assert "Template H5: Enable content deduplication" in page
     assert "Read the renamed field" not in page
 
-    script = client.get("/incidents/inc-m1-seed7/repair").text.split("<script>")[1]
+    script = client.get("/incidents/inc-m1-seed7/repair").text.split("<script nonce=")[1]
     assert "&#34;" not in script
 
 
