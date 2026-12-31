@@ -1,0 +1,67 @@
+name: "hi-small"
+
+# The case study test on IBM's data. It runs only when a person presses "Run workflow".
+"on":
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "practice first. test only once, after settings.json is committed"
+        required: true
+        type: choice
+        default: "practice"
+        options:
+          - "practice"
+          - "test"
+
+permissions:
+  contents: read
+
+jobs:
+  experiment:
+    name: "Hidden attack experiment on HI-Small"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: "Checkout code"
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: "Set up Python 3.15"
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.15.0"
+
+      - name: "Install dependencies"
+        run: |
+          python -m pip install --upgrade pip==26.3.1
+          pip install --editable "."
+
+      - name: "Download and check IBM's files"
+        run: python scripts/fetch_hi_small.py
+
+      - name: "Cut the five banks"
+        run: python -m evaluation.five_banks data/HI-Small_Trans.csv
+
+      - name: "Run the experiment"
+        env:
+          DAYS: "${{ inputs.days }}"
+        run: |
+          set -o pipefail # a failed run must not look like a finished one
+          if [ "$DAYS" = "test" ]; then
+            python -m evaluation.hidden_attack test --final | tee summary.txt
+          else
+            python -m evaluation.hidden_attack practice | tee summary.txt
+          fi
+          { echo '```'; cat summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cp data/banks/banks.json evaluation/results/banks.json
+
+      - name: "Keep the result files"
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: "hi-small-${{ inputs.days }}"
+          path: |
+            evaluation/results/settings.json
+            evaluation/results/banks.json
+            evaluation/results/hours_*.csv
+            evaluation/results/summary_*.csv

@@ -23,8 +23,17 @@ The first one gives exactly the saved file. The second gives the same counts, an
 
 ## 3. The test on IBM's data
 
-1. Read the [licence](https://github.com/IBM/AML-Data) and download `HI-Small_Trans.csv` and `HI-Small_Patterns.txt`.
-2. Put both in `data/`. Git ignores that folder.
+**On GitHub, with nothing on your computer:** open Actions, choose `hi-small`, press Run workflow and pick `practice`. The results are at the bottom of the run page.
+
+**On your computer:**
+
+1. Read the [licence](https://github.com/IBM/AML-Data).
+2. Download and check the two files. They go to `data/`, which Git ignores:
+
+   ```sh
+   .venv/bin/python scripts/fetch_hi_small.py
+   ```
+
 3. Cut the five banks:
 
    ```sh
@@ -43,4 +52,4 @@ The first one gives exactly the saved file. The second gives the same counts, an
    .venv/bin/python -m evaluation.hidden_attack test --final
    ```
 
-The last command refuses to run twice, and refuses to run before step 4.
+On GitHub, step 5 is the same workflow with `test`. The last command refuses to run twice, and refuses to run before step 4.
