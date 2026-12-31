@@ -5,7 +5,7 @@ name: "hi-small"
   workflow_dispatch:
     inputs:
       days:
-        description: "practice first. test only once, after settings.json is committed"
+        description: "practice first. test only once, after network_settings.json is committed"
         required: true
         type: choice
         default: "practice"
@@ -56,5 +56,4 @@ jobs:
         with:
           name: "hi-small-${{ inputs.days }}"
           path: |
-            evaluation/results/settings.json
             evaluation/results/network_*.csv

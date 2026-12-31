@@ -204,7 +204,7 @@ flowchart TD
 
 **The most important safety rule.** A technical cause must never cancel attack evidence. A smart attacker could cause errors on purpose to hide behind them.
 
-**The second look (version 4).** A bad release adds false alerts, and those can push an attack below the 30% limit. So the alerts that the older version also raises are checked again. A small pile always looks focused, so the share must be higher than 99% of random draws from calm hours. Fewer than five alerts is unknown. The code is in `palamedes/concentration.py`.
+**The second look (version 4).** A bad release adds false alerts, and those can push an attack below the 30% limit. So the alerts that the older version also raises are checked again. It asks how many of them are linked through shared accounts, and compares that with alerts that followed each other on calm days. The linked share must be higher than in 99% of those draws. Fewer than five alerts, or more alerts than the history holds, is unknown. The code is in `palamedes/concentration.py`.
 
 The live classifier does not run the replay with the older version yet, so this step works offline and in the console's simulator.
 
@@ -370,6 +370,7 @@ Add a row when you make a choice that would be expensive to reverse. Do not dele
 | A7 | Dec 2026 | Databases stay in Docker Compose, services go to Kind | Saves memory and avoids stateful Kubernetes work | More than one machine is used |
 | A9 | Dec 2026 | Evidence is signed with ML-DSA-65 and Ed25519 together | A break in one method is not enough to forge a record | One of the two is no longer trusted |
 | A10 | Dec 2026 | The second look compares with chance, not with a fixed limit | Few alerts always look focused, so a fixed 30% would warn too often | The test on HI-Small shows a simpler rule is as good |
+| A11 | Dec 2026 | The second look counts linked alerts, not the top ten accounts | It works with few alerts, and it sees chains as well as hubs. Found on the practice days of HI-Small. | The test days show no gain |
 | A8 | Dec 2026 | Repairs come from fixed templates | Small, reviewable and testable | Never for free-form AI changes |
 
 ## 17. Known gaps

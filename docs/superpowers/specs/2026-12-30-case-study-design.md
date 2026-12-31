@@ -58,6 +58,8 @@ IBM's patterns run over days, so squeezing them is our change. The case study sa
 
 ## 4. The experiment
 
+> Changed by [section 4b](#4b-what-the-practice-days-changed-31-december-2026). The five-bank test was only run on its practice days.
+
 ### The question
 
 When a bad release adds false alerts, does the system still report the attack that is there?
@@ -122,6 +124,40 @@ All of these can be posted. We do not change the pass marks after seeing the res
 ### Test 1, the comparison with IBM
 
 Train once on all of HI-Small with the project's features and report F1 beside IBM's 63.23. Report it twice: with the tail, as IBM's split has it, and without. Within 5 points counts as close. If the full run is skipped, the case study quotes 63.23 as IBM's result and says we did not repeat it.
+
+## 4b. What the practice days changed (31 December 2026)
+
+The practice days exist to find problems before the test days are opened. They found three.
+
+| Found on the practice days | Change |
+| --- | --- |
+| The five banks are too small. The model raised 5 or more alerts in only 4 attack hours, and the second look reported none of them. | The main test now uses the whole network, all 5 million payments, as a company that serves many banks would see it. |
+| "Ten accounts hold 30% of the alerts" is true in most quiet hours, because a normal hour has about 13 alerts. | The second look now asks how many alerts are **linked** through shared accounts. A hub, a chain and a cycle each form one group. Unrelated alerts do not. |
+| Draws of single alerts from the past ignore that ordinary alerts can come in bursts. | Chance is measured on alerts that followed each other on calm days. |
+
+The change was made after four practice runs: one on five banks and three on the network. Several measures were tried on them (top ten accounts, busiest account, linked alerts, each against two kinds of chance), so the practice numbers are too kind to the method. Only the test days count.
+
+### The final test
+
+- **Data:** all payments up to 10 September 2022, in time order. 60% to train, 20% to practise, 20% to test. The last days are scored once, only for the comparison with IBM's split.
+- **Attack hours:** every IBM pattern that starts in the test days and has at least 6 payments, replayed inside 10 different hours. If the model raises fewer than 5 alerts on it, the attack counts as missed by the model and is reported separately. Nothing was hidden there.
+- **Quiet hours:** every full hour with at least half the usual volume, with laundering taken out by its label.
+- **Untouched hours:** the same hours as they are, to see how often each method warns in normal life.
+- **Releases:** a loosened limit that adds 0, 10, 25, 50, 100, 200 or 400 false alerts in the hour, and the model trained on amounts in the wrong unit.
+- **Methods:** eight, listed in `METHODS` in `evaluation/network.py`. Ours is `twice_linked`.
+- **Ranges** are given for patterns, not hours, because one pattern in ten hours is not ten independent attacks.
+
+### Pass marks, fixed before the test days
+
+Read at 50 extra false alerts in the hour:
+
+- `twice_linked` reports the attack in at least 90% of the attack hours.
+- `twice_linked` warns wrongly in at most 10% of the quiet hours.
+- `twice_linked` beats `lower_limit` by at least 10 points on one of these, and is not worse on the other by more than 2.
+
+These are the marks from section 4. Only the place where they are read moved, from "5 false per real one" to "50 extra in the hour".
+
+If `linked` does as well without a replay, or score mapping prevents the problem, the case study says so.
 
 ## 5. Changes to the application
 

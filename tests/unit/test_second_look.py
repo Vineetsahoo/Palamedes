@@ -68,6 +68,30 @@ def test_chance_limit_grows_when_there_are_fewer_alerts() -> None:
     assert chance_limit(calm, 40, seed=3) == chance_limit(calm, 40, seed=3)
 
 
+@pytest.mark.parametrize("count", [6, 8, 10])
+def test_a_small_attack_can_be_seen(count: int) -> None:
+    """Small attacks matter: at one real hour the model may raise only a handful of alerts."""
+    assert second_look(ATTACK[:count], spread(300)).attack is True
+    assert second_look(spread(count, seed=4), spread(300)).attack is not True
+
+
+def test_a_chain_of_payments_counts_as_linked() -> None:
+    chain = [(f"c{i}", f"c{i + 1}") for i in range(12)]
+    look = second_look([*chain, *spread(12)], spread(300))
+    assert look.share_left == 0.5
+    assert look.attack is True
+
+
+def test_ordinary_bursts_in_the_past_are_not_an_attack() -> None:
+    """A shop that is paid ten times in a row on calm days may be paid ten times today."""
+    calm = [a for i in range(30) for a in ([(f"p{i}-{j}", f"shop{i}") for j in range(10)])]
+    assert second_look([(f"x{j}", "shop") for j in range(10)], calm).attack is not True
+
+
+def test_more_alerts_than_history_is_unknown() -> None:
+    assert second_look(ATTACK, spread(20)).attack is None
+
+
 def test_random_alerts_rarely_pass_the_chance_check() -> None:
     calm = spread(300)
     wrong = sum(second_look(spread(25, seed=s), calm).attack is True for s in range(100, 300))
