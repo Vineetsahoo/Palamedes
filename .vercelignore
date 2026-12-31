@@ -10,6 +10,7 @@
 !/console/templates
 /console/templates/*
 !/console/templates/website.html
+!/console/templates/charts.html
 !/console/static
 !/assets
 /assets/*

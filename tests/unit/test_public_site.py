@@ -34,7 +34,7 @@ def test_console_is_not_published(site: Path, page: str) -> None:
     assert "/api/" not in text
     assert not list(site.rglob("*.py"))
     assert {p.name for p in site.iterdir()} == {
-        "index.html", "404.html", "robots.txt", "static", "assets"
+        "index.html", "404.html", "robots.txt", "static", "assets", "palamedes-case-study.pdf"
     }  # fmt: skip
 
 
@@ -83,7 +83,7 @@ def test_the_main_chart_shows_the_final_test(page: str) -> None:
     table = page[page.index('id="results-table"') : page.index('id="other-tests"')]
     for extra in (0, 10, 25, 50, 100, 200, 400):
         cells = [
-            f"{float(rows[method, extra][column]):.0%}"
+            f"{int(float(rows[method, extra][column]) * 100 + 0.5001)}%"  # halves go up
             for column in ("reported", "wrong_warnings")
             for method in ("today", "twice_linked")
         ]

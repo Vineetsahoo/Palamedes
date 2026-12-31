@@ -1,0 +1,62 @@
+{# Charts shared by the website and the case study. Every value comes from a result file. #}
+
+{% macro main_chart(network) %}
+<svg class="plot" viewBox="0 0 1000 490" role="img" aria-label="Line chart. With 50 extra false alerts the old rule reports {{ network.main.old }}% of attacks and looking twice reports {{ network.main.new }}%.">
+  {% for share in (0, 50, 100) %}
+  <line class="grid" x1="90" x2="950" y1="{{ 410 - share * 3.8 }}" y2="{{ 410 - share * 3.8 }}"/>
+  <text class="tick" x="78" y="{{ 410 - share * 3.8 }}" text-anchor="end" dominant-baseline="middle">{{ share }}%</text>
+  {% endfor %}
+  {% for p in network.points %}
+  <text class="tick" x="{{ p.x }}" y="448" text-anchor="middle">{{ p.extra }}</text>
+  {% endfor %}
+  <polyline class="line old" points="{{ network.old_line }}"/>
+  <polyline class="line new" points="{{ network.new_line }}"/>
+  {% for p in network.points %}
+  <circle class="dot old" cx="{{ p.x }}" cy="{{ p.old_y }}" r="7"><title>{{ p.extra }} extra false alerts: the old rule reports {{ p.old }}%</title></circle>
+  <circle class="dot new" cx="{{ p.x }}" cy="{{ p.new_y }}" r="7"><title>{{ p.extra }} extra false alerts: looking twice reports {{ p.new }}%</title></circle>
+  {% endfor %}
+  <text class="name" x="640" y="{{ network.points[-1].new_y + 48 }}">Look twice</text>
+  <text class="name" x="{{ network.main.x + 24 }}" y="{{ network.main.old_y }}">Old rule</text>
+</svg>
+{% endmacro %}
+
+{% macro histogram(linked) %}
+{% set step = 860 / (linked.bins | length) %}
+<svg class="plot" viewBox="0 0 1000 440" role="img" aria-label="Histogram of the largest linked group in each hour. Hours without an attack reach at most {{ linked.quiet_most }}. Hours with an attack have {{ linked.attack_middle }} in the middle.">
+  {% for share in linked.ticks %}
+  <line class="grid" x1="90" x2="950" y1="{{ 350 - share * linked.scale }}" y2="{{ 350 - share * linked.scale }}"/>
+  <text class="tick" x="78" y="{{ 350 - share * linked.scale }}" text-anchor="end" dominant-baseline="middle">{{ share }}%</text>
+  {% endfor %}
+  {% for bin in linked.bins %}
+  {% set x = 90 + loop.index0 * step %}
+  {% if bin.quiet %}<rect class="bar quiet" x="{{ x + 3 }}" width="{{ step / 2 - 4 }}" y="{{ 350 - bin.quiet * linked.scale }}" height="{{ bin.quiet * linked.scale }}"><title>{{ bin.size }} linked: {{ bin.quiet }}% of the hours without an attack</title></rect>{% endif %}
+  {% if bin.attack %}<rect class="bar attack" x="{{ x + step / 2 + 1 }}" width="{{ step / 2 - 4 }}" y="{{ 350 - bin.attack * linked.scale }}" height="{{ bin.attack * linked.scale }}"><title>{{ bin.size }} linked: {{ bin.attack }}% of the hours with an attack</title></rect>{% endif %}
+  <text class="tick{{ ' every-other' if loop.index0 % 2 }}" x="{{ x + step / 2 }}" y="386" text-anchor="middle">{{ bin.size }}</text>
+  {% endfor %}
+  <rect class="bar quiet" x="{{ 90 + 2.4 * step }}" y="113" width="22" height="22"/>
+  <text class="name" x="{{ 90 + 3.1 * step }}" y="133">No attack</text>
+  <rect class="bar attack" x="{{ 90 + 7.6 * step }}" y="243" width="22" height="22"/>
+  <text class="name" x="{{ 90 + 8.3 * step }}" y="263">Attack</text>
+</svg>
+{% endmacro %}
+
+{% macro bars(rows, label) %}
+<div class="bars" role="img" aria-label="{{ label }}: {% for r in rows %}{{ r.name }} {{ r.shown }}{{ '. ' if not loop.last }}{% endfor %}">
+  {% for r in rows %}
+  <div class="bar-row{{ ' ours' if r.ours }}"><span class="bar-name">{{ r.name }}</span><span class="bar-track"><span class="bar-fill" style="width: {{ r.width }}%"></span></span><span class="bar-value">{{ r.shown }}</span></div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro methods(network) %}
+<div class="bars pairs">
+  <div class="pair-row pair-head" aria-hidden="true"><span></span><span>Attacks reported</span><span>Wrong warnings</span></div>
+  {% for m in network.methods %}
+  <div class="pair-row{{ ' ours' if m.ours }}">
+    <span class="bar-name">{{ m.name }}</span>
+    <span class="bar-cell"><span class="bar-track"><span class="bar-fill" style="width: {{ m.reported }}%"></span></span><span class="bar-value"><span class="phone-only">Reported </span>{{ m.reported }}%</span></span>
+    <span class="bar-cell"><span class="bar-track"><span class="bar-fill wrong" style="width: {{ m.wrong }}%"></span></span><span class="bar-value"><span class="phone-only">Wrong </span>{{ m.wrong }}%</span></span>
+  </div>
+  {% endfor %}
+</div>
+{% endmacro %}

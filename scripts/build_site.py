@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import sys
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -31,32 +32,85 @@ def site_url() -> str:
     return f"https://{host.removeprefix('https://').rstrip('/')}" if host else ""
 
 
+METHOD_NAMES = {
+    "today": "Old rule: ten accounts hold 30%",
+    "lower_limit": "Old rule with its best limit",
+    "twice_30": "Look twice, then the old rule",
+    "mapped_30": "Score mapping, then the old rule",
+    "twice_top_ten": "Look twice, top ten against chance",
+    "linked": "Linked alerts, one look",
+    "mapped_linked": "Score mapping, linked alerts",
+    "twice_linked": "Look twice, linked alerts (ours)",
+}
+
+
+def percent(value: str | float) -> int:
+    """Round halves up. The files hold four digits, so 0.145 must not turn into 14."""
+    return int((Decimal(str(value)) * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def read_rows(name: str) -> list[dict[str, str]]:
+    with (ROOT / "evaluation/results" / name).open(encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def linked_groups(hours: list[dict[str, str]]) -> dict[str, Any]:
+    """How big the largest linked group is, in hours with and without an attack."""
+    sizes: dict[str, list[int]] = {"attack": [], "quiet": []}
+    for row in hours:
+        if row["case"] in sizes and row["release"] == "loose_limit" and int(row["extra"]) == 50:
+            sizes[row["case"]].append(int(float(row["linked_kept"])))
+    bins = [
+        {"size": size} | {c: percent(n.count(size) / len(n)) for c, n in sizes.items()}
+        for size in range(max(sizes["attack"]) + 1)
+    ]
+    return {
+        "bins": bins,
+        "ticks": (0, 40, 80),
+        "scale": 3.7,
+        "quiet_most": max(sizes["quiet"]),
+        "attack_middle": sorted(sizes["attack"])[len(sizes["attack"]) // 2],
+    }
+
+
 def network_result() -> dict[str, Any]:
-    """The final test on IBM's data, and the two lines of the main chart."""
-    folder = ROOT / "evaluation/results"
-    facts = json.loads((folder / "network_test.json").read_text(encoding="utf-8"))
+    """The final test on IBM's data, ready for the charts."""
+    facts = json.loads((ROOT / "evaluation/results/network_test.json").read_text(encoding="utf-8"))
+    rows = [r for r in read_rows("network_test.csv") if r["release"] == "loose_limit"]
     points: dict[int, dict[str, Any]] = {}
-    with (folder / "network_test.csv").open(encoding="utf-8") as handle:
-        for row in csv.DictReader(handle):
-            name = {"today": "old", "twice_linked": "new"}.get(row["method"])
-            if row["release"] == "loose_limit" and name:
-                extra = int(row["extra"])
-                reported = float(row["reported"])
-                point = points.setdefault(extra, {"extra": extra})
-                # A square-root scale keeps 10 and 25 apart while 400 still fits.
-                point["x"] = round(CHART_LEFT + CHART_WIDTH * math.sqrt(extra / 400), 1)
-                point[name] = round(reported * 100)
-                point[f"{name}_y"] = round(CHART_TOP + CHART_HEIGHT * (1 - reported), 1)
-                point[f"{name}_wrong"] = round(float(row["wrong_warnings"]) * 100)
-                facts["quiet_hours"] = int(row["quiet_hours"])
-                facts["patterns"] = int(row["patterns"])
+    for row in rows:
+        name = {"today": "old", "twice_linked": "new"}.get(row["method"])
+        if name:
+            extra = int(row["extra"])
+            reported = float(row["reported"])
+            point = points.setdefault(extra, {"extra": extra})
+            # A square-root scale keeps 10 and 25 apart while 400 still fits.
+            point["x"] = round(CHART_LEFT + CHART_WIDTH * math.sqrt(extra / 400), 1)
+            point[name] = percent(row["reported"])
+            point[f"{name}_y"] = round(CHART_TOP + CHART_HEIGHT * (1 - reported), 1)
+            point[f"{name}_wrong"] = percent(row["wrong_warnings"])
     ordered = [points[extra] for extra in sorted(points)]
+    at_50 = {r["method"]: r for r in rows if int(r["extra"]) == 50}
+    hours = read_rows("network_test_hours.csv")
     return {
         **facts,
+        "quiet_hours": int(at_50["today"]["quiet_hours"]),
+        "patterns": int(at_50["today"]["patterns"]),
         "points": ordered,
         "main": points[50],
         "old_line": " ".join(f"{p['x']},{p['old_y']}" for p in ordered),
         "new_line": " ".join(f"{p['x']},{p['new_y']}" for p in ordered),
+        "methods": [
+            {
+                "name": name,
+                "reported": percent(at_50[key]["reported"]),
+                "wrong": percent(at_50[key]["wrong_warnings"]),
+                "ours": key == "twice_linked",
+            }
+            for key, name in METHOD_NAMES.items()
+        ],
+        "linked": linked_groups(hours),
+        "hours": hours,
     }
 
 
@@ -123,6 +177,7 @@ def build(out: Path) -> None:
     (out / "index.html").write_text(small_images(page), encoding="utf-8")
     copy("site/404.html", out, "404.html")
     copy("site/robots.txt", out, "robots.txt")
+    copy("site/palamedes-case-study.pdf", out, "palamedes-case-study.pdf")
     for name in ("palamedes.css", "website.css", "website.js"):
         copy(f"console/static/{name}", out, f"static/{name}")
     for name in LOGO_FILES:

@@ -47,3 +47,12 @@ The first one gives exactly the saved file. The second gives the same counts, an
    ```
 
 On GitHub, step 4 is the same workflow with `test`. The last command refuses to run twice, and refuses to run before step 3.
+
+## 4. The case study and the website
+
+```sh
+make case-study   # site/palamedes-case-study.pdf
+make site         # dist/
+```
+
+Both read their numbers from `evaluation/results`.
