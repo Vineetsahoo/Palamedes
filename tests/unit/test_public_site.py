@@ -73,8 +73,8 @@ def test_the_slider_uses_the_same_sum_as_the_python_code() -> None:
 
 
 def test_what_is_not_measured_is_said_openly(page: str) -> None:
-    results = ROOT / "evaluation/results/hours_test.csv"
-    assert ("Not run yet" in page) is not results.exists()
+    results = ROOT / "evaluation/results/network_test_hours.csv"
+    assert ("Final days not opened" in page) is not results.exists()
 
 
 def test_both_papers_and_the_independence_line_are_there(page: str) -> None:
