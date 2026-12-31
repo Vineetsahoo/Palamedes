@@ -215,7 +215,7 @@ def query_elasticsearch_errors(
         total = doc.get("hits", {}).get("total", {})
         val = total.get("value") if isinstance(total, dict) else total
         return int(val), None
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError, TypeError):
+    except urllib.error.URLError, TimeoutError, OSError, ValueError, TypeError:
         return None, "elasticsearch_down"
 
 

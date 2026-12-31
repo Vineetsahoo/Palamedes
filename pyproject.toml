@@ -30,6 +30,9 @@ streaming = [
     "kafka-python-ng==2.2.3",
     "psycopg[binary]==3.3.11",
 ]
+sign = [
+    "cryptography==51.0.1",
+]
 viz = [
     "matplotlib==3.11.2",
 ]
@@ -54,6 +57,10 @@ target-version = "py315"
 python_version = "3.15"
 strict = true
 files = ["palamedes"]
+
+[[tool.mypy.overrides]]
+module = "cryptography.*"  # optional, see the "sign" group
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

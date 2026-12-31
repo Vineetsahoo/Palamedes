@@ -24,9 +24,7 @@ class GitHubAppPRClient:
         self.token = installation_token
         self.api_base = api_base.rstrip("/")
 
-    def _request(
-        self, method: str, path: str, body: Mapping[str, object] | None = None
-    ) -> Any:
+    def _request(self, method: str, path: str, body: Mapping[str, object] | None = None) -> Any:
         data = json.dumps(body).encode("utf-8") if body is not None else None
         req = urllib.request.Request(
             f"{self.api_base}{path}",

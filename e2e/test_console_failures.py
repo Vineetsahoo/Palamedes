@@ -19,9 +19,7 @@ def _refuse(route: Route) -> None:
 
 @pytest.mark.parametrize("button", ACTIONS)
 @pytest.mark.parametrize("offline", [False, True])
-def test_failed_action_is_shown(
-    page: Page, console_url: str, button: str, offline: bool
-) -> None:
+def test_failed_action_is_shown(page: Page, console_url: str, button: str, offline: bool) -> None:
     page.goto(f"{console_url}/incidents/inc-d1-release")
     handler = (lambda r: r.abort()) if offline else _refuse
     page.route("**/api/incidents/**", handler)

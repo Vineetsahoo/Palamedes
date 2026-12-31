@@ -9,7 +9,17 @@ import subprocess
 import sys
 
 ALLOWED_SERVICES: frozenset[str] = frozenset(
-    {"replayer", "validator", "scorer", "sink", "detector", "classifier", "notifier", "fixbot", "console"}
+    {
+        "replayer",
+        "validator",
+        "scorer",
+        "sink",
+        "detector",
+        "classifier",
+        "notifier",
+        "fixbot",
+        "console",
+    }
 )
 
 

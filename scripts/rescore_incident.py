@@ -113,7 +113,15 @@ def main() -> None:
             ]
             rescored = rescore_raw_events(raw_events, adapter=adapter, revision=args.revision)
             written = persist_rescored_rows(conn, rescored)
-            print(json.dumps({"incident_id": args.incident_id, "revision": args.revision, "rescored": written}))
+            print(
+                json.dumps(
+                    {
+                        "incident_id": args.incident_id,
+                        "revision": args.revision,
+                        "rescored": written,
+                    }
+                )
+            )
             return
 
     # Offline fallback: rescore matching replay pack
