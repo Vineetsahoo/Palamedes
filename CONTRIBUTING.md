@@ -2,7 +2,7 @@
 
 Thank you for contributing to **Palamedes**. This guide summarizes the local setup, engineering invariants, testing workflow, and review rules defined across the project documentation.
 
-> **Research notice:** Palamedes runs strictly on public synthetic transaction data ([IBM AMLworld](https://arxiv.org/abs/2306.16424)). Never add real customer or bank payment records.
+> **Research notice:** Palamedes uses synthetic payments only: our own simulator, and IBM's public data for the case study ([data note](docs/DATA_AND_MODEL.md)). Never add real customer or bank payment records.
 
 ## 1. Quick Start
 

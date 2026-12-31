@@ -1,0 +1,26 @@
+# Data and model note
+
+Which data each number comes from, and what it cannot show.
+
+| Data | Where it comes from | Used for | Cannot show |
+|---|---|---|---|
+| Our simulator (`injector/`) | Made by this project | Checking rules, the console and the replay gate | How often anything happens in practice |
+| AMLSim sample, 120,558 payments | IBM, on GitHub | Practice: loading and speed | Anything about single payments. It marks accounts, not payments. |
+| HI-Small, about 5 million payments | IBM (AMLworld), synthetic | The case study test. **Not run yet.** | Real bank behaviour |
+
+## How HI-Small will be used
+
+1. Check the fingerprint, the row count and the column names. Stop if one differs.
+2. Pick five mid-size banks at random and take every payment that each bank sees.
+3. Split by time: 60% to train, 20% to practise, 20% to test. The test part is opened once.
+4. Replay IBM's own laundering patterns inside one normal hour. Squeezing them into an hour is our change.
+
+The label `Is Laundering` trains the model, builds the hours and marks the answers. It is never evidence.
+
+## The models
+
+| Model | Trained on | Score | Status |
+|---|---|---|---|
+| `xgb-hi-small-v1.0` | 1,830 rows from our own generator (1,098 of them for training), not HI-Small. The name is misleading and older than this note. | F1 0.9955 on that small sample. Not comparable with any published result. | Used by tests |
+| Five-bank model | HI-Small, five banks | | Not trained yet |
+| Wrong-unit model | The same data with amounts 100 times too large, on purpose | | Not trained yet |

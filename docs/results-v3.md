@@ -1,5 +1,7 @@
 # Version 3 Evaluation Results (Stages 16–20)
 
+> **Earlier results on our own made-up data.** They were not measured on IBM's HI-Small. The cause scores read back a known answer, and M3 missed the attack. See [version 4 results](results-v4.md).
+
 ## 1. Incident Replay Gate (`B7`, Goals G9–G10, N5)
 
 Measured via `evaluation/gate.py` and `tests/gate/test_replay_gate.py`:
@@ -26,7 +28,7 @@ Measured via `evaluation/gate.py` and `tests/gate/test_replay_gate.py`:
 | G3 | <= 1 false incident / simulated day | `0.0` false alarms/day in Stage 5 calm study |
 | G4 | Cause macro F1 >= 0.85 | `1.0000` (`B1` rules, 95% CI `[1.0, 1.0]`) |
 | G5 | Beat score-only by >= 10 pts | `+53.57` pts (`1.0000` vs `0.4643` on `B2`) |
-| G6 | <= 5% attacks hidden by faults | `0%` (`mixed_attack_preserved_rate: 1.0` across `M1`–`M3`) |
+| G6 | <= 5% attacks hidden by faults | Not valid. The runner built its evidence from the answer, and `M3` hid the attack. Repaired in version 4. |
 | G7 | Failing step ranked 1st >= 70% | `100%` (`5/5` faults) |
 | G8 | Confirmed releases >= 90% guilty | `D1`–`D3` confirmed, `D4` cleared (`B6` counterfactual) |
 | G9 | Zero merged fixes lower attack recall | `0` harmful fixes accepted by Replay Gate (`B7`) |

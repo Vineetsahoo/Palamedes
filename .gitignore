@@ -19,3 +19,4 @@ dist/
 /test-results/
 /warehouse/target/
 /warehouse/dbt_packages/
+/.keys/

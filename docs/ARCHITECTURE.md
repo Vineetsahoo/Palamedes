@@ -191,6 +191,9 @@ flowchart TD
     A[Incident opens] --> B{Release confirmed by replay<br/>or fault evidence?}
     B -->|yes| C{Are the alerts focused<br/>on a few accounts?}
     C -->|yes| D[Technical cause<br/>and possible attack]
+    C -->|no, and a release<br/>was confirmed| L{Second look: are the alerts<br/>that remain focused<br/>beyond chance?}
+    L -->|yes| D
+    L -->|no or unknown| E
     C -->|no| E[Pipeline fault<br/>or bad release]
     B -->|no| F{Has the alert rate risen<br/>and are few accounts involved?}
     F -->|yes| G[Attack]
@@ -200,6 +203,10 @@ flowchart TD
 ```
 
 **The most important safety rule.** A technical cause must never cancel attack evidence. A smart attacker could cause errors on purpose to hide behind them.
+
+**The second look (version 4).** A bad release adds false alerts, and those can push an attack below the 30% limit. So the alerts that the older version also raises are checked again. A small pile always looks focused, so the share must be higher than 99% of random draws from calm hours. Fewer than five alerts is unknown. The code is in `palamedes/concentration.py`.
+
+The live classifier does not run the replay with the older version yet, so this step works offline and in the console's simulator.
 
 The evidence fields are listed in [Database](DATABASE.md#evidence-record). The code for each step is in [the plan](PLAN.md#7-how-the-core-logic-works).
 
@@ -327,7 +334,7 @@ palamedes/                      (public repository)
   data/                  # downloaded files, ignored by Git
   palamedes/             # core library, no Kafka or database code
     features.py  model.py  samm.py  explain.py  evidence.py  decide.py
-    graph.py  counterfactual.py  repair.py
+    graph.py  counterfactual.py  repair.py  concentration.py  seal.py
   services/
     replayer/  validator/  scorer/  sink/  detector/  classifier/  notifier/  fixbot/
   console/               # web pages for incidents
@@ -361,4 +368,6 @@ Add a row when you make a choice that would be expensive to reverse. Do not dele
 | A5 | Dec 2026 | Python scorer first, Flink in version 2 | Version 1 can finish without learning Flink | Speed goal N1 is missed |
 | A6 | Dec 2026 | XGBoost with graph features | Best published result on HI-Small in the paper we repeat | It is more than 5 points below the paper |
 | A7 | Dec 2026 | Databases stay in Docker Compose, services go to Kind | Saves memory and avoids stateful Kubernetes work | More than one machine is used |
+| A9 | Dec 2026 | Evidence is signed with ML-DSA-65 and Ed25519 together | A break in one method is not enough to forge a record | One of the two is no longer trusted |
+| A10 | Dec 2026 | The second look compares with chance, not with a fixed limit | Few alerts always look focused, so a fixed 30% would warn too often | The test on HI-Small shows a simpler rule is as good |
 | A8 | Dec 2026 | Repairs come from fixed templates | Small, reviewable and testable | Never for free-form AI changes |

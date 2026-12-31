@@ -1,258 +1,205 @@
-/* Scroll-velocity physics, artboard scaling (1440x900, or 780x1400 on phones), wireframe & hyperframe lab */
+/* The case study page: scales the four scenes, runs the worked example, the seal and the key demo. */
 (() => {
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const stages = [...document.querySelectorAll(".scene-stage")];
-  const railLinks = [...document.querySelectorAll(".scene-rail a")];
-
-  // Scale each artboard to the screen. website.css lays the scenes out again for phones.
+  document.documentElement.classList.add("js");
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
   const phone = window.matchMedia("(max-width: 760px)");
-  function fitArtboards() {
-    const [boardWidth, boardHeight] = phone.matches ? [780, 1400] : [1440, 900];
+  const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const stages = [...document.querySelectorAll(".scene-stage")];
+
+  // Scenes are drawn on a fixed board and scaled to the screen. Phones use a taller board.
+  function fitScenes() {
+    const [width, height] = phone.matches ? [780, 1400] : [1440, 900];
     for (const stage of stages) {
-      const canvas = stage.querySelector(".scene-canvas");
-      if (!canvas) continue;
-      const vw = stage.clientWidth || window.innerWidth;
-      const scale = vw / boardWidth;
-      canvas.style.transform = `scale(${scale})`;
-      stage.style.height = `${Math.max(240, Math.round(boardHeight * scale))}px`;
+      const scale = stage.clientWidth / width;
+      stage.querySelector(".scene-canvas").style.transform = `scale(${scale})`;
+      stage.style.height = `${Math.round(height * scale)}px`;
       stage.style.minHeight = "0";
     }
   }
+  fitScenes();
+  window.addEventListener("resize", fitScenes);
 
-  fitArtboards();
-  window.addEventListener("resize", fitArtboards);
-
-  // Play a scene's movement once enough of it is on the screen
   const player = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) entry.target.classList.add("is-active");
-      }
-    },
+    (entries) => entries.forEach((e) => e.isIntersecting && e.target.classList.add("is-active")),
     { threshold: 0.38 }
   );
+  stages.forEach((stage) => player.observe(stage));
 
-  // Mark the scene that crosses a line just above the middle of the screen in the bottom rail
-  const marker = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        for (const link of railLinks) {
-          if (link.getAttribute("href") !== `#${entry.target.id}`) {
-            link.removeAttribute("aria-current");
-            continue;
-          }
-          link.setAttribute("aria-current", "true");
-          const rail = link.parentElement;
-          rail.scrollTo({ left: link.offsetLeft - (rail.clientWidth - link.offsetWidth) / 2 });
-        }
-      }
-    },
-    { rootMargin: "-40% 0px -60% 0px" }
-  );
-
-  for (const st of stages) {
-    player.observe(st);
-    marker.observe(st);
-  }
-  const labEl = document.getElementById("wireframe");
-  if (labEl) marker.observe(labEl);
-
-  // Scroll-velocity & multi-layer parallax ticker (0.2, 0.4, 0.6, 1.0, 1.6)
-  if (!reducedMotion) {
-    let lastY = window.scrollY;
-    let smoothedVel = 0;
-    let settleTimer = null;
-
-    function tick() {
-      const curY = window.scrollY;
-      const rawDelta = curY - lastY;
-      lastY = curY;
-
-      const instant = Math.min(1, Math.abs(rawDelta) / 48);
-      smoothedVel = smoothedVel * 0.86 + instant * 0.14;
-      const dir = rawDelta >= 0 ? 1 : -1;
-
-      // Quantized 3-step blur for scene 2 coins (avoid per-frame blur recomputation cost)
-      const blurStep = smoothedVel > 0.65 ? 9 : smoothedVel > 0.25 ? 4 : 0;
-
+  // Layers slide a little with the scroll, and only while a scene is on the screen.
+  if (!calm.matches) {
+    let waiting = false;
+    const slide = () => {
+      waiting = false;
       for (const stage of stages) {
-        const rect = stage.getBoundingClientRect();
-        if (rect.bottom < -120 || rect.top > window.innerHeight + 120) continue;
-
-        const progress = (window.innerHeight * 0.5 - (rect.top + rect.height * 0.5)) / window.innerHeight;
-        const offset = Math.max(-1, Math.min(1, progress)) * 75;
-
-        stage.style.setProperty("--p1", `${(offset * 0.2).toFixed(1)}px`);
-        stage.style.setProperty("--p2", `${(offset * 0.4).toFixed(1)}px`);
-        stage.style.setProperty("--p3", `${(offset * 0.6).toFixed(1)}px`);
-        stage.style.setProperty("--p4", `${(offset * 1.0).toFixed(1)}px`);
-        stage.style.setProperty("--p5", `${(offset * 1.6).toFixed(1)}px`);
-
-        // Scene 4 (Stop the clock): scroll speed has no effect on the frozen clock hand
-        if (stage.id !== "scene-04") {
-          const leanDeg = (dir * smoothedVel * 6).toFixed(2);
-          stage.style.setProperty("--lean", `${leanDeg}deg`);
-        }
-
-        // Scene 2 coins: spin up to 6x faster with velocity
-        if (stage.id === "scene-02") {
-          const spinOffset = (curY * 0.18 + smoothedVel * 90) % 360;
-          stage.querySelectorAll(".coin-spin").forEach((coin, idx) => {
-            const baseRot = Number(coin.dataset.rot || 0);
-            const baseScale = Number(coin.dataset.sx || 1);
-            const dirMul = idx % 2 === 0 ? 1 : -1;
-            coin.style.transform = `rotate(${(baseRot + spinOffset * dirMul * 0.35).toFixed(1)}deg) scaleX(${baseScale})`;
-            if (coin.dataset.blurrable === "1") {
-              coin.style.filter = blurStep > 0 ? `blur(${blurStep}px) brightness(.92)` : "drop-shadow(26px 34px 26px rgba(0,0,0,.42))";
-            }
-          });
-        }
-
-        // Scene 6 parcels tumble faster down stairs with scroll velocity
-        if (stage.id === "scene-06") {
-          stage.querySelectorAll(".parcel-tumble").forEach((box, idx) => {
-            const baseRot = Number(box.dataset.rot || 0);
-            const tumble = offset * (0.4 + idx * 0.12);
-            box.style.transform = `translate3d(${(tumble * -0.3).toFixed(1)}px, ${(tumble * 0.7).toFixed(1)}px, 0) rotate(${(baseRot + tumble * 0.4).toFixed(1)}deg)`;
-          });
-        }
-
-        // Scene 9 film strip runs backwards
-        if (stage.id === "scene-09") {
-          const strip = stage.querySelector(".film-rewind");
-          if (strip) {
-            strip.style.transform = `translate3d(${(-offset * 1.4).toFixed(1)}px, 0, 0) rotate(-4deg)`;
-          }
-        }
+        const box = stage.getBoundingClientRect();
+        if (box.bottom < 0 || box.top > innerHeight) continue;
+        const place = (innerHeight / 2 - (box.top + box.height / 2)) / innerHeight;
+        const offset = Math.max(-1, Math.min(1, place)) * 75;
+        [0.2, 0.4, 0.6, 1, 1.6].forEach((speed, i) =>
+          stage.style.setProperty(`--p${i + 1}`, `${(offset * speed).toFixed(1)}px`)
+        );
       }
-
-      if (smoothedVel > 0.02) {
-        clearTimeout(settleTimer);
-        settleTimer = setTimeout(() => {
-          for (const st of stages) st.style.setProperty("--lean", "0deg");
-        }, 700);
-      }
-
-      requestAnimationFrame(tick);
-    }
-
-    requestAnimationFrame(tick);
+    };
+    window.addEventListener("scroll", () => {
+      if (!waiting) requestAnimationFrame(slide);
+      waiting = true;
+    }, { passive: true });
   }
 
-  // ---- Interactive Wireframe Inspector ----
-  const wfTitle = document.getElementById("wf-detail-title");
-  const wfRole = document.getElementById("wf-detail-role");
-  const wfHealth = document.getElementById("wf-detail-health");
-  const wfFail = document.getElementById("wf-detail-fail");
-  const wfButtons = [...document.querySelectorAll(".wf-node")];
+  document.querySelectorAll(".dial, .live").forEach((el) => (el.hidden = false));
+  const byId = (id) => document.getElementById(id);
 
-  wfButtons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      wfButtons.forEach((b) => b.setAttribute("aria-pressed", "false"));
-      btn.setAttribute("aria-pressed", "true");
-      wfTitle.textContent = btn.dataset.name;
-      wfRole.textContent = btn.dataset.role;
-      wfHealth.textContent = `Health signal: ${btn.dataset.health}`;
-      wfFail.textContent = `If it fails: ${btn.dataset.fail}`;
-    });
-  });
+  /* Worked example */
+  const dial = document.querySelector(".dial");
+  const attack = Number(dial.dataset.attack);
+  const limit = Number(dial.dataset.limit);
+  const most = Number(dial.dataset.most);
+  const section = byId("hidden");
+  const canvas = byId("dots");
+  const pen = canvas.getContext("2d");
+  const noise = byId("noise");
+  const look = byId("look");
 
-  // ---- Interactive 13-Step Hyperframe Scrubber ----
-  const hfSteps = [...document.querySelectorAll(".hf-step")];
-  const hfTitle = document.getElementById("hf-detail-title");
-  const hfText = document.getElementById("hf-detail-text");
-  const hfCheck = document.getElementById("hf-detail-check");
+  // A fixed list of made-up order numbers, so the picture is the same on every visit.
+  let state = 7;
+  const next = () => (state = (state * 48271) % 2147483647) / 2147483647;
+  const dots = Array.from({ length: attack + most }, (_, i) => ({
+    real: i < attack, rank: next(), x: 450, y: 450, tx: 450, ty: 450, seen: i < attack ? 1 : 0, show: 0,
+  }));
+  const order = [...dots].sort((a, b) => a.rank - b.rank);
 
-  hfSteps.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      hfSteps.forEach((b) => b.setAttribute("aria-pressed", "false"));
-      btn.setAttribute("aria-pressed", "true");
-      hfTitle.textContent = btn.dataset.step;
-      hfText.textContent = btn.dataset.what;
-      hfCheck.textContent = `Proof: ${btn.dataset.check}`;
-    });
-  });
-
-  // ---- Live Interactive Incident Simulator ----
-  const labForm = document.getElementById("lab-sim-form");
-  const labOut = document.getElementById("lab-sim-result");
-
-  // The public website has no server behind it, so it reads recorded answers from a file.
-  async function showRecorded(url) {
-    const type = document.getElementById("lab-type").value;
-    const level = document.getElementById("lab-sev").value;
-    let result;
-    try {
-      const resp = await fetch(url);
-      if (!resp.ok) throw new Error(String(resp.status));
-      result = (await resp.json()).results[`${type}-${level}`];
-    } catch {
-      labOut.textContent = "The recorded results did not load. Check your connection and try again.";
-      return;
+  function place() {
+    const looked = look.getAttribute("aria-pressed") === "true";
+    const count = Number(noise.value);
+    let spot = 0;
+    const total = attack + (looked ? 0 : count);
+    const step = Math.min(27, 425 / Math.sqrt(total));
+    const added = new Set(dots.slice(attack, attack + count));
+    for (const dot of order) {
+      dot.show = dot.real || (added.has(dot) && !looked) ? 1 : 0;
+      if (dot.show) {
+        const r = step * Math.sqrt(spot + 0.5);
+        const angle = spot * 2.399963;
+        dot.tx = 450 + r * Math.cos(angle);
+        dot.ty = 450 + r * Math.sin(angle);
+        spot += 1;
+      } else if (looked && added.has(dot)) {
+        dot.ty = 980; // false alerts fall away
+      }
     }
-    const verdict = document.createElement("strong");
-    verdict.textContent = `${result.verdict} (${result.priority})`;
-    const list = document.createElement("ul");
-    for (const line of result.lines) {
-      const item = document.createElement("li");
-      item.textContent = line;
-      list.append(item);
-    }
-    labOut.replaceChildren(verdict, list);
+    place.size = Math.max(6, step * 0.72);
   }
 
-  labForm?.addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    if (labForm.dataset.results) return showRecorded(labForm.dataset.results);
-    labOut.textContent = "Running injector -> validator -> scorer -> SAMM -> classifier...";
-    const runButton = labForm.querySelector('button[type="submit"]');
-    runButton.disabled = true;
-    let data;
-    try {
-      const resp = await fetch("/api/simulate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          incident_type: document.getElementById("lab-type").value,
-          severity: document.getElementById("lab-sev").value,
-          seed: Number(document.getElementById("lab-seed").value || 7),
-          es_down: document.getElementById("lab-es").checked,
-        }),
-      });
-      if (!resp.ok) {
-        labOut.textContent = "Simulation failed. Check the recipe and the seed.";
-        return;
-      }
-      data = await resp.json();
-    } catch {
-      labOut.textContent = "The console did not answer. Try again.";
-      return;
-    } finally {
-      runButton.disabled = false;
+  let frame = 0;
+  function draw() {
+    const looked = section.classList.contains("looked");
+    const colours = looked ? [token("--bone"), token("--blue-deep")] : [token("--red"), token("--ink")];
+    pen.clearRect(0, 0, 900, 900);
+    let moving = false;
+    const ease = calm.matches ? 1 : 0.14;
+    for (const dot of order) {
+      dot.x += (dot.tx - dot.x) * ease;
+      dot.y += (dot.ty - dot.y) * ease;
+      dot.seen += (dot.show - dot.seen) * ease;
+      if (Math.abs(dot.tx - dot.x) + Math.abs(dot.ty - dot.y) > 0.5 || Math.abs(dot.show - dot.seen) > 0.02) moving = true;
+      if (dot.seen < 0.02) continue;
+      pen.globalAlpha = dot.seen;
+      pen.fillStyle = dot.real ? colours[0] : colours[1];
+      pen.beginPath();
+      pen.arc(dot.x, dot.y, place.size, 0, 7);
+      pen.fill();
     }
-    labOut.replaceChildren();
-    const h = document.createElement("strong");
-    h.textContent = `${data.verdict_display} (${data.priority})`;
-    const p = document.createElement("p");
-    p.style.margin = "8px 0";
-    p.textContent = data.summary;
-    const links = document.createElement("div");
-    links.style.display = "flex";
-    links.style.gap = "12px";
-    links.style.flexWrap = "wrap";
-    const a1 = document.createElement("a");
-    a1.href = data.console_url;
-    a1.className = "btn btn-main";
-    a1.textContent = "Open in Console";
-    links.append(a1);
-    if (data.repair_url) {
-      const a2 = document.createElement("a");
-      a2.href = data.repair_url;
-      a2.className = "btn btn-replay";
-      a2.textContent = "Inspect Replay Gate";
-      links.append(a2);
-    }
-    labOut.append(h, p, links);
+    frame = moving ? requestAnimationFrame(draw) : 0;
+  }
+
+  function show() {
+    const looked = look.getAttribute("aria-pressed") === "true";
+    const count = Number(noise.value);
+    // One account sits in every attack alert, and no false alert repeats an account.
+    // tests/unit/test_public_site.py checks this against the numbers from the Python code.
+    const share = looked ? Number(dial.dataset.left) : attack / (attack + count);
+    const missed = !looked && share < limit;
+    section.classList.toggle("looked", looked);
+    byId("noise-count").textContent = String(count);
+    byId("share").textContent = `${Math.round(share * 100)}%`;
+    byId("share-label").textContent = looked
+      ? `of what is left. Chance alone gives ${Math.round(Number(dial.dataset.chance) * 100)}%`
+      : "of all alerts touch the same ten accounts";
+    const verdict = byId("verdict");
+    const text = missed
+      ? "Palamedes says: bad release. The attack is missed"
+      : looked && count > 0 ? "Palamedes says: bad release and possible attack"
+      : "Palamedes says: attack";
+    if (verdict.textContent !== text) verdict.textContent = text;
+    verdict.classList.toggle("missed", missed);
+    look.textContent = looked ? "Bring the false alerts back" : "Look twice";
+    place();
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+  noise.addEventListener("input", () => {
+    look.setAttribute("aria-pressed", "false");
+    show();
   });
+  look.addEventListener("click", () => {
+    look.setAttribute("aria-pressed", String(look.getAttribute("aria-pressed") !== "true"));
+    show();
+  });
+  show();
+
+  /* The seal: a real fingerprint of the text in the box */
+  const record = byId("record");
+  const original = record.value;
+  const fingerprint = async (text) => {
+    const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  };
+  async function check() {
+    const text = record.value;
+    const [sealed, now] = await Promise.all([fingerprint(original), fingerprint(text)]);
+    if (text !== record.value) return; // a newer check is on its way
+    const seal = byId("seal");
+    const words = sealed === now ? "Seal intact" : "Seal broken. This record was changed";
+    if (seal.textContent !== words) seal.textContent = words;
+    seal.classList.toggle("broken", sealed !== now);
+    byId("print").textContent = now;
+  }
+  record.addEventListener("input", check);
+  byId("restore").addEventListener("click", () => {
+    record.value = original;
+    check();
+  });
+  check();
+
+  /* BB84: a listener guesses the wrong way to measure half of the time */
+  const listen = byId("listen");
+  const bits = byId("bits").getContext("2d");
+  const coin = () => Math.random() < 0.5;
+  function exchange() {
+    const listening = listen.getAttribute("aria-pressed") === "true";
+    const wrong = [];
+    while (wrong.length < 1280) {
+      const bit = coin(), sentAs = coin();
+      let travelling = bit, way = sentAs;
+      if (listening) {
+        const guess = coin();
+        if (guess !== way) travelling = coin();
+        way = guess;
+      }
+      const measuredAs = coin();
+      const received = measuredAs === way ? travelling : coin();
+      if (measuredAs === sentAs) wrong.push(received !== bit);
+    }
+    byId("errors").textContent = `${Math.round((wrong.filter(Boolean).length / wrong.length) * 100)}%`;
+    listen.textContent = listening ? "Stop listening" : "Start listening";
+    bits.clearRect(0, 0, 640, 160);
+    wrong.slice(0, 256).forEach((bad, i) => {
+      bits.fillStyle = bad ? token("--red") : token("--bone");
+      bits.fillRect((i % 32) * 20, Math.floor(i / 32) * 20, 16, 16);
+    });
+  }
+  listen.addEventListener("click", () => {
+    listen.setAttribute("aria-pressed", String(listen.getAttribute("aria-pressed") !== "true"));
+    exchange();
+  });
+  exchange();
 })();

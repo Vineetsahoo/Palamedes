@@ -82,6 +82,31 @@ Log lines and event fields can be written by an attacker. Published work has sho
 3. All SQL uses parameters. Never build a query by joining strings.
 4. Links in the console are built from known addresses and IDs, not from event content.
 
+### Signed evidence
+
+A record may be checked years later, when today's signatures could be forged. `palamedes/seal.py` signs each record twice, with ML-DSA-65 (quantum-safe) and Ed25519. Both must be valid.
+
+| Attack | Protection | Tested |
+|---|---|---|
+| Edit, delete or swap a record | Each record holds the fingerprint of the one before it | Yes |
+| Approve a fix with one stolen key | Two different, known people must sign the same fix | Yes |
+| Replace the model file | The file is signed and checked before loading | Yes, in the library. The scorer does not call it yet. |
+| Cut off the newest records | Publish the last fingerprint outside the system, such as in a release note | Yes, and it cannot be seen without that |
+| Record traffic now and read it later | ML-KEM for connections | No. Planned for a later version. |
+
+1. Private keys stay in `.keys/`, which Git ignores. Never print or commit one.
+2. A signature is bound to its use, so an approval cannot pass as a record.
+3. The numbers are in [version 4 results](results-v4.md).
+
+### Cryptography in this project
+
+| Where | Method | Quantum risk |
+|---|---|---|
+| Sealed records, approvals, model files | ML-DSA-65 with Ed25519, SHA-256 | Low: ML-DSA is built to resist it |
+| Duplicate check and account routing | SHA-256 | Low, and not a security feature |
+| Calls to Jira and GitHub | TLS, set by their servers | Depends on them |
+| Kafka and PostgreSQL on the laptop | None. They listen on `127.0.0.1` only. | Not exposed |
+
 ### Using an LLM
 
 An LLM may do one optional thing in the product: turn a finished evidence record into a readable summary (F26). It must not choose the cause, write a fix, run commands or read raw logs. Coding agents that work on this repository follow [AGENTS.md](AGENTS.md).
