@@ -39,7 +39,7 @@
       <img src="/assets/objects/blind.webp" alt="" class="l4" style="position: absolute; left: 592px; top: 338px; width: 334px; height: auto;">
       <img src="/assets/objects/ribbon.webp" alt="" class="l5" style="position: absolute; left: -240px; top: 800px; width: 900px; height: auto; filter: blur(9px) brightness(.92);">
       <p class="scene-caption" style="left: 48px; top: 640px; width: 360px; font-size: 46px; color: #0E0C0C;">A bad release can hide an attack.</p>
-      <p class="scene-caption" style="left: 1096px; top: 690px; width: 300px; font-size: 26px; color: #0E0C0C;">A case study on fraud alerts, with synthetic payments only. <a href="#results" style="color: inherit;">See the results so far</a></p>
+      <p class="scene-caption" style="left: 1096px; top: 690px; width: 300px; font-size: 26px; color: #0E0C0C;">A case study on fraud alerts, with synthetic payments only. <a href="#results" style="color: inherit;">See the result</a></p>
     </div>
   </section>
 
@@ -127,16 +127,67 @@
     </div>
   </section>
 
+  <!-- Every number here is read from evaluation/results/network_test.csv and .json. -->
   <section id="results" class="plain" aria-labelledby="results-title">
-    <h2 id="results-title" class="loud big">Results so far</h2>
-    <p class="intro">Two tests are done. The one that matters most is half way.</p>
-    <table class="results">
-      <thead><tr><th scope="col">Test</th><th scope="col">Result</th><th scope="col">What it means</th></tr></thead>
+    <h2 id="results-title" class="loud big">The attack was hidden</h2>
+    <p class="intro">We added 50 false alerts to an hour with an attack. The old rule then reported <strong>{{ network.main.old }}%</strong> of the attacks. Looking twice reported <strong>{{ network.main.new }}%</strong>. We measured this on days of IBM's data that we had kept closed, and we opened them once.</p>
+
+    <figure class="chart">
+      <figcaption>Attacks reported, by the number of false alerts added in the hour</figcaption>
+      <svg viewBox="0 0 1000 490" role="img" aria-label="Line chart. With 50 extra false alerts the old rule reports {{ network.main.old }}% of attacks and looking twice reports {{ network.main.new }}%. All values are in the table below.">
+        {% for share in (0, 50, 100) %}
+        <line class="grid" x1="90" x2="950" y1="{{ 410 - share * 3.8 }}" y2="{{ 410 - share * 3.8 }}"/>
+        <text class="tick" x="78" y="{{ 410 - share * 3.8 }}" text-anchor="end" dominant-baseline="middle">{{ share }}%</text>
+        {% endfor %}
+        {% for p in network.points %}
+        <text class="tick" x="{{ p.x }}" y="448" text-anchor="middle">{{ p.extra }}</text>
+        {% endfor %}
+        <polyline class="line old" points="{{ network.old_line }}"/>
+        <polyline class="line new" points="{{ network.new_line }}"/>
+        {% for p in network.points %}
+        <circle class="dot old" cx="{{ p.x }}" cy="{{ p.old_y }}" r="7"><title>{{ p.extra }} extra false alerts: the old rule reports {{ p.old }}%</title></circle>
+        <circle class="dot new" cx="{{ p.x }}" cy="{{ p.new_y }}" r="7"><title>{{ p.extra }} extra false alerts: looking twice reports {{ p.new }}%</title></circle>
+        {% endfor %}
+        <text class="name" x="640" y="{{ network.points[-1].new_y + 48 }}">Look twice</text>
+        <text class="name" x="{{ network.main.x + 24 }}" y="{{ network.main.old_y }}">Old rule</text>
+      </svg>
+    </figure>
+
+    <details class="numbers">
+      <summary>See all the numbers</summary>
+      <div class="scroll" tabindex="0" role="region" aria-label="All results">
+        <table id="results-table">
+          <thead>
+            <tr><th scope="col" rowspan="2">Extra false alerts</th><th scope="colgroup" colspan="2">Attacks reported</th><th scope="colgroup" colspan="2">Wrong warnings</th></tr>
+            <tr><th scope="col">Old rule</th><th scope="col">Look twice</th><th scope="col">Old rule</th><th scope="col">Look twice</th></tr>
+          </thead>
+          <tbody>
+          {% for p in network.points %}
+            <tr><th scope="row">{{ p.extra }}</th><td>{{ p.old }}%</td><td>{{ p.new }}%</td><td>{{ p.old_wrong }}%</td><td>{{ p.new_wrong }}%</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="note">{{ network.attack_hours }} hours with an attack, from {{ network.patterns }} of IBM's laundering patterns, and {{ network.quiet_hours }} hours without one. The old rule is read on its own here: ten accounts hold 30% of the alerts. In the application, a warning also needs twice the usual number of alerts, unless a bad release was confirmed.</p>
+    </details>
+
+    <div class="two findings">
+      <h3 class="lead">What it does not show</h3>
+      <ul class="suggestions">
+        <li>Our fraud model saw only {{ network.attack_hours }} of {{ network.attack_attempts }} attacks well enough to raise five alerts. It never saw some kinds, such as fan-in and stacked payments. A release cannot hide what the model misses.</li>
+        <li>Linked alerts alone did as well up to 50 extra alerts, without replaying the older model. Looking twice helped only with 100 or more.</li>
+        <li>Feedzai's idea of score mapping did as well as looking twice, when we added our linked-alerts check to it.</li>
+        <li>IBM's data is synthetic, and we squeezed each attack into one hour. Real banks will differ.</li>
+      </ul>
+    </div>
+
+    <table id="other-tests" class="results">
+      <thead><tr><th scope="col">Other tests</th><th scope="col">Result</th><th scope="col">What it means</th></tr></thead>
       <tbody>
         <tr>
-          <th scope="row">A bad release during an attack, on our simulator</th>
-          <td><span class="loud figure">{{ simulated.before.attack_reported }} to {{ simulated.after.attack_reported }}</span> of {{ simulated.attack_and_bad_release }} attacks reported</td>
-          <td>The repair works as written, with {{ simulated.after.wrong_warnings }} wrong warnings in {{ simulated.bad_release_alone }} hours without an attack. The simulator uses fixed scores, so it cannot show how often this happens in practice.</td>
+          <th scope="row">Our fraud model beside IBM's</th>
+          <td><span class="loud figure">{{ "%.1f" | format(network.test_with_last_days_f1 * 100) }}</span> F1 score</td>
+          <td>IBM's researchers report <a href="https://arxiv.org/abs/2402.08593">19.75 without graph features</a> and 63.23 with them. Our split is close to theirs, not identical. Without the last days, which are mostly laundering, our score is {{ "%.1f" | format(network.test_f1 * 100) }}.</td>
         </tr>
         <tr>
           <th scope="row">Five ways to tamper with the evidence</th>
@@ -144,9 +195,9 @@
           <td>Edited, deleted and swapped records, approvals with one stolen key, and a replaced model file. A cut at the end shows only when compared with the last published fingerprint.</td>
         </tr>
         <tr>
-          <th scope="row">IBM's HI-Small data, with a trained model</th>
-          <td><span class="loud figure">Practice done</span> Final days not opened</td>
-          <td>Five million payments, IBM's own laundering patterns and eight ways to decide, two of them built on an idea from Feedzai's newer work, MUSE. The method was chosen on the practice days, so only the final days will count. If a simpler fix wins, we will say so.</td>
+          <th scope="row">The repair on our own simulator</th>
+          <td><span class="loud figure">{{ simulated.before.attack_reported }} to {{ simulated.after.attack_reported }}</span> of {{ simulated.attack_and_bad_release }} attacks reported</td>
+          <td>A check that the code works as written. The simulator uses fixed scores, so it proves nothing about real life.</td>
         </tr>
       </tbody>
     </table>
@@ -197,7 +248,7 @@
     <p class="intro">These are proposals from a student project, not rules. Each one stands or falls with its test.</p>
     <ul class="suggestions">
       <li>Before a fraud model or limit changes, show how many known attacks are caught before and after.</li>
-      <li>Do not judge an attack by its share of alerts alone. Extra alerts can hide it.</li>
+      <li>Do not judge an attack by its share of alerts alone. In our test, 50 extra alerts hid more than half of the attacks.</li>
       <li>Sign incident evidence and approvals with a quantum-safe signature. An expert committee of India's central bank has <a href="https://www.rbi.org.in/scripts/PublicationReportDetails.aspx?UrlPage=&amp;ID=1330">proposed a move to quantum-safe methods</a>.</li>
       <li>Report a missing signal as missing, never as zero.</li>
     </ul>
@@ -210,7 +261,7 @@
     </div>
     <dl class="papers">
       <dt><a href="https://arxiv.org/abs/2306.16424">Realistic Synthetic Financial Transactions for Anti-Money Laundering Models</a></dt>
-      <dd>Erik Altman and colleagues, IBM Research and ETH Zurich, NeurIPS 2023. The payment data, and the model result we want to repeat.</dd>
+      <dd>Erik Altman and colleagues, IBM Research and ETH Zurich, NeurIPS 2023. The payment data and the laundering patterns.</dd>
       <dt><a href="https://arxiv.org/abs/1908.04240">Automatic Model Monitoring for Data Streams</a></dt>
       <dd>F&aacute;bio Pinto, Marco O. P. Sampaio and Pedro Bizarro, Feedzai, 2019. The method that notices a change without waiting for labels, called SAMM.</dd>
       <dt><a href="https://arxiv.org/abs/2602.11776">MUSE: Multi-Tenant Model Serving With Seamless Model Updates</a></dt>
@@ -221,7 +272,7 @@
 </main>
 
 <footer class="site-foot">
-  <p>The case study, the code and all test files will be linked here when the test on IBM's data is finished.</p>
+  <p>The full case study and the code will be linked here.</p>
   <p>Palamedes is an independent student project by Vineet Sahoo. It is not affiliated with or endorsed by IBM, ETH Zurich or Feedzai. It uses synthetic data only and must not be used for decisions about real customers.</p>
   {% if not public %}<p><a href="/incidents">Open the console</a></p>{% endif %}
 </footer>

@@ -288,7 +288,7 @@ One page that tells the case study in about three minutes. Four scenes carry the
 | 2 | Scene: bad release | A wrong model goes live |
 | 3 | Worked example | Add false alerts until the attack is missed, then press "Look twice" |
 | 4 | Scenes: look twice, still caught | The turn from red to blue |
-| 5 | Results so far | What was measured, what it means and what has not been run |
+| 5 | Results | The main chart, all numbers in a table, what the test does not show, and the other tests |
 | 6 | Why banks should care | Two public cases, with links |
 | 7 | Proof that lasts | Change a word and the seal breaks. Listen in on a quantum key. |
 | 8 | Suggestions | Four proposals, marked as proposals |
@@ -297,7 +297,8 @@ One page that tells the case study in about three minutes. Four scenes carry the
 **Rules**
 
 - Every number comes from a file that the code wrote (`page_data` in `scripts/build_site.py`). A test compares them.
-- What has not been measured says "Not run yet", as large as the other results.
+- What a result does not show stands directly under it, in the same text size.
+- In the main chart, red is the old rule and blue is looking twice. Both lines carry their name.
 - Red dots are the attack and black dots are false alerts. After "Look twice" the ground turns blue, and the attack turns bone, because red on blue cannot be read.
 - Without JavaScript the example is a table, and the two demos show only their explanation.
 - Phones use a tall 780 x 1400 board for the scenes. In the example, the dots stay next to the slider.

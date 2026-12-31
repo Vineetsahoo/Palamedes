@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 from pathlib import Path
@@ -72,9 +73,28 @@ def test_the_slider_uses_the_same_sum_as_the_python_code() -> None:
     assert {p["share_left"] for p in example["points"]} == {1.0}
 
 
-def test_what_is_not_measured_is_said_openly(page: str) -> None:
-    results = ROOT / "evaluation/results/network_test_hours.csv"
-    assert ("Final days not opened" in page) is not results.exists()
+def test_the_main_chart_shows_the_final_test(page: str) -> None:
+    with (ROOT / "evaluation/results/network_test.csv").open(encoding="utf-8") as handle:
+        rows = {
+            (r["method"], int(r["extra"])): r
+            for r in csv.DictReader(handle)
+            if r["release"] == "loose_limit"
+        }
+    table = page[page.index('id="results-table"') : page.index('id="other-tests"')]
+    for extra in (0, 10, 25, 50, 100, 200, 400):
+        cells = [
+            f"{float(rows[method, extra][column]):.0%}"
+            for column in ("reported", "wrong_warnings")
+            for method in ("today", "twice_linked")
+        ]
+        shown = "".join(f"<td>{cell}</td>" for cell in cells)
+        assert f'<th scope="row">{extra}</th>{shown}' in table
+
+
+def test_the_limits_of_the_result_are_on_the_page(page: str) -> None:
+    facts = json.loads((ROOT / "evaluation/results/network_test.json").read_text())
+    assert f"{facts['attack_hours']} of {facts['attack_attempts']}" in page
+    assert "Linked alerts alone did as well" in page
 
 
 def test_both_papers_and_the_independence_line_are_there(page: str) -> None:
