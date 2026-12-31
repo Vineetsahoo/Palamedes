@@ -42,7 +42,7 @@ The old rule is "ten accounts hold 30% of all alerts", read on its own. In the a
 - **Score mapping did as well too.** With the idea from Feedzai's MUSE and our linked-alerts check, the numbers for a loosened limit are the same as ours. With the model trained on the wrong unit it was slightly better: 98% against 95%.
 - **The wrong-unit model caused no flood here.** It raised about as many alerts as usual, so the old rule still reported 99% of those attacks. Only the loosened limit hid them.
 - **The old rule is our own**, not one taken from a bank or a product.
-- **Busy accounts were not tested on their own.** Honest customers who pay the same shop could look linked.
+- **Busy accounts and adapting attackers beat the check.** See [the extra tests](#1c-extra-tests-after-the-final-result).
 - IBM's data is synthetic, and squeezing a pattern into one hour is our change.
 
 ### Our model beside IBM's
@@ -86,6 +86,52 @@ Repeat it: `python -m evaluation.simulated`
 
 - **Simpler ways did as well.** Linked alerts without a replay (up to 200 extra alerts), and score mapping together with linked alerts, gave the same answers.
 - **Few patterns.** The model saw only fan-out and scatter-gather attacks well enough. It missed 199 of 220 attempts, so these days said nothing about chains and cycles.
+
+## 1c. Extra tests after the final result
+
+Run on 31 December 2026 after the final test, with [rules saved first](superpowers/specs/2026-12-31-extra-tests.md). Nothing was tuned, and the final result does not change. Every summary was counted again from the single rows.
+
+**Other seeds, and LI-Small, at 50 extra false alerts**
+
+| Test | Attack hours | Old rule | Linked only | Look twice | Wrong warnings, look twice |
+|---|---|---|---|---|---|
+| Final test, seed 7 | 131 | 43% | 100% | 98% | 0% |
+| HI-Small, seed 8 | 140 | 22% | 100% | 99% | 0% |
+| HI-Small, seed 9 | 120 | 25% | 100% | 100% | 0% |
+| HI-Small, seed 10 | 140 | 28% | 100% | 100% | 0% |
+| HI-Small, seed 11 | 134 | 17% | 100% | 100% | 0% |
+| HI-Small, seed 12 | 105 | 32% | 100% | 99% | 0% |
+| LI-Small, seed 7 | 23 | 30% | 100% | 100% | 3% |
+
+- All five seeds met the three pass marks. The old rule did worse than in the final test every time.
+- **LI-Small is too small to judge.** We had set a minimum of 30 attack hours and it gave 23, from 5 patterns. The model's F1 there is only 17.5. With 100 extra alerts, linked alerts alone fell to 65% and looking twice stayed at 100%.
+
+**Busy accounts: wrong warnings, 320 tries for each size**
+
+| Honest alerts on one account | Look twice, only the new version flags them | Look twice, both versions flag them | Linked only |
+|---|---|---|---|
+| 2 | 0% | 0% | 0% |
+| 3 | 0% | 91% | 91% |
+| 5 | 0% | 100% | 100% |
+| 10 | 0% | 100% | 100% |
+| 20 | 0% | 100% | 100% |
+
+**This is the main weakness.** Looking twice removes what only the new version flags, by design. When both versions flag a busy account it cannot tell honest customers from an attack. The old rule warned in every one of these tries, because 30% of a small pile is easy to reach.
+
+**Attackers who share fewer accounts, 540 attempts for each row**
+
+| Payments in a row that may share accounts | Model raises 5 or more alerts | Reported by looking twice |
+|---|---|---|
+| All, through new accounts | 97 | 97 |
+| At most 10 | 64 | 60 |
+| At most 5 | 13 | 8 |
+| At most 3 | 12 | 3 |
+| At most 2 | 12 | 0 |
+| None | 7 | 0 |
+
+Moving the whole attack to new accounts already lowers what the model sees, from 131 to 97. Splitting it hides most of the rest.
+
+Files: `extra_seed_8.csv` to `extra_seed_12.csv`, `extra_li_small.csv` and `extra_stress.csv` in [`evaluation/results`](../evaluation/results), each with a `.json` and a file with every hour.
 
 ## 2. Tamper tests
 

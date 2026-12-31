@@ -114,6 +114,58 @@ def network_result() -> dict[str, Any]:
     }
 
 
+SEEDS = range(8, 13)
+THREE = ("today", "linked", "twice_linked")
+
+
+def extra_result() -> dict[str, Any]:
+    """The tests after the final one: other seeds, other data, and two ways to make it fail."""
+
+    def one(name: str, file: str) -> dict[str, Any]:
+        at_50 = {
+            r["method"]: r
+            for r in read_rows(f"{file}.csv")
+            if r["release"] == "loose_limit" and int(r["extra"]) == 50
+        }
+        ours = at_50["twice_linked"]
+        return {
+            "name": name,
+            "hours": int(ours["attack_hours"]),
+            "patterns": int(ours["patterns"]),
+            "reported": [percent(at_50[m]["reported"]) for m in THREE],
+            "wrong": percent(ours["wrong_warnings"]),
+        }
+
+    seeds = [one(f"HI-Small, seed {s}", f"extra_seed_{s}") for s in SEEDS]
+    stress = {
+        (r["case"], int(float(r["level"])), r["method"]): r for r in read_rows("extra_stress.csv")
+    }
+    evade = []
+    for level in (0, 10, 5, 3, 2, 1):
+        row = stress["evade", level, "twice_linked"]
+        seen = int(row["seen"])
+        reported = round(float(row["warned"]) * seen)
+        evade.append({"level": level, "tried": int(row["tried"]), "seen": seen, "ours": reported})
+    old, new = ([s["reported"][i] for s in seeds] for i in (0, 2))
+    return {
+        "seeds": seeds,
+        "old": (min(old), max(old)),
+        "new": (min(new), max(new)),
+        "other_data": one("LI-Small, seed 7", "extra_li_small"),
+        "busy": [
+            {
+                "size": size,
+                "new_only": percent(stress["busy_new_only", size, "twice_linked"]["warned"]),
+                "both": percent(stress["busy_both", size, "twice_linked"]["warned"]),
+                "one_look": percent(stress["busy_new_only", size, "linked"]["warned"]),
+                "tried": int(stress["busy_both", size, "linked"]["tried"]),
+            }
+            for size in (2, 3, 5, 10, 20)
+        ],
+        "evade": evade,
+    }
+
+
 def page_data() -> dict[str, Any]:
     """Every number on the page, read from the files that the code wrote."""
 
@@ -125,6 +177,7 @@ def page_data() -> dict[str, Any]:
         "example": read("site/example.json"),
         "simulated": read("evaluation/results/simulated.json"),
         "network": network_result(),
+        "extra": extra_result(),
         "tamper_tries": tamper["trials"] * len(tamper["accepted_seal_off"]),
         "tamper_off": sum(tamper["accepted_seal_off"].values()),
         "tamper_on": sum(tamper["accepted_seal_on"].values()),

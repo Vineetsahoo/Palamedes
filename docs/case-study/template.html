@@ -13,11 +13,11 @@
 <section class="title-page">
   <p class="kind">Palamedes case study</p>
   <h1>Bad releases can hide laundering attacks</h1>
-  <p class="subtitle">How often it happens on IBM's synthetic payment data, and how checking for linked alerts prevents it</p>
+  <p class="subtitle">How often it happens on IBM's synthetic payment data, and how well a check for linked alerts prevents it</p>
   <table class="info">
     <tbody>
       <tr><th>Author</th><td>Vineet Sahoo</td></tr>
-      <tr><th>Version</th><td>1.0, first release</td></tr>
+      <tr><th>Version</th><td>1.1. Adds the extra tests in section 4.4 and more earlier work.</td></tr>
       <tr><th>Date</th><td>{{ date }}</td></tr>
       <tr><th>Written for</th><td>Fraud and money-laundering teams, engineers who release fraud models, and researchers</td></tr>
       <tr><th>Code and results</th><td><a href="https://github.com/Vineetsahoo/Palamedes">github.com/Vineetsahoo/Palamedes</a></td></tr>
@@ -43,7 +43,8 @@
   {{ toc("s41", "4.1 Attacks reported", true) }}
   {{ toc("s42", "4.2 Why linked alerts work", true) }}
   {{ toc("s43", "4.3 Comparison with other methods", true) }}
-  {{ toc("s44", "4.4 Protecting the evidence", true) }}
+  {{ toc("s44", "4.4 Extra tests after the final result", true) }}
+  {{ toc("s45", "4.5 Protecting the evidence", true) }}
   {{ toc("s5", "5. Discussion") }}
   {{ toc("s51", "5.1 What it means", true) }}
   {{ toc("s52", "5.2 Limits", true) }}
@@ -70,7 +71,8 @@
   </tbody>
 </table>
 </div>
-<p>The gain comes from checking whether alerts are <strong>linked</strong> through shared accounts. Up to 50 extra alerts, that check alone does as well as my full repair. The second step, which also removes alerts that the older model does not raise, matters only in larger floods.</p>
+<p>The gain comes from checking whether alerts are <strong>linked</strong> through shared accounts. Up to 50 extra alerts, that check alone does as well as my full repair. The second step, which also removes alerts that the older model does not raise, matters in larger floods and when the new release floods one busy account.</p>
+<p><strong>Extra tests.</strong> With five other seeds, looking twice reported {{ extra.new[0] }}% to {{ extra.new[1] }}% of attacks and the old rule {{ extra.old[0] }}% to {{ extra.old[1] }}%. The check has one clear weakness: when both versions of the model flag honest customers of one busy account, it warns wrongly almost every time from three such alerts on.</p>
 <p><strong>Recommendation.</strong> Do not judge an attack by its share of alerts alone. Before each change to a fraud model or its limit, test whether known attacks are still reported.</p>
 <p><strong>Main limits.</strong> The data is synthetic, each attack is squeezed into one hour, and the rule that fails is my own, so I do not know how many banks use one like it. The fraud model saw only {{ network.attack_hours }} of {{ network.attack_attempts }} attack attempts well enough to test. Section 5.2 lists the limits in full.</p>
 
@@ -109,14 +111,15 @@
   <li><strong>SAMM</strong> [2], by Pinto, Sampaio and Bizarro at Feedzai, notices that the data behind a live fraud model has changed, without waiting for labels. Palamedes uses this idea to notice a jump. The mistake in this report comes in my own step after that, not in their method.</li>
   <li><strong>MUSE</strong> [3], from Feedzai, maps the scores of a new model to a fixed scale, so that an update does not change the number of alerts. Where it is used, a bad release may never cause a flood. I compare with a short version of the idea that I wrote myself, not with their system.</li>
 </ul>
-<p>Linking alerts is not new. Eddin and colleagues [4] use links between accounts to rank money-laundering alerts, and Eckhoff and colleagues [5] group security alerts that share a user or an address. What I add is a measurement of how a bad release hides an attack, and a test of linked alerts as the answer to it. I have not done a full literature review.</p>
+<p><strong>Hiding an attack among false alerts is a known problem</strong> in computer security. Tedesco and Aickelin [4] describe attackers who flood a system with alerts on purpose. Here the flood comes from the bank's own release. Srivastava and colleagues [5] show that a model update can break cases that worked before, even when the new model is better overall.</p>
+<p><strong>Linking alerts is not new either.</strong> Eddin and colleagues [6] use links between accounts to rank money-laundering alerts, and Eckhoff and colleagues [7] group security alerts that share a user or an address. Scan statistics [8] look for connected groups that are unusual compared with the past, with more careful statistics than mine. What I add is a measurement of how a bad release hides an attack, and a test of linked alerts as the answer to it. I found no study of exactly this question, but this was not a full literature review.</p>
 
 <h2 id="s3">3. Method</h2>
 <h3 id="s31">3.1 Data and fraud model</h3>
 <p>I sorted the payments by time and split them as in Figure 2. The model is XGBoost, a common method for tables of data. The rules and pass marks were fixed on the practice days. The first version, tested on five small banks, failed there, so I moved to the whole network and to linked alerts before the final days were opened.</p>
 <figure>
   <div class="split" role="img" aria-label="Payments in time order: 60% to train, 20% to practise, 20% for the final test"><span style="flex: 60">Train the model, 60%</span><span style="flex: 20">Practise, 20%</span><span class="final" style="flex: 20">Final test, 20%</span></div>
-  <figcaption><b>Figure 2.</b> The {{ "{:,}".format(network.payments) }} payments in time order, up to 10 September 2022. The few days after that are mostly laundering [6] and are left out.</figcaption>
+  <figcaption><b>Figure 2.</b> The {{ "{:,}".format(network.payments) }} payments in time order, up to 10 September 2022. The few days after that are mostly laundering [9] and are left out.</figcaption>
 </figure>
 <h3 id="s32">3.2 Attack hours and bad releases</h3>
 <p>I took IBM's laundering patterns from the final days and replayed each one inside 10 different hours. If the model raised at least five alerts on the pattern, the hour counts as an <strong>attack hour</strong>. The same kind of hour with the laundering removed is a <strong>quiet hour</strong>.</p>
@@ -162,7 +165,7 @@
   {{ charts.histogram(network.linked) }}
   <figcaption><b>Figure 5.</b> Number of alerts in the largest linked group, as a share of the hours of each kind.</figcaption>
 </figure>
-<p>In quiet hours, at most {{ network.linked.quiet_most }} alerts were linked. In attack hours, {{ network.linked.attack_middle }} was typical. The two groups hardly overlap, so the check does not need a carefully chosen limit. The two attack hours that were missed were both cycles, where money goes round and comes back. The model raised only five alerts on each, and two or three of them were linked.</p>
+<p>In quiet hours, at most {{ network.linked.quiet_most }} alerts were linked. In attack hours, {{ network.linked.attack_middle }} was typical. In this data the two groups hardly overlap. Section 4.4 shows where that breaks. The two attack hours that were missed were both cycles, where money goes round and comes back. The model raised only five alerts on each, and two or three of them were linked.</p>
 <h3 id="s43">4.3 Comparison with other methods</h3>
 <figure>
   {{ charts.methods(network) }}
@@ -173,11 +176,40 @@
   <li><strong>One look is often enough.</strong> Linked alerts alone reported every attack here. With 400 extra alerts they fell to {{ one_look.at_400 }}% and warned wrongly in {{ one_look.wrong_400 }}% of quiet hours.</li>
   <li><strong>Score mapping does as well</strong> once linked alerts are added. A bank that already maps its scores may need only that check.</li>
 </ul>
-<h3 id="s44">4.4 Protecting the evidence</h3>
-<p>An incident record may be checked years later, so it should be hard to change quietly. An expert committee of India's central bank warns that signatures made today could be forged by a future quantum computer, a risk it calls "Trust Now, Forge Later" [7]. Palamedes therefore chains its records together and signs each one twice: with ML-DSA, a quantum-safe US federal standard [8] developed by IBM Research with outside partners [9], and with Ed25519, which is common today. A repair needs two approvals.</p>
+<h3 id="s44">4.4 Extra tests after the final result</h3>
+<p>These tests came after the final result and did not change the method. Their rules were saved before they ran. Tables 3 and 4 use 50 extra false alerts.</p>
 <div class="table short">
 <table>
-  <caption>Table 3. Tampering attempts that were accepted, out of 200 each</caption>
+  <caption>Table 3. The same test with other seeds and other data</caption>
+  <thead><tr><th rowspan="2">Test</th><th class="num" rowspan="2">Attack hours</th><th class="num" colspan="3">Attacks reported</th><th class="num" rowspan="2">Wrong warnings, look twice</th></tr>
+  <tr><th class="num">Old rule</th><th class="num">Linked only</th><th class="num">Look twice</th></tr></thead>
+  <tbody>
+    <tr class="ours"><td style="white-space: nowrap">Final test, seed 7</td><td class="num">{{ network.attack_hours }}</td>{% for v in final_three %}<td class="num">{{ v }}%</td>{% endfor %}<td class="num">{{ network.main.new_wrong }}%</td></tr>
+    {% for r in extra.seeds + [extra.other_data] %}<tr><td style="white-space: nowrap">{{ r.name }}</td><td class="num">{{ r.hours }}</td>{% for v in r.reported %}<td class="num">{{ v }}%</td>{% endfor %}<td class="num">{{ r.wrong }}%</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<p><strong>Other seeds.</strong> The seed changes the model, the hours and the random draws. Looking twice met the pass marks every time. The old rule did worse than in the final test, so the {{ network.main.old }}% in this report is kind to it.</p>
+<p><strong>Other data.</strong> LI-Small has less laundering. The model was weak there and gave {{ extra.other_data.hours }} attack hours from {{ extra.other_data.patterns }} patterns. I had set a minimum of 30 hours, so <strong>this result is too small to judge</strong>.</p>
+<figure>
+  {{ charts.pairs(busy_rows, "Only the new version flags them", "Both versions flag them") }}
+  <figcaption><b>Figure 7.</b> Wrong warnings by looking twice, when honest customers of one busy account become alerts and there is no other flood. {{ extra.busy[0].tried }} tries for each size, in {{ network.quiet_hours }} quiet hours.</figcaption>
+</figure>
+<p><strong>Busy accounts.</strong> When only the new version flags them, looking twice removes them, as it is built to do. Linked alerts alone then warned wrongly in {{ extra.busy[1].one_look }}% to {{ extra.busy[2].one_look }}% of tries from three alerts on. When both versions flag them, <strong>looking twice fails too</strong>. This is the main weakness of the method: it finds linked alerts, and cannot tell a launderer from a busy shop.</p>
+<div class="table short">
+<table>
+  <caption>Table 4. Attackers who share fewer accounts, {{ extra.evade[0].tried }} attempts for each row</caption>
+  <thead><tr><th>Payments in a row that may share accounts</th><th class="num">Fraud model raises 5 alerts or more</th><th class="num">Of these, reported by looking twice</th></tr></thead>
+  <tbody>{% for r in extra.evade %}<tr><td>{{ "All, but through new accounts" if r.level == 0 else ("At most " ~ r.level if r.level > 1 else "None") }}</td><td class="num">{{ r.seen }}</td><td class="num">{{ r.ours }}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+<p><strong>Adapting attackers.</strong> Splitting an attack over more accounts works against this system. It hides most attacks from the fraud model first, and what is left often passes the check for links as well.</p>
+<h3 id="s45">4.5 Protecting the evidence</h3>
+<p>An incident record may be checked years later, so it should be hard to change quietly. An expert committee of India's central bank warns that signatures made today could be forged by a future quantum computer, a risk it calls "Trust Now, Forge Later" [10]. Palamedes therefore chains its records together and signs each one twice: with ML-DSA, a quantum-safe US federal standard [11] developed by IBM Research with outside partners [12], and with Ed25519, which is common today. A repair needs two approvals.</p>
+<div class="table short">
+<table>
+  <caption>Table 5. Tampering attempts that were accepted, out of 200 each</caption>
   <thead><tr><th>Attempt</th><th class="num">Plain records</th><th class="num">Signed records</th></tr></thead>
   <tbody>{% for t in tampering %}<tr><td>{{ t.name }}</td><td class="num">{{ t.off }}</td><td class="num">{{ t.on }}</td></tr>{% endfor %}</tbody>
 </table>
@@ -186,11 +218,11 @@
 
 <h2 id="s5">5. Discussion</h2>
 <h3 id="s51">5.1 What it means</h3>
-<p>The system had the evidence and asked it a question that false alerts could answer wrongly. A share depends on everything else in the pile. A link between two accounts does not.</p>
+<p>The system had the evidence and asked it a question that false alerts could answer wrongly. A share depends on everything else in the pile. A link between two accounts does not. But a link is only a reason to look. Honest customers of a busy account are linked too, so a person has to check every warning.</p>
 <p>The cost has two parts. The first is time: extra alerts &times; minutes for each alert &times; cost of a minute. If an alert takes 10 minutes, which is an assumption, 50 extra alerts are more than eight hours of work. The second is what goes unseen. Two published cases show how expensive quiet failures in monitoring can be. They had different causes, and I do not claim that this repair would have prevented them.</p>
 <ul>
-  <li><strong>Starling Bank</strong> was fined &pound;28,959,426 in the United Kingdom in 2024. Since 2017, its screening had checked customers against only a fraction of the sanctions list [10].</li>
-  <li><strong>TD Bank</strong> left 92% of its transaction volume unmonitored from 2018 to 2024, about $18.3 trillion, and agreed to pay a combined $1.8 billion in penalties in the United States [11].</li>
+  <li><strong>Starling Bank</strong> was fined &pound;28,959,426 in the United Kingdom in 2024. Since 2017, its screening had checked customers against only a fraction of the sanctions list [13].</li>
+  <li><strong>TD Bank</strong> left 92% of its transaction volume unmonitored from 2018 to 2024, about $18.3 trillion, and agreed to pay a combined $1.8 billion in penalties in the United States [14].</li>
 </ul>
 <h3 id="s52">5.2 Limits</h3>
 <p>The largest limit is the fraud model itself. It raised at least five alerts in only {{ seen_share }}% of the attempts, and never for four of the eight kinds of pattern. In the other attempts there was nothing that a release could hide.</p>
@@ -203,20 +235,21 @@
     <div>{{ charts.bars(kinds, "Attempts seen well enough, by kind of pattern") }}</div>
   </div>
   <p class="key"><span><i style="background: var(--red)"></i>Seen well enough: {{ network.attack_hours }}</span><span><i style="background: #d6d6d6"></i>Missed: {{ network.attack_attempts - network.attack_hours }}</span></p>
-  <figcaption><b>Figure 7.</b> Attack attempts that the model saw well enough to test: all together, and by kind of pattern.</figcaption>
+  <figcaption><b>Figure 8.</b> Attack attempts that the model saw well enough to test: all together, and by kind of pattern.</figcaption>
 </figure>
 <div class="table">
 <table>
-  <caption>Table 4. Other limits, and what would settle them</caption>
+  <caption>Table 6. Other limits, and what would settle them</caption>
   <thead><tr><th style="width: 58%">Limit</th><th>What would settle it</th></tr></thead>
   <tbody>
     <tr><td><strong>The old rule is mine.</strong> It is a simple rule from my own project, not one taken from a bank or a product.</td><td>Asking fraud teams how they decide that a jump is an attack</td></tr>
-    <tr><td><strong>One synthetic data set, one model and one seed.</strong> I do not know how often this happens in a real bank.</td><td>Other AMLworld sets, then real alerts inside a bank</td></tr>
+    <tr><td><strong>Synthetic data from one maker.</strong> LI-Small gave too few attacks to judge. I do not know how often this happens in a real bank.</td><td>Larger AMLworld sets, then real alerts inside a bank</td></tr>
     <tr><td><strong>Attacks are squeezed into one hour.</strong> Real laundering is often slow.</td><td>Longer time windows</td></tr>
-    <tr><td><strong>Few independent attacks.</strong> The hours come from {{ network.patterns }} patterns. Looking twice reported {{ always }} of them in every hour (95% range {{ range_low }}% to {{ range_high }}%).</td><td>More patterns</td></tr>
+    <tr><td><strong>Few independent attacks.</strong> The hours come from {{ network.patterns }} patterns, and the other seeds use the same days. Looking twice reported {{ always }} of them in every hour (95% range {{ range_low }}% to {{ range_high }}%).</td><td>More patterns</td></tr>
     <tr><td><strong>Few quiet hours.</strong> No wrong warning in {{ network.quiet_hours }} hours still allows a true rate of up to {{ wrong_high }}%.</td><td>More quiet hours</td></tr>
-    <tr><td><strong>Busy accounts.</strong> Many honest customers pay the same shop or employer, so their alerts would look linked. I did not test this on its own.</td><td>A test with false alerts around busy accounts</td></tr>
-    <tr><td><strong>Attackers can adapt.</strong> Someone who avoids shared accounts would not form a linked group.</td><td>A test with attacks made to avoid the check</td></tr>
+    <tr><td><strong>Busy accounts cause wrong warnings</strong> when both versions flag them (section 4.4).</td><td>Comparing each account with its own past, which I have not tested</td></tr>
+    <tr><td><strong>Attackers can adapt</strong> by sharing fewer accounts (section 4.4).</td><td>A stronger fraud model, and links other than accounts, such as devices</td></tr>
+    <tr><td><strong>Old attacks in the history.</strong> The check compares with earlier alerts. If these hold many attacks, a new one stands out less. I saw this on made-up data and have not measured it.</td><td>A test with more laundering in the history</td></tr>
     <tr><td><strong>Not in live use.</strong> The repair works in tests and in the project's simulator. The live service does not replay releases yet, and it does not sign its records.</td><td>Finishing that part of the software</td></tr>
   </tbody>
 </table>
@@ -226,12 +259,12 @@
 <p>These are suggestions from a student project for banks, software makers and regulators. Each stands beside its evidence.</p>
 <div class="table">
 <table>
-  <caption>Table 5. Recommendations</caption>
+  <caption>Table 7. Recommendations</caption>
   <thead><tr><th style="width: 50%">Suggestion</th><th>Evidence</th></tr></thead>
   <tbody>
-    <tr><td>1. Do not judge an attack by its share of alerts alone. Check whether alerts are linked.</td><td>50 extra alerts hid more than half of the attacks (section 4.1)</td></tr>
+    <tr><td>1. Do not judge an attack by its share of alerts alone. Check whether alerts are linked, and let a person decide.</td><td>50 extra alerts hid more than half of the attacks (section 4.1). Links alone cannot tell an attack from a busy shop (section 4.4).</td></tr>
     <tr><td>2. Before a fraud model or its limit changes, show how many known attacks are reported before and after.</td><td>A loosened limit was enough to hide them (section 4.1)</td></tr>
-    <tr><td>3. Sign incident records and approvals with a quantum-safe signature.</td><td>All 1,000 tampering attempts passed without it, and none with it (section 4.4). India's Q-SAFE committee proposes steps for 2027 to 2029 [7]. They are proposals, not rules.</td></tr>
+    <tr><td>3. Sign incident records and approvals with a quantum-safe signature.</td><td>All 1,000 tampering attempts passed without it, and none with it (section 4.5). India's Q-SAFE committee proposes steps for 2027 to 2029 [10]. They are proposals, not rules.</td></tr>
     <tr><td>4. Report a missing signal as missing, never as zero.</td><td>A design rule of this project, not measured on IBM's data</td></tr>
   </tbody>
 </table>
@@ -239,15 +272,18 @@
 <p><strong>A first step for any team:</strong> take the last bad release. Count the alerts from that hour that the older version also raised, and see how many share an account.</p>
 
 <h2 id="s7">7. Conclusion</h2>
-<p>On IBM's synthetic data, a loosened alert limit was enough to hide most attacks from a rule based on shares. Checking whether alerts are linked brought them back, and removing the new release's own alerts first kept the check reliable in the largest floods. The next steps are to test it with busy accounts and other data sets, and to learn from fraud teams whether they see the same problem.</p>
+<p>On IBM's synthetic data, a loosened alert limit was enough to hide most attacks from a rule based on shares. Checking whether alerts are linked brought them back, and removing the new release's own alerts first kept the check reliable in the largest floods. The same held with five other seeds. The check still warns wrongly about busy accounts, and attackers can avoid it. The next steps are to handle busy accounts, to test on a larger data set, and to learn from fraud teams whether they see the same problem.</p>
 
 <h2 id="refs">References</h2>
 <ol class="refs">
   <li>E. Altman, J. Blanu&scaron;a, L. von Niederh&auml;usern, B. Egressy, A. Anghel, K. Atasu. Realistic Synthetic Financial Transactions for Anti-Money Laundering Models. NeurIPS 2023. <a href="https://arxiv.org/abs/2306.16424">arXiv:2306.16424</a></li>
   <li>F. Pinto, M. O. P. Sampaio, P. Bizarro. Automatic Model Monitoring for Data Streams. 2019. <a href="https://arxiv.org/abs/1908.04240">arXiv:1908.04240</a></li>
   <li>Feedzai. MUSE: Multi-Tenant Model Serving With Seamless Model Updates. 2026. <a href="https://arxiv.org/abs/2602.11776">arXiv:2602.11776</a></li>
+  <li>G. Tedesco, U. Aickelin. Strategic Alert Throttling for Intrusion Detection Systems. WSEAS 2005. <a href="https://arxiv.org/abs/0801.4119">arXiv:0801.4119</a></li>
+  <li>M. Srivastava, B. Nushi, E. Kamar, S. Shah, E. Horvitz. An Empirical Analysis of Backward Compatibility in Machine Learning Systems. KDD 2020. <a href="https://arxiv.org/abs/2008.04572">arXiv:2008.04572</a></li>
   <li>A. N. Eddin, J. Bono, D. Apar&iacute;cio, D. Polido, J. T. Ascens&atilde;o, P. Bizarro, P. Ribeiro. Anti-Money Laundering Alert Optimization Using Machine Learning with Graphs. 2021. <a href="https://arxiv.org/abs/2112.07508">arXiv:2112.07508</a></li>
   <li>M. W. Eckhoff and others. A Graph-Based Approach to Alert Contextualisation in Security Operations Centres. 2025. <a href="https://arxiv.org/abs/2509.12923">arXiv:2509.12923</a></li>
+  <li>C. Wang, D. B. Neill, F. Chen. Calibrated Nonparametric Scan Statistics for Anomalous Pattern Detection in Graphs. AAAI 2022. <a href="https://arxiv.org/abs/2206.12786">arXiv:2206.12786</a></li>
   <li>Auditing fraud-specific edge features in graph attention models. 2026. <a href="https://arxiv.org/abs/2605.18913">arXiv:2605.18913</a></li>
   <li>Reserve Bank of India. Q-SAFE Committee Report. December 2026. <a href="https://www.rbi.org.in/scripts/PublicationReportDetails.aspx?UrlPage=&amp;ID=1330">rbi.org.in</a></li>
   <li>National Institute of Standards and Technology. FIPS 204, Module-Lattice-Based Digital Signature Standard. August 2024. <a href="https://doi.org/10.6028/NIST.FIPS.204">doi.org/10.6028/NIST.FIPS.204</a></li>
@@ -273,7 +309,7 @@
   <caption>Table B1. F1 score on HI-Small, from 0 to 100, higher is better</caption>
   <thead><tr><th>Model</th><th class="num">F1</th></tr></thead>
   <tbody>
-    <tr><td>IBM's researchers, without graph features [12]</td><td class="num">{{ scores[0].shown }}</td></tr>
+    <tr><td>IBM's researchers, without graph features [15]</td><td class="num">{{ scores[0].shown }}</td></tr>
     <tr><td>This study, without the last days (used in the test)</td><td class="num">{{ scores[1].shown }}</td></tr>
     <tr><td>This study, with the last days, closer to their split</td><td class="num">{{ scores[2].shown }}</td></tr>
     <tr><td>IBM's researchers, with graph features [1]</td><td class="num">{{ scores[3].shown }}</td></tr>
@@ -289,7 +325,7 @@
     <tr><th>Data</th><td>AMLworld HI-Small, licence CDLA-Sharing-1.0. The SHA-256 of the file starts with b19d39f5.</td></tr>
     <tr><th>Final run</th><td>31 December 2026, once, with seed {{ network.seed }}, on GitHub Actions</td></tr>
     <tr><th>Steps</th><td><code>docs/REPEAT.md</code>. The test takes about 15 minutes and 4 GB of memory.</td></tr>
-    <tr><th>Saved design</th><td><code>docs/superpowers/specs/2026-12-30-case-study-design.md</code></td></tr>
+    <tr><th>Saved rules</th><td><code>2026-12-30-case-study-design.md</code> for the final test and <code>2026-12-31-extra-tests.md</code> for the extra ones, in <code>docs/superpowers/specs</code></td></tr>
     <tr><th>Results</th><td><code>docs/results-v4.md</code>, and one row for each hour in <code>evaluation/results</code></td></tr>
     <tr><th>Licence</th><td>MIT, for the code</td></tr>
   </tbody>

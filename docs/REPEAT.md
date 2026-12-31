@@ -48,7 +48,20 @@ The first one gives exactly the saved file. The second gives the same counts, an
 
 On GitHub, step 4 is the same workflow with `test`. The last command refuses to run twice, and refuses to run before step 3.
 
-## 4. The case study and the website
+## 4. The extra tests
+
+On GitHub, choose `seeds`, `li-small` or `stress` in the same workflow. On your computer:
+
+```sh
+.venv/bin/python -m evaluation.extra seed --seed 8
+.venv/bin/python -m evaluation.extra stress
+.venv/bin/python scripts/fetch_hi_small.py LI-Small   # another download
+.venv/bin/python -m evaluation.extra li-small
+```
+
+Each one takes 15 to 40 minutes. A test whose result file exists does not run again, so use `--out` with a new folder that holds a copy of `network_settings.json`.
+
+## 5. The case study and the website
 
 ```sh
 make case-study   # site/palamedes-case-study.pdf

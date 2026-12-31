@@ -14,6 +14,9 @@
 | [MUSE: Multi-Tenant Model Serving With Seamless Model Updates](https://arxiv.org/abs/2602.11776), 2026 | Feedzai | The idea of mapping a new model's scores so that alert numbers stay the same. We wrote a short version and compare with it. |
 | [Graph Feature Preprocessor](https://arxiv.org/abs/2402.08593), 2024 | IBM Research and others | The score of a model without graph features on HI-Small, to compare ours with. |
 | [Anti-Money Laundering Alert Optimization Using Machine Learning with Graphs](https://arxiv.org/abs/2112.07508), 2021 | Eddin, Bono, Aparício, Polido, Ascensão, Bizarro, Ribeiro | Nothing directly. It used links between accounts to rank alerts before us. |
+| [Strategic Alert Throttling for Intrusion Detection Systems](https://arxiv.org/abs/0801.4119), 2005 | Tedesco and Aickelin | Nothing directly. It described hiding an attack in a flood of alerts long before us. |
+| [An Empirical Analysis of Backward Compatibility in Machine Learning Systems](https://arxiv.org/abs/2008.04572), 2020 | Srivastava, Nushi, Kamar, Shah, Horvitz | Nothing directly. It showed that model updates can break what worked. |
+| [Calibrated Nonparametric Scan Statistics](https://arxiv.org/abs/2206.12786), 2022 | Wang, Neill, Chen | Nothing directly. It finds unusual connected groups with more careful statistics. |
 | [A Graph-Based Approach to Alert Contextualisation in Security Operations Centres](https://arxiv.org/abs/2509.12923), 2025 | Eckhoff and others | Nothing directly. It grouped security alerts by shared users and addresses before us. |
 | [Auditing fraud-specific edge features in graph attention models](https://arxiv.org/abs/2605.18913), 2026 | See the paper | The warning that HI-Small ends with days that are mostly laundering. We leave those days out. |
 

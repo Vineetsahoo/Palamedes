@@ -1,0 +1,16 @@
+{
+  "data": "HI-Small",
+  "seed": 7,
+  "payments": 5077237,
+  "alert_limit": 0.78,
+  "practice_f1": 0.4611,
+  "wrong_unit_alert_limit": 0.82,
+  "history_alerts": 679,
+  "alert_rate": 0.0006686710384687729,
+  "test_f1": 0.43383947939262474,
+  "test_precision": 0.5706134094151213,
+  "test_recall": 0.34995625546806647,
+  "test_with_last_days_f1": 0.5296360485268631,
+  "test_with_last_days_precision": 0.702851885924563,
+  "test_with_last_days_recall": 0.42491657397107896
+}

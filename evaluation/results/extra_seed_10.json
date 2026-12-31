@@ -1,0 +1,28 @@
+{
+  "data": "HI-Small",
+  "seed": 10,
+  "payments": 5077237,
+  "alert_limit": 0.74,
+  "practice_f1": 0.448,
+  "wrong_unit_alert_limit": 0.76,
+  "history_alerts": 735,
+  "alert_rate": 0.0007238191653527954,
+  "test_f1": 0.43719935863174775,
+  "test_precision": 0.5618131868131868,
+  "test_recall": 0.357830271216098,
+  "test_with_last_days_f1": 0.5448346403000341,
+  "test_with_last_days_precision": 0.7039647577092512,
+  "test_with_last_days_recall": 0.44438264738598443,
+  "lower_limit": 0.34,
+  "attack_attempts": 540,
+  "attack_hours": 140,
+  "untouched_hours": 32,
+  "untouched_hours_flagged_today": 19,
+  "untouched_hours_flagged_linked": 0,
+  "pass_marks": {
+    "reports_90": true,
+    "wrong_10": true,
+    "beats_lower_limit": true,
+    "all": true
+  }
+}
