@@ -1,0 +1,21 @@
+{
+  "seed": 7,
+  "payments": 5077237,
+  "alert_limit": 0.78,
+  "practice_f1": 0.4611,
+  "wrong_unit_alert_limit": 0.84,
+  "history_alerts": 341,
+  "alert_rate": 0.0006716260638182631,
+  "lower_limit": 0.34,
+  "attack_attempts": 220,
+  "attack_hours": 21,
+  "untouched_hours": 25,
+  "untouched_hours_flagged_today": 19,
+  "untouched_hours_flagged_linked": 0,
+  "pass_marks": {
+    "reports_90": true,
+    "wrong_10": true,
+    "beats_lower_limit": true,
+    "all": true
+  }
+}

@@ -24,7 +24,7 @@ Money launderers move payments through ten accounts. Most fraud alerts touch tho
 Palamedes had this mistake. This project shows it, repairs it and tests the repair.
 
 1. **Look twice.** Remove the alerts that the older model does not raise, then check the rest again.
-2. **Compare with chance.** Ten accounts always hold a big share of a small pile. An attack counts only when the share is higher than chance gives. Too few alerts means "unknown", never "no attack".
+2. **Look for linked alerts.** Alerts from one attack share accounts, so they hang together. Unrelated alerts do not. An attack counts only when more alerts are linked than on 99% of calm draws. Too few alerts means "unknown", never "no attack".
 3. **Keep proof that lasts.** Sign the evidence with a quantum-safe signature, so nobody can change it quietly later.
 
 ## Results so far

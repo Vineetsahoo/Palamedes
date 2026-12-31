@@ -1,6 +1,6 @@
 # Repeat it yourself
 
-Everything here runs without Docker. Plan for under 2 GB of memory and about 1 GB of disk.
+Everything here runs without Docker. Part 2 needs under 2 GB of memory. Part 3 needs about 4 GB of memory and 1 GB of disk.
 
 ## 1. Set up
 
@@ -34,22 +34,16 @@ The first one gives exactly the saved file. The second gives the same counts, an
    .venv/bin/python scripts/fetch_hi_small.py
    ```
 
-3. Cut the five banks:
+3. Run the practice days. This also fixes the settings. It takes about 10 minutes and 4 GB of memory:
 
    ```sh
-   .venv/bin/python -m evaluation.five_banks data/HI-Small_Trans.csv
+   .venv/bin/python -m evaluation.network practice
    ```
 
-4. Run the practice days. This also fixes the settings:
+4. Commit `evaluation/results/network_settings.json`. Then run the test days **once**:
 
    ```sh
-   .venv/bin/python -m evaluation.hidden_attack practice
+   .venv/bin/python -m evaluation.network test --final
    ```
 
-5. Commit `evaluation/results/settings.json`. Then run the test days **once**:
-
-   ```sh
-   .venv/bin/python -m evaluation.hidden_attack test --final
-   ```
-
-On GitHub, step 5 is the same workflow with `test`. The last command refuses to run twice, and refuses to run before step 4.
+On GitHub, step 4 is the same workflow with `test`. The last command refuses to run twice, and refuses to run before step 3.

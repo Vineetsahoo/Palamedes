@@ -6,7 +6,7 @@ What has been measured, how to repeat it and what it does not show. The design a
 |---|---|---|
 | Second look on our simulator | Done | [`simulated.json`](../evaluation/results/simulated.json) |
 | Tamper tests | Done | [`tamper.json`](../evaluation/results/tamper.json) |
-| Hidden attack on IBM's HI-Small | **Not run.** The data file is not here yet. | `summary_test.csv` when it exists |
+| Hidden attack on IBM's HI-Small | **Practice days done. Test days not opened.** | [`network_practice.csv`](../evaluation/results/network_practice.csv) |
 | IBM's published F1 of 63.23 | **Not repeated.** It is IBM's result, not ours. | |
 
 ## 1. Second look on our simulator
@@ -21,6 +21,22 @@ What has been measured, how to repeat it and what it does not show. The design a
 **This is a check of the rule, not a finding about the world.** The simulator gives every attack payment the same high score and lets the bad model flag every payment, so all cases behave alike. A real model misses some payments, and real false alerts gather around busy accounts.
 
 Repeat it: `python -m evaluation.simulated`
+
+## 1b. Practice days on IBM's data
+
+**Not a result yet.** The method was chosen on these days, so the numbers are too kind to it. They are here so that the choice can be checked.
+
+21 attack hours from 6 different laundering patterns, and 25 quiet hours. The network model has an F1 of 0.46 on these days, with its limit chosen on the same days.
+
+| Extra false alerts in the hour | Attack reported: today's rule | Attack reported: ours | Wrong warnings: today's rule | Wrong warnings: ours |
+|---|---|---|---|---|
+| 0 | 100% | 100% | 88% | 0% |
+| 25 | 90% | 100% | 12% | 0% |
+| 50 | 5% | 100% | 8% | 0% |
+| 100 | 0% | 100% | 4% | 0% |
+
+- **Simpler ways did as well.** Linked alerts without a replay (up to 200 extra alerts), and score mapping together with linked alerts, gave the same answers.
+- **Few patterns.** The model saw only fan-out and scatter-gather attacks well enough. It missed 199 of 220 attempts, so nothing is known about hiding chains and cycles.
 
 ## 2. Tamper tests
 
