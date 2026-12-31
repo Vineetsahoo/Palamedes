@@ -120,7 +120,7 @@ An LLM may do one optional thing in the product: turn a finished evidence record
 | Read the evidence record | Read `truth`, replay packs or the injector recipe |
 | Use templates H1 to H7 | Raise the alert limit, drop failing rows or block accounts |
 
-The allowed paths are checked twice: in the bot and again inside the gate.
+The allowed paths are checked twice: in the bot and again inside the gate. The gate applies this rule to pull requests from a bot and to branches that start with `fix/`. Every other pull request still has to pass the other four checks.
 
 ### Alerts
 

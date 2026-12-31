@@ -32,8 +32,14 @@ jobs:
         env:
           INCIDENT: "${{ github.head_ref }}"
           BASE_REF: "${{ github.base_ref }}"
+          AUTHOR_TYPE: "${{ github.event.pull_request.user.type }}"
         run: |
-          CHANGED="$(git diff --name-only "origin/${BASE_REF}...HEAD" | tr '\n' ',')"
+          CHANGED=""
+          # A repair may touch only adapters/, config/ and warehouse/models/. Other changes may go anywhere, but
+          # they still have to pass the other four checks.
+          if [ "${AUTHOR_TYPE}" = "Bot" ] || [ "${INCIDENT#fix/}" != "${INCIDENT}" ]; then
+            CHANGED="$(git diff --name-only "origin/${BASE_REF}...HEAD" | tr '\n' ',')"
+          fi
           python -m evaluation.gate --incident "${INCIDENT}" --all-past-packs --changed-paths "${CHANGED}"
 
       - name: "Upload gate report"

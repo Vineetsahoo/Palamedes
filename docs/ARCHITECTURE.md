@@ -386,4 +386,3 @@ Found by reading every file on 31 December 2026. None of them changes a publishe
 | The Flink job is an outline | Only the Python simulation runs. See [the comparison](flink-comparison.md). |
 | Rescoring an incident always writes revision 2 | A second rescore stores nothing, but still prints a count |
 | The Kibana dashboards name panels that are not in the file | They need to be built in Kibana and exported again |
-| The replay gate treats every pull request as a repair | Its path rule fails for ordinary changes. The other four checks still count. |
