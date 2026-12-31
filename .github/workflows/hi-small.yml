@@ -1,26 +1,33 @@
 name: "hi-small"
 
-# The case study test on IBM's data. It runs only when a person presses "Run workflow".
+# The case study tests on IBM's data. They run only when a person presses "Run workflow".
 "on":
   workflow_dispatch:
     inputs:
       days:
-        description: "practice first. test only once, after network_settings.json is committed"
+        description: "practice first, then test once. The others are extra tests"
         required: true
         type: choice
         default: "practice"
         options:
           - "practice"
           - "test"
+          - "seeds"
+          - "li-small"
+          - "stress"
 
 permissions:
   contents: read
 
 jobs:
   experiment:
-    name: "Hidden attack experiment on HI-Small"
+    name: "Hidden attack experiment (${{ inputs.days }}, seed ${{ matrix.seed }})"
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: "${{ fromJSON(inputs.days == 'seeds' && '[8, 9, 10, 11, 12]' || '[7]') }}"
     steps:
       - name: "Checkout code"
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -38,22 +45,32 @@ jobs:
           pip install --editable "."
 
       - name: "Download and check IBM's files"
-        run: python scripts/fetch_hi_small.py
+        env:
+          DAYS: "${{ inputs.days }}"
+        run: |
+          if [ "$DAYS" = "li-small" ]; then
+            python scripts/fetch_hi_small.py LI-Small
+          else
+            python scripts/fetch_hi_small.py
+          fi
 
       - name: "Run the experiment"
         env:
           DAYS: "${{ inputs.days }}"
+          SEED: "${{ matrix.seed }}"
         run: |
           set -o pipefail # a failed run must not look like a finished one
-          if [ "$DAYS" = "test" ]; then
-            python -m evaluation.network test --final --rows | tee summary.txt
-          else
-            python -m evaluation.network practice --rows | tee summary.txt
-          fi
+          case "$DAYS" in
+            test) python -m evaluation.network test --final --rows ;;
+            seeds) python -m evaluation.extra seed --seed "$SEED" --rows ;;
+            li-small | stress) python -m evaluation.extra "$DAYS" --rows ;;
+            *) python -m evaluation.network practice --rows ;;
+          esac | tee summary.txt
 
       - name: "Keep the result files"
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: "hi-small-${{ inputs.days }}"
+          name: "hi-small-${{ inputs.days }}-${{ matrix.seed }}"
           path: |
             evaluation/results/network_*.csv
+            evaluation/results/extra_*

@@ -39,7 +39,12 @@ jobs:
           REPO_LOWER="$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
           IMAGE_REF="ghcr.io/${REPO_LOWER}/${SERVICE_NAME}:${GITHUB_SHA}"
           docker build -f "$DOCKERFILE" -t "$IMAGE_REF" .
-          docker push "$IMAGE_REF"
+          # Nine jobs push shared layers at once, and the registry sometimes answers "unknown blob".
+          for try in 1 2 3; do
+            docker push "$IMAGE_REF" && break
+            if [ "$try" = 3 ]; then exit 1; fi
+            sleep $((try * 15))
+          done
           mkdir -p reports
           docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE_REF" > "reports/digest-${SERVICE_NAME}.txt"
 
