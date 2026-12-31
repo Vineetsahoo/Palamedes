@@ -40,21 +40,16 @@ jobs:
       - name: "Download and check IBM's files"
         run: python scripts/fetch_hi_small.py
 
-      - name: "Cut the five banks"
-        run: python -m evaluation.five_banks data/HI-Small_Trans.csv
-
       - name: "Run the experiment"
         env:
           DAYS: "${{ inputs.days }}"
         run: |
           set -o pipefail # a failed run must not look like a finished one
           if [ "$DAYS" = "test" ]; then
-            python -m evaluation.hidden_attack test --final | tee summary.txt
+            python -m evaluation.network test --final --rows | tee summary.txt
           else
-            python -m evaluation.hidden_attack practice | tee summary.txt
+            python -m evaluation.network practice --rows | tee summary.txt
           fi
-          { echo '```'; cat summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          cp data/banks/banks.json evaluation/results/banks.json
 
       - name: "Keep the result files"
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -62,6 +57,4 @@ jobs:
           name: "hi-small-${{ inputs.days }}"
           path: |
             evaluation/results/settings.json
-            evaluation/results/banks.json
-            evaluation/results/hours_*.csv
-            evaluation/results/summary_*.csv
+            evaluation/results/network_*.csv
