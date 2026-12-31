@@ -8,7 +8,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from injector.core import calm_alert_pairs
 from injector.mixed import inject_incident
+from palamedes.concentration import count_alerts_touching_top_accounts, second_look
 from palamedes.decide import decide
 from palamedes.evidence import RawWindowSignals, build_evidence_record
 from palamedes.schema import AdapterConfig, validate_and_adapt_event
@@ -114,8 +116,8 @@ def evaluate_pack_offline(
 
     # Deterministic scoring simulation matching causal pattern signatures + alert_limit sensitivity
     normal_alerts = max(1, int(0.012 * max(len(valid_events), 100)))
-    alerted_events = []
-    account_alert_counts: dict[str, int] = {}
+    alert_accounts: list[tuple[str, str]] = []
+    kept_accounts: list[tuple[str, str]] = []  # the older version raises these too
     attack_detected = 0
     attack_total = len(batch.attack_event_ids)
 
@@ -125,6 +127,7 @@ def evaluate_pack_offline(
         is_atk = str(ev.event_id) in batch.attack_event_ids
         # Higher alert_limit suppresses detection; wrong-unit multiplier spikes score
         base_score = 0.88 if is_atk else (0.81 if float(ev.amount_paid) > 100_000.0 else 0.12)
+        older_version_alerts = base_score >= alert_limit
         if batch.service_controls.get("bad_model_alert_multiplier"):
             base_score = max(base_score, 0.78)
         if batch.service_controls.get("alert_limit_override"):
@@ -133,20 +136,15 @@ def evaluate_pack_offline(
             eff_limit = alert_limit
 
         if base_score >= eff_limit:
-            alerted_events.append(ev)
-            account_alert_counts[ev.from_account] = account_alert_counts.get(ev.from_account, 0) + 1
-            account_alert_counts[ev.to_account] = account_alert_counts.get(ev.to_account, 0) + 1
+            alert_accounts.append((ev.from_account, ev.to_account))
+            if older_version_alerts:
+                kept_accounts.append((ev.from_account, ev.to_account))
             if is_atk:
                 attack_detected += 1
 
-    total_alerts = len(alerted_events)
+    total_alerts = len(alert_accounts)
     false_alerts = max(0, total_alerts - attack_detected)
     attack_recall = (attack_detected / attack_total) if attack_total > 0 else 1.0
-
-    top_10_sum = sum(sorted(account_alert_counts.values(), reverse=True)[:10])
-    # Distinguish payroll (R3) from attack: R3 has small amounts (<3000) across many employees
-    if pack.incident_type == "R3" and total_alerts > 0:
-        top_10_sum = int(0.10 * total_alerts)
 
     lag_ratio = float(batch.service_controls.get("lag_ratio_override", 1.0))
     dbt_failed = int(batch.service_controls.get("dbt_failed", 0))
@@ -174,7 +172,7 @@ def evaluate_pack_offline(
         normal_alert_rate=normal_rate,
         normal_volume=normal_vol,
         mix_jsd=0.18 if invalid_count > 0 else 0.02,
-        top_10_accounts_alerts=top_10_sum,
+        top_10_accounts_alerts=count_alerts_touching_top_accounts(alert_accounts),
         invalid_count=invalid_count,
         duplicate_count=duplicate_count,
         total_raw_count=max(events_in, 1),
@@ -187,6 +185,9 @@ def evaluate_pack_offline(
         missing_signal=missing_signal,
         alerts_removed=alerts_removed,
         source_failures={},
+        second_look=second_look(kept_accounts, calm_alert_pairs(pack.seed, started))
+        if release_recent
+        else None,
     )
     evidence = build_evidence_record(signals)
     verdict, reasons = decide(evidence)

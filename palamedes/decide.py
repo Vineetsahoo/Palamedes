@@ -70,7 +70,8 @@ def decide(
     """Rule baseline returning (verdict, reasons).
 
     Safety invariant (G6): technical fault/release evidence NEVER suppresses
-    attack evidence when alerts are concentrated in few accounts.
+    attack evidence when alerts are concentrated in few accounts, before or
+    after the alerts of a bad release are removed.
     """
     cfg = config or DecideConfig()
 
@@ -94,11 +95,22 @@ def decide(
         and evidence.alert_rate_ratio >= cfg.alert_rate_ratio_threshold
     )
 
+    # Second look: false alerts can bury an attack, so check the alerts that remain (version 4).
+    seen_again = (
+        release_confirmed
+        and evidence.share_left is not None
+        and evidence.share_left_chance is not None
+        and evidence.share_left > evidence.share_left_chance
+    )
+
     if release_confirmed or fault_reasons:
         cause = "bad_release" if release_confirmed else "pipeline_fault"
         reasons = (["alerts_removed"] if release_confirmed else []) + fault_reasons
-        if few_accounts:
-            return f"{cause}_and_possible_attack", tuple(reasons + ["top_account_share"])
+        if few_accounts or seen_again:
+            attack_reasons = (["top_account_share"] if few_accounts else []) + (
+                ["share_left"] if seen_again else []
+            )
+            return f"{cause}_and_possible_attack", tuple(reasons + attack_reasons)
         return cause, tuple(reasons)
 
     if rate_up and few_accounts:

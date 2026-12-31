@@ -7,7 +7,12 @@ from dataclasses import dataclass
 from datetime import UTC
 
 from palamedes.model import FraudModel, score_stream
-from palamedes.schema import AdapterConfig, TransactionEvent, validate_and_adapt_event
+from palamedes.schema import (
+    AdapterConfig,
+    ScoredEvent,
+    TransactionEvent,
+    validate_and_adapt_event,
+)
 
 
 @dataclass(frozen=True)
@@ -19,6 +24,7 @@ class CounterfactualResult:
     baseline_normal_alerts: float
     alerts_removed: float
     release_confirmed: bool
+    kept_alert_accounts: tuple[tuple[str, str], ...] = ()
 
 
 def run_counterfactual_replay(
@@ -49,17 +55,22 @@ def run_counterfactual_replay(
 
     wall_ref = datetime(2026, 1, 1, tzinfo=UTC)
 
-    def _score_with(adapter: AdapterConfig, model: FraudModel, limit_override: float | None) -> int:
+    def _alerts_with(
+        adapter: AdapterConfig, model: FraudModel, limit_override: float | None
+    ) -> list[ScoredEvent]:
         valid_events: list[TransactionEvent] = []
         for raw in raw_events:
             res = validate_and_adapt_event(raw, adapter, wall_ref)
             if res.event is not None:
                 valid_events.append(res.event)
         scored = score_stream(valid_events, model, alert_limit_override=limit_override)
-        return sum(1 for s in scored if s.is_alert)
+        return [s for s in scored if s.is_alert]
 
-    cur_alerts = _score_with(current_adapter, current_model, current_alert_limit)
-    prev_alerts = _score_with(previous_adapter, previous_model, previous_alert_limit)
+    current = _alerts_with(current_adapter, current_model, current_alert_limit)
+    previous = _alerts_with(previous_adapter, previous_model, previous_alert_limit)
+    current_ids = {s.event_id for s in current}
+    kept = tuple((s.from_account, s.to_account) for s in previous if s.event_id in current_ids)
+    cur_alerts, prev_alerts = len(current), len(previous)
 
     extra_cur = max(0.0, float(cur_alerts) - baseline_normal_alerts)
     if extra_cur <= 0.0:
@@ -74,4 +85,5 @@ def run_counterfactual_replay(
         baseline_normal_alerts=baseline_normal_alerts,
         alerts_removed=alerts_removed,
         release_confirmed=alerts_removed >= confirm_threshold,
+        kept_alert_accounts=kept,
     )

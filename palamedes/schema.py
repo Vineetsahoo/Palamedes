@@ -143,6 +143,10 @@ class EvidenceRecord:
     missing_signal: int | None
     alerts_removed: float | None
     unavailable: Mapping[str, str] = field(default_factory=dict)
+    # Second look after a confirmed bad release (version 4)
+    alerts_left: int | None = None
+    share_left: float | None = None
+    share_left_chance: float | None = None
 
 
 @dataclass(frozen=True)

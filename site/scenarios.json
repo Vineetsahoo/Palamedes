@@ -56,29 +56,32 @@
    ]
   },
   "M3-easy": {
-   "verdict": "Bad release",
-   "priority": "P2",
+   "verdict": "Bad release and possible attack",
+   "priority": "P1",
    "lines": [
     "The extra alerts disappear when the older version scores the same payments.",
-    "Known miss: this scenario also contains an attack, and this version does not report it.",
+    "Without the false alerts, 100% touch the same ten accounts. Chance gives 6%.",
+    "An attack is possible, so the fraud team is called too.",
     "Suggested repair: revert damaged model. It failed the replay, so it is blocked."
    ]
   },
   "M3-medium": {
-   "verdict": "Bad release",
-   "priority": "P2",
+   "verdict": "Bad release and possible attack",
+   "priority": "P1",
    "lines": [
     "The extra alerts disappear when the older version scores the same payments.",
-    "Known miss: this scenario also contains an attack, and this version does not report it.",
+    "Without the false alerts, 100% touch the same ten accounts. Chance gives 9%.",
+    "An attack is possible, so the fraud team is called too.",
     "Suggested repair: revert damaged model. It failed the replay, so it is blocked."
    ]
   },
   "M3-hard": {
-   "verdict": "Bad release",
-   "priority": "P2",
+   "verdict": "Bad release and possible attack",
+   "priority": "P1",
    "lines": [
     "The extra alerts disappear when the older version scores the same payments.",
-    "Known miss: this scenario also contains an attack, and this version does not report it.",
+    "Without the false alerts, 100% touch the same ten accounts. Chance gives 17%.",
+    "An attack is possible, so the fraud team is called too.",
     "Suggested repair: revert damaged model. It failed the replay, so it is blocked."
    ]
   },

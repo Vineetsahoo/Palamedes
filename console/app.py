@@ -242,7 +242,10 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
             out_path = store.export_pack(incident_id)
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
-        return {"status": "exported", "path": out_path.parent.relative_to(store.repo_root).as_posix()}
+        return {
+            "status": "exported",
+            "path": out_path.parent.relative_to(store.repo_root).as_posix(),
+        }
 
     @app.post("/api/simulate")
     def api_simulate(body: SimulateRequest) -> dict[str, Any]:

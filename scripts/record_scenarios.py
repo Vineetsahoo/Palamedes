@@ -48,6 +48,7 @@ MEASURED = {
     "alert_rate_ratio": "Alert rate: {now} the normal rate.",
     "top_account_share": "{now} of alerts touch the same ten accounts, normally {normal}.",
     "dbt_failed": "Failed data tests: {now}.",
+    "share_left": "Without the false alerts, {now} touch the same ten accounts. Chance gives {normal}.",
 }
 OTHER = {
     "volume_ratio": "There are far more payments than usual, spread over many accounts.",
