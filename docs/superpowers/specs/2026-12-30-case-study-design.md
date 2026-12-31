@@ -1,6 +1,6 @@
 # Palamedes version 4: detailed design
 
-Written 30 December 2026 for Vineet Sahoo, sole maker. Status: approved on 31 December 2026, before any test in section 4 was run.
+Written 30 December 2026 for Vineet Sahoo, sole maker. Status: approved on 31 December 2026, before any test in section 4 was run. The final test ran once on 31 December 2026: [results](../../results-v4.md).
 
 Version 4 tests one claim on IBM's data: a bad software release can hide a laundering attack that the system had already caught. It repairs that, signs the evidence, and tells the story in a case study, one web page and a LinkedIn post.
 

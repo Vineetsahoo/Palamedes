@@ -195,6 +195,26 @@ html {
 .results td:nth-child(2) { width: 29%; }
 .results .figure { display: block; margin-bottom: 6px; font-size: clamp(2.375rem, 4vw, 3.5rem); }
 
+/* The main chart */
+.chart { margin: var(--s5) 0 0; }
+.chart figcaption { font-size: 1.125rem; }
+.chart svg { display: block; width: 100%; height: auto; margin-top: var(--s3); overflow: visible; }
+.chart .grid { stroke: var(--ink); stroke-width: 1; opacity: 0.25; }
+.chart .line { fill: none; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.chart .line.old { stroke: var(--red); }
+.chart .line.new { stroke: var(--blue); }
+.chart .dot { stroke: var(--bone); stroke-width: 3; }
+.chart .dot.old { fill: var(--red); }
+.chart .dot.new { fill: var(--blue); }
+.chart text { fill: var(--ink); font-size: 20px; }
+.chart .name { font-size: 30px; }
+.numbers { margin-top: var(--s4); }
+.numbers summary { display: inline-block; min-height: 44px; padding-block: 8px; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+.scroll { overflow-x: auto; }
+.numbers table { width: 100%; min-width: 520px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.numbers th, .numbers td { padding: 10px 16px 10px 0; border-top: var(--line); text-align: left; font-weight: 400; }
+.findings { margin-top: var(--s6); }
+
 /* Lists */
 .cases, .suggestions { margin: 0; padding: 0; list-style: none; }
 .cases li, .suggestions li { padding: 20px 0; border-top: var(--line); }
@@ -237,6 +257,8 @@ html {
 
 @media (max-width: 760px) {
   .plain { padding-inline: 20px; }
+  .chart text { font-size: 34px; }
+  .chart .name { font-size: 44px; }
   .results thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .results tr, .results th, .results td { display: block; }
   .results tbody th, .results td, .results td:nth-child(2) { width: auto; padding: 0 0 12px; border: 0; }

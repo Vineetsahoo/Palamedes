@@ -6,8 +6,55 @@ What has been measured, how to repeat it and what it does not show. The design a
 |---|---|---|
 | Second look on our simulator | Done | [`simulated.json`](../evaluation/results/simulated.json) |
 | Tamper tests | Done | [`tamper.json`](../evaluation/results/tamper.json) |
-| Hidden attack on IBM's HI-Small | **Practice days done. Test days not opened.** | [`network_practice.csv`](../evaluation/results/network_practice.csv) |
-| IBM's published F1 of 63.23 | **Not repeated.** It is IBM's result, not ours. | |
+| Hidden attack on IBM's HI-Small | **Done, once.** All pass marks met. | [`network_test.csv`](../evaluation/results/network_test.csv) |
+| IBM's published F1 of 63.23 | **Not reached.** Our model gets 52.96 on nearly the same days. | [`network_test.json`](../evaluation/results/network_test.json) |
+
+## The main result: IBM's data, final days
+
+Run once on 31 December 2026, from commit `0c8fa8c`, after the method and the pass marks were saved ([section 4b of the design](superpowers/specs/2026-12-30-case-study-design.md)). Nothing was changed after it.
+
+131 attack hours from 20 laundering patterns, and 32 quiet hours.
+
+| Extra false alerts in the hour | Attack reported: old rule | Attack reported: look twice | Wrong warnings: old rule | Wrong warnings: look twice |
+|---|---|---|---|---|
+| 0 | 100% | 98% | 97% | 0% |
+| 10 | 99% | 98% | 62% | 0% |
+| 25 | 89% | 98% | 3% | 0% |
+| **50** | **43%** | **98%** | 3% | 0% |
+| 100 | 15% | 98% | 3% | 0% |
+| 200 | 0% | 98% | 0% | 0% |
+| 400 | 4% | 98% | 3% | 0% |
+
+**All three pass marks were met**, read at 50 extra false alerts: at least 90% of attacks reported (98.5%), at most 10% wrong warnings (0 of 32), and better than the old rule with its best limit (11% reported).
+
+The old rule is "ten accounts hold 30% of all alerts", read on its own. In the application, a warning also needs twice the usual number of alerts, unless a bad release was confirmed.
+
+### How sure this is
+
+- The hours are not independent, because each pattern is tried in up to 10 hours. By pattern, looking twice reported 18 of 20 in every hour (95% range 70% to 97%). The old rule did so for 0 of 20 (0% to 16%).
+- 0 wrong warnings in 32 hours still allows a true rate of up to 11%.
+- The two misses were cycles. The model raised only 5 alerts on each, and 2 or 3 of them were linked.
+
+### What it does not show
+
+- **The model saw 131 of 540 attempts.** In the others it raised fewer than 5 alerts, so there was nothing to hide. It saw gather-scatter (90 of 140), fan-out (22 of 70), scatter-gather (12 of 60) and a few cycles (7 of 70). It never saw fan-in, stack, bipartite or random patterns.
+- **A simpler way did as well up to 50 extra alerts.** Linked alerts without a replay reported 100% there. It fell to 96% at 100, 94% at 200 and 90% at 400, where it also warned wrongly in 4 of 32 quiet hours.
+- **Score mapping did as well too.** With the idea from Feedzai's MUSE and our linked-alerts check, the numbers for a loosened limit are the same as ours. With the model trained on the wrong unit it was slightly better: 98% against 95%.
+- **The wrong-unit model caused no flood here.** It raised about as many alerts as usual, so the old rule still reported 99% of those attacks. Only the loosened limit hid them.
+- IBM's data is synthetic, and squeezing a pattern into one hour is our change.
+
+### Our model beside IBM's
+
+| Model | F1 on HI-Small |
+|---|---|
+| XGBoost without graph features, reported by IBM's researchers ([paper](https://arxiv.org/abs/2402.08593)) | 19.75 |
+| XGBoost with graph features, reported in [AMLworld](https://arxiv.org/abs/2306.16424) | 63.23 |
+| Ours, with the last days in the test, as in their split | 52.96 |
+| Ours, without the last days | 43.38 |
+
+Our cut between the days is close to theirs but not identical, so this is a rough comparison. The last days are mostly laundering ([arXiv 2605.18913](https://arxiv.org/abs/2605.18913)), which lifts every score that includes them. One run, one seed.
+
+Files: [`network_test.csv`](../evaluation/results/network_test.csv), [`network_test.json`](../evaluation/results/network_test.json) and every single hour in [`network_test_hours.csv`](../evaluation/results/network_test_hours.csv).
 
 ## 1. Second look on our simulator
 
@@ -36,7 +83,7 @@ Repeat it: `python -m evaluation.simulated`
 | 100 | 0% | 100% | 4% | 0% |
 
 - **Simpler ways did as well.** Linked alerts without a replay (up to 200 extra alerts), and score mapping together with linked alerts, gave the same answers.
-- **Few patterns.** The model saw only fan-out and scatter-gather attacks well enough. It missed 199 of 220 attempts, so nothing is known about hiding chains and cycles.
+- **Few patterns.** The model saw only fan-out and scatter-gather attacks well enough. It missed 199 of 220 attempts, so these days said nothing about chains and cycles.
 
 ## 2. Tamper tests
 

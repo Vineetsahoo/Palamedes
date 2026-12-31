@@ -143,7 +143,7 @@ G6 and G9 matter most. A slow repair wastes time, but a repair that hides an att
 | F34 | Answer "unknown" when too few alerts are left | Must | Four alerts give "too few to tell" |
 | F35 | Seal each incident record so that a later change shows | Must | The five tamper attacks are caught |
 | F36 | Need two people to approve a fix | Must | One stolen key is not enough |
-| F37 | Measure hidden attacks on IBM's HI-Small, with pass marks fixed before the run | Must | `evaluation/results/summary_test.csv` exists. **Open.** |
+| F37 | Measure hidden attacks on IBM's HI-Small, with pass marks fixed before the run | Must | `evaluation/results/network_test.csv` exists. Done on 31 December 2026, all pass marks met. |
 
 Not connected yet: the live classifier service does not replay releases, so F33 works offline and in the console's simulator. Incident records are sealed by the library and not yet by a service.
 

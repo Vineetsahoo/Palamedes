@@ -27,13 +27,13 @@ Palamedes had this mistake. This project shows it, repairs it and tests the repa
 2. **Look for linked alerts.** Alerts from one attack share accounts, so they hang together. Unrelated alerts do not. An attack counts only when more alerts are linked than on 99% of calm draws. Too few alerts means "unknown", never "no attack".
 3. **Keep proof that lasts.** Sign the evidence with a quantum-safe signature, so nobody can change it quietly later.
 
-## Results so far
+## Results
 
 | Test | Result | What it does not show |
 |---|---|---|
 | Bad release during an attack, on our simulator | 0 of 360 attacks reported before, 360 of 360 after. No wrong warnings in 90 hours without an attack. | The simulator uses fixed scores, so this checks the rule. It does not show how often the problem happens. |
 | Five ways to tamper with the evidence | 1,000 of 1,000 attempts accepted without the seal, 0 with it | A cut at the end shows only against the last published fingerprint |
-| IBM's HI-Small data with a trained model | **Not run yet** | The pass marks are [already fixed](docs/superpowers/specs/2026-12-30-case-study-design.md) |
+| **IBM's HI-Small data, with a trained model** | With 50 extra false alerts in an hour, the old rule reported 43% of attacks. Looking twice reported 98%, with 0 wrong warnings in 32 quiet hours. | The model saw only 131 of 540 attacks well enough. Up to 50 extra alerts, a simpler check did as well. |
 
 Details and files: [version 4 results](docs/results-v4.md). Older results in this repository come from our own small sample and are marked that way.
 
