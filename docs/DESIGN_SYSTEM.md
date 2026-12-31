@@ -299,6 +299,8 @@ One page that tells the case study in about three minutes. Four scenes carry the
 - Every number comes from a file that the code wrote (`page_data` in `scripts/build_site.py`). A test compares them.
 - What a result does not show stands directly under it, in the same text size.
 - In the main chart, red is the old rule and blue is looking twice. Both lines carry their name.
+- In every chart, red is the attack or the old rule, blue is looking twice, and dark grey is everything else. Each colour is also named in words.
+- The website and the case study PDF draw their charts from one file, `console/templates/charts.html`. `make case-study` prints the PDF. The PDF is a plain report with its own simple style, in `docs/case-study/print.css`.
 - Red dots are the attack and black dots are false alerts. After "Look twice" the ground turns blue, and the attack turns bone, because red on blue cannot be read.
 - Without JavaScript the example is a table, and the two demos show only their explanation.
 - Phones use a tall 780 x 1400 board for the scenes. In the example, the dots stay next to the slider.

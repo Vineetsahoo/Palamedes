@@ -195,19 +195,32 @@ html {
 .results td:nth-child(2) { width: 29%; }
 .results .figure { display: block; margin-bottom: 6px; font-size: clamp(2.375rem, 4vw, 3.5rem); }
 
-/* The main chart */
+/* Charts */
 .chart { margin: var(--s5) 0 0; }
 .chart figcaption { font-size: 1.125rem; }
-.chart svg { display: block; width: 100%; height: auto; margin-top: var(--s3); overflow: visible; }
-.chart .grid { stroke: var(--ink); stroke-width: 1; opacity: 0.25; }
-.chart .line { fill: none; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
-.chart .line.old { stroke: var(--red); }
-.chart .line.new { stroke: var(--blue); }
-.chart .dot { stroke: var(--bone); stroke-width: 3; }
-.chart .dot.old { fill: var(--red); }
-.chart .dot.new { fill: var(--blue); }
-.chart text { fill: var(--ink); font-size: 20px; }
-.chart .name { font-size: 30px; }
+.two-charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s6); margin-top: var(--s5); }
+.plot { display: block; width: 100%; height: auto; margin-top: var(--s3); overflow: visible; }
+.plot .grid { stroke: var(--ink); stroke-width: 1; opacity: 0.25; }
+.plot .line { fill: none; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.plot .line.old { stroke: var(--red); }
+.plot .line.new { stroke: var(--blue); }
+.plot .dot { stroke: var(--bone); stroke-width: 3; }
+.plot .dot.old { fill: var(--red); }
+.plot .dot.new { fill: var(--blue); }
+.plot .bar.quiet { fill: var(--ink-soft); }
+.plot .bar.attack { fill: var(--red); }
+.plot text { fill: var(--ink); font-size: 20px; }
+.plot .name { font-size: 30px; }
+.two-charts .plot text { font-size: 30px; }
+.two-charts .plot .name { font-size: 38px; }
+.pair-row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr); gap: 16px; align-items: center; padding: 8px 0; border-top: var(--line); font-size: 1rem; line-height: 1.2; }
+.pair-head { margin-top: var(--s3); border: 0; color: var(--ink-soft); }
+.bar-cell { display: grid; grid-template-columns: 1fr 3.2em; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; }
+.bar-track { display: block; height: 16px; border-left: 1px solid var(--ink); }
+.bar-fill { display: block; height: 100%; background: var(--ink-soft); }
+.ours .bar-fill { background: var(--blue); }
+.ours .bar-name { font-weight: 700; }
+.phone-only { display: none; }
 .numbers { margin-top: var(--s4); }
 .numbers summary { display: inline-block; min-height: 44px; padding-block: 8px; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 .scroll { overflow-x: auto; }
@@ -257,8 +270,15 @@ html {
 
 @media (max-width: 760px) {
   .plain { padding-inline: 20px; }
-  .chart text { font-size: 34px; }
-  .chart .name { font-size: 44px; }
+  .plot text, .two-charts .plot text { font-size: 34px; }
+  .plot .name, .two-charts .plot .name { font-size: 44px; }
+  .plot .every-other { display: none; }
+  .two-charts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .pair-row { grid-template-columns: 1fr 1fr; padding: 12px 0; }
+  .pair-row .bar-name { grid-column: 1 / -1; }
+  .pair-head { display: none; }
+  .bar-cell { grid-template-columns: 1fr; gap: 4px; }
+  .phone-only { display: inline; }
   .results thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .results tr, .results th, .results td { display: block; }
   .results tbody th, .results td, .results td:nth-child(2) { width: auto; padding: 0 0 12px; border: 0; }

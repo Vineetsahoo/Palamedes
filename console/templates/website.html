@@ -1,3 +1,4 @@
+{% import "charts.html" as charts %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -134,23 +135,7 @@
 
     <figure class="chart">
       <figcaption>Attacks reported, by the number of false alerts added in the hour</figcaption>
-      <svg viewBox="0 0 1000 490" role="img" aria-label="Line chart. With 50 extra false alerts the old rule reports {{ network.main.old }}% of attacks and looking twice reports {{ network.main.new }}%. All values are in the table below.">
-        {% for share in (0, 50, 100) %}
-        <line class="grid" x1="90" x2="950" y1="{{ 410 - share * 3.8 }}" y2="{{ 410 - share * 3.8 }}"/>
-        <text class="tick" x="78" y="{{ 410 - share * 3.8 }}" text-anchor="end" dominant-baseline="middle">{{ share }}%</text>
-        {% endfor %}
-        {% for p in network.points %}
-        <text class="tick" x="{{ p.x }}" y="448" text-anchor="middle">{{ p.extra }}</text>
-        {% endfor %}
-        <polyline class="line old" points="{{ network.old_line }}"/>
-        <polyline class="line new" points="{{ network.new_line }}"/>
-        {% for p in network.points %}
-        <circle class="dot old" cx="{{ p.x }}" cy="{{ p.old_y }}" r="7"><title>{{ p.extra }} extra false alerts: the old rule reports {{ p.old }}%</title></circle>
-        <circle class="dot new" cx="{{ p.x }}" cy="{{ p.new_y }}" r="7"><title>{{ p.extra }} extra false alerts: looking twice reports {{ p.new }}%</title></circle>
-        {% endfor %}
-        <text class="name" x="640" y="{{ network.points[-1].new_y + 48 }}">Look twice</text>
-        <text class="name" x="{{ network.main.x + 24 }}" y="{{ network.main.old_y }}">Old rule</text>
-      </svg>
+      {{ charts.main_chart(network) }}
     </figure>
 
     <details class="numbers">
@@ -171,6 +156,18 @@
       <p class="note">{{ network.attack_hours }} hours with an attack, from {{ network.patterns }} of IBM's laundering patterns, and {{ network.quiet_hours }} hours without one. The old rule is read on its own here: ten accounts hold 30% of the alerts. In the application, a warning also needs twice the usual number of alerts, unless a bad release was confirmed.</p>
     </details>
 
+    <div class="two-charts">
+      <figure class="chart">
+        <figcaption>Why it works: how many alerts are linked by shared accounts, as a share of the hours</figcaption>
+        {{ charts.histogram(network.linked) }}
+        <p class="note">Measured with 50 extra false alerts, after the second look. Without an attack, at most {{ network.linked.quiet_most }} alerts were linked. With one, {{ network.linked.attack_middle }} was typical.</p>
+      </figure>
+      <figure class="chart">
+        <figcaption>Eight ways to decide, with 50 extra false alerts</figcaption>
+        {{ charts.methods(network) }}
+      </figure>
+    </div>
+
     <div class="two findings">
       <h3 class="lead">What it does not show</h3>
       <ul class="suggestions">
@@ -178,6 +175,8 @@
         <li>Linked alerts alone did as well up to 50 extra alerts, without replaying the older model. Looking twice helped only with 100 or more.</li>
         <li>Feedzai's idea of score mapping did as well as looking twice, when we added our linked-alerts check to it.</li>
         <li>IBM's data is synthetic, and we squeezed each attack into one hour. Real banks will differ.</li>
+        <li>The old rule is our own. We do not know how many banks use one like it.</li>
+        <li>Many honest customers can pay the same shop or employer, so their alerts could look linked. We have not tested that on its own.</li>
       </ul>
     </div>
 
@@ -272,7 +271,7 @@
 </main>
 
 <footer class="site-foot">
-  <p>The full case study and the code will be linked here.</p>
+  <p><a href="/palamedes-case-study.pdf">Read the full case study (PDF)</a></p>
   <p>Palamedes is an independent student project by Vineet Sahoo. It is not affiliated with or endorsed by IBM, ETH Zurich or Feedzai. It uses synthetic data only and must not be used for decisions about real customers.</p>
   {% if not public %}<p><a href="/incidents">Open the console</a></p>{% endif %}
 </footer>

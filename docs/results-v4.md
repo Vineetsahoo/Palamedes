@@ -18,7 +18,7 @@ Run once on 31 December 2026, from commit `0c8fa8c`, after the method and the pa
 | Extra false alerts in the hour | Attack reported: old rule | Attack reported: look twice | Wrong warnings: old rule | Wrong warnings: look twice |
 |---|---|---|---|---|
 | 0 | 100% | 98% | 97% | 0% |
-| 10 | 99% | 98% | 62% | 0% |
+| 10 | 99% | 98% | 63% | 0% |
 | 25 | 89% | 98% | 3% | 0% |
 | **50** | **43%** | **98%** | 3% | 0% |
 | 100 | 15% | 98% | 3% | 0% |
@@ -41,6 +41,8 @@ The old rule is "ten accounts hold 30% of all alerts", read on its own. In the a
 - **A simpler way did as well up to 50 extra alerts.** Linked alerts without a replay reported 100% there. It fell to 96% at 100, 94% at 200 and 90% at 400, where it also warned wrongly in 4 of 32 quiet hours.
 - **Score mapping did as well too.** With the idea from Feedzai's MUSE and our linked-alerts check, the numbers for a loosened limit are the same as ours. With the model trained on the wrong unit it was slightly better: 98% against 95%.
 - **The wrong-unit model caused no flood here.** It raised about as many alerts as usual, so the old rule still reported 99% of those attacks. Only the loosened limit hid them.
+- **The old rule is our own**, not one taken from a bank or a product.
+- **Busy accounts were not tested on their own.** Honest customers who pay the same shop could look linked.
 - IBM's data is synthetic, and squeezing a pattern into one hour is our change.
 
 ### Our model beside IBM's

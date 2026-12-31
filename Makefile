@@ -13,7 +13,7 @@ S ?=
 
 .PHONY: help setup up ps logs down reset data-check db-migrate format lint test \
 	test-contract test-db test-integration test-load test-e2e test-gate secrets check \
-	train replay dbt inject site site-data console pack gate eval-dev eval-test chaos release-check
+	train replay dbt inject site site-data case-study console pack gate eval-dev eval-test chaos release-check
 
 help:
 	@printf '%s\n' \
@@ -102,6 +102,9 @@ site-data: ## work out the numbers that the public website shows
 	"$(VENV_PYTHON)" scripts/worked_example.py
 	"$(VENV_PYTHON)" -m evaluation.simulated
 	"$(VENV_PYTHON)" -m evaluation.tamper
+
+case-study: ## make the case study PDF from the result files
+	"$(VENV_PYTHON)" scripts/build_case_study.py
 
 site: ## build the public website into dist/
 	"$(VENV_PYTHON)" scripts/build_site.py dist

@@ -1,0 +1,83 @@
+/* A plain A4 report. It does not use the website's styles. */
+:root { --ink: #1f1f1f; --soft: #595959; --rule: #c9c9c9; --red: #c8151c; --blue: #1c22e6; --bar: #6b6b6b; }
+@page { size: A4; margin: 24mm 24mm 22mm;
+  @top-left { content: "Bad releases can hide laundering attacks"; font: 9pt Carlito, Calibri, sans-serif; color: #595959; }
+  @top-right { content: "Version 1.0"; font: 9pt Carlito, Calibri, sans-serif; color: #595959; }
+  @bottom-left { content: "Vineet Sahoo"; font: 9pt Carlito, Calibri, sans-serif; color: #595959; }
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 9pt Carlito, Calibri, sans-serif; color: #595959; } }
+@page :first { @top-left { content: ""; } @top-right { content: ""; } @bottom-left { content: ""; } @bottom-right { content: ""; } }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); font: 11.5pt/1.45 Carlito, Calibri, sans-serif; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+p { margin: 0 0 3mm; orphans: 3; widows: 3; }
+h1 { margin: 0; font-size: 28pt; line-height: 1.15; }
+h2 { margin: 9mm 0 3mm; font-size: 17pt; line-height: 1.2; break-after: avoid; }
+h3 { margin: 6mm 0 2mm; font-size: 13pt; line-height: 1.25; break-after: avoid; }
+ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+li { margin-bottom: 1.5mm; }
+a { color: inherit; }
+.new-page { break-before: page; margin-top: 0; }
+.keep { break-inside: avoid; }
+
+.title-page { height: 245mm; display: flex; flex-direction: column; }
+.title-page .kind { margin: 48mm 0 4mm; color: var(--soft); font-size: 13pt; }
+.title-page .subtitle { margin: 5mm 0 14mm; font-size: 15pt; line-height: 1.35; }
+.title-page .notice { margin: auto 0 0; padding-top: 4mm; border-top: 1px solid var(--rule); color: var(--soft); font-size: 10.5pt; }
+
+.contents { list-style: none; margin: 0; padding: 0; }
+.contents li { margin: 0; }
+.contents a { display: flex; align-items: baseline; gap: 2mm; padding: 0.9mm 0; text-decoration: none; }
+.contents a::before { content: ""; order: 2; flex: 1; border-bottom: 1px dotted var(--soft); }
+.contents .page { order: 3; }
+.contents .top { margin-top: 1.5mm; font-weight: 700; }
+.contents .sub { padding-left: 6mm; }
+
+table { width: 100%; border-collapse: collapse; font-size: 10.5pt; line-height: 1.35; }
+caption { margin-bottom: 2mm; text-align: left; font-weight: 700; }
+th, td { padding: 1.6mm 3mm 1.6mm 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+thead th { border-bottom: 1.5px solid var(--ink); vertical-align: bottom; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+.table { margin: 5mm 0 6mm; }
+.table.short { break-inside: avoid; }
+.num { text-align: right; padding-right: 6mm; font-variant-numeric: tabular-nums; }
+tr.ours td { font-weight: 700; }
+.info th { width: 38mm; }
+
+figure { margin: 5mm 0 6mm; break-inside: avoid; }
+figcaption { margin-top: 2mm; font-size: 10.5pt; line-height: 1.35; }
+figcaption b { font-weight: 700; }
+.key { margin: 1mm 0 0; color: var(--soft); font-size: 10.5pt; }
+.key span { white-space: nowrap; margin-right: 5mm; }
+.key i { display: inline-block; width: 3mm; height: 3mm; margin-right: 1.5mm; }
+
+.plot { display: block; width: 100%; height: auto; }
+.plot.small { width: 78%; }
+.plot text { fill: var(--ink); font-size: 22px; }
+.plot .name { font-size: 24px; }
+.plot .grid { stroke: var(--rule); stroke-width: 1.5; }
+.plot .line { fill: none; stroke-width: 4; stroke-linejoin: round; }
+.plot .old { stroke: var(--red); } .plot .new { stroke: var(--blue); }
+.plot .dot { stroke: #fff; stroke-width: 2; }
+.plot .dot.old { fill: var(--red); } .plot .dot.new { fill: var(--blue); }
+.plot .bar.quiet { fill: var(--bar); } .plot .bar.attack { fill: var(--red); }
+
+.split { display: flex; gap: 0.6mm; font-size: 10pt; }
+.split span { padding: 2mm; background: #e4e4e4; }
+.split .final { background: var(--ink); color: #fff; }
+.dot-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
+.dot-pair svg { display: block; width: 100%; border: 1px solid var(--bar); }
+.dot-pair p { margin: 1.5mm 0 0; font-size: 10.5pt; }
+
+.phone-only { display: none; }
+.pair-row { display: grid; grid-template-columns: 58mm 1fr 1fr; gap: 5mm; align-items: center; padding: 1.4mm 0; border-bottom: 1px solid var(--rule); font-size: 10.5pt; line-height: 1.2; }
+.pair-head { font-weight: 700; }
+.bar-cell { display: grid; grid-template-columns: 1fr 10mm; gap: 2mm; align-items: center; }
+.bar-track { display: block; height: 3.4mm; border-left: 1px solid var(--ink); }
+.bar-fill { display: block; height: 100%; background: var(--bar); }
+.ours .bar-fill { background: var(--blue); } .ours .bar-name { font-weight: 700; }
+.bar-row { display: grid; grid-template-columns: 30mm 1fr 20mm; gap: 3mm; align-items: center; padding: 0.6mm 0; font-size: 10.5pt; }
+.seen { display: grid; grid-template-columns: 42mm 1fr; gap: 10mm; align-items: center; }
+.seen svg { display: block; width: 100%; }
+.refs { padding-left: 8mm; font-size: 10.5pt; line-height: 1.35; }
+.refs li::marker { content: "[" counter(list-item) "] "; }
+code { font-family: "Liberation Mono", monospace; font-size: 9.5pt; }

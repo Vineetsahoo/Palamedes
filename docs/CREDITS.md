@@ -13,6 +13,8 @@
 |---|---|---|
 | [MUSE: Multi-Tenant Model Serving With Seamless Model Updates](https://arxiv.org/abs/2602.11776), 2026 | Feedzai | The idea of mapping a new model's scores so that alert numbers stay the same. We wrote a short version and compare with it. |
 | [Graph Feature Preprocessor](https://arxiv.org/abs/2402.08593), 2024 | IBM Research and others | The score of a model without graph features on HI-Small, to compare ours with. |
+| [Anti-Money Laundering Alert Optimization Using Machine Learning with Graphs](https://arxiv.org/abs/2112.07508), 2021 | Eddin, Bono, Aparício, Polido, Ascensão, Bizarro, Ribeiro | Nothing directly. It used links between accounts to rank alerts before us. |
+| [A Graph-Based Approach to Alert Contextualisation in Security Operations Centres](https://arxiv.org/abs/2509.12923), 2025 | Eckhoff and others | Nothing directly. It grouped security alerts by shared users and addresses before us. |
 | [Auditing fraud-specific edge features in graph attention models](https://arxiv.org/abs/2605.18913), 2026 | See the paper | The warning that HI-Small ends with days that are mostly laundering. We leave those days out. |
 
 > Palamedes builds on AMLworld by Altman et al. (IBM Research and ETH Zurich) and SAMM by Pinto, Sampaio and Bizarro (Feedzai). It is an independent student project. It is not affiliated with or endorsed by IBM, ETH Zurich or Feedzai.
