@@ -14,7 +14,8 @@ import json
 import random
 import sys
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, NamedTuple, cast
@@ -183,6 +184,21 @@ class History:
         }
 
 
+@dataclass(frozen=True)
+class Hour:
+    """One quiet hour with everything needed to try something else in it."""
+
+    start: datetime
+    seed: int
+    limit: float
+    pairs: list[AlertAccounts]
+    scores: Floats
+    history: History
+    attacks: list[tuple[int, str, list[Row]]]
+    score_with: Callable[[Sequence[Row]], Floats]
+    flood_limit: Callable[[int], float | None]
+
+
 def log(text: str, began: float = time.monotonic()) -> None:
     print(f"[{time.monotonic() - began:6.0f}s] {text}", file=sys.stderr, flush=True)
 
@@ -219,9 +235,16 @@ def pick_hours(frame: pd.DataFrame, inside: NDArray[np.bool_]) -> list[datetime]
 
 
 def run(
-    frame: pd.DataFrame, patterns: Sequence[Pattern], split: str, seed: int = 7
+    frame: pd.DataFrame,
+    patterns: Sequence[Pattern],
+    split: str,
+    seed: int = 7,
+    instead: Callable[[Hour], list[dict[str, Any]]] | None = None,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Every attack in every release, beside the same hour without the attack."""
+    """Every attack in every release, beside the same hour without the attack.
+
+    With `instead`, the same model and hours are used for other cases (evaluation/stress.py).
+    """
     # The last days are mostly laundering. They are scored once for the comparison with IBM's
     # split, and used for nothing else.
     n = int((frame["event_time"] < LAST_DAY_END).sum())
@@ -321,6 +344,32 @@ def run(
         pairs = [(r.from_account, r.to_account) for r in hour]
         base = hour_features(rows, start)
         quiet = (scores_of(good, base, wrong=False), scores_of(wrong_unit, base, wrong=True))
+        if instead is not None:
+
+            def score_with(
+                attack: Sequence[Row],
+                rows: list[Row] = rows,
+                base: dict[int, tuple[float, ...]] = base,
+                start: datetime = start,
+            ) -> Floats:
+                return scores_of(good, features_with_attack(rows, base, attack, start), wrong=False)
+
+            def flood_limit(extra: int, calm: Floats = quiet[0]) -> float | None:
+                return loose_limit(calm, limit, extra)
+
+            attacks = [
+                (p.pattern_id, p.kind, squeeze_rows(p, start, first_id=10**9)) for p in plan[start]
+            ]
+            table.extend(
+                instead(
+                    Hour(
+                        start, seed, limit, pairs, quiet[0], history, attacks, score_with,
+                        flood_limit,
+                    )
+                )
+            )  # fmt: skip
+            log(f"hour {number + 1} of {len(hours)} done")
+            continue
         loosened = [(extra, loose_limit(quiet[0], limit, extra)) for extra in EXTRA]
 
         def add(

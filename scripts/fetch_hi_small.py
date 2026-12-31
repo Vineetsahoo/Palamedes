@@ -1,6 +1,7 @@
-"""Download the two HI-Small files that IBM published on Kaggle, and check them.
+"""Download the HI-Small files that IBM published on Kaggle, and check them.
 
-python scripts/fetch_hi_small.py          # writes data/HI-Small_Trans.csv and ..._Patterns.txt
+python scripts/fetch_hi_small.py            # writes data/HI-Small_Trans.csv and ..._Patterns.txt
+python scripts/fetch_hi_small.py LI-Small   # the set with less laundering, for an extra test
 
 Public Kaggle datasets need no account. The data is IBM's, under CDLA-Sharing-1.0:
 https://github.com/IBM/AML-Data. Read the licence first, and do not commit the files.
@@ -28,6 +29,10 @@ FILES: dict[str, str | None] = {
 }
 
 
+# We found no published fingerprint for LI-Small, so its own is printed and kept with the result.
+OTHER_FILES: dict[str, str | None] = {"LI-Small_Trans.csv": None, "LI-Small_Patterns.txt": None}
+
+
 def unpack(download: Path, target: Path) -> None:
     """Kaggle sends some files as a zip with one member, and some as they are."""
     if not zipfile.is_zipfile(download):
@@ -52,10 +57,10 @@ def check(target: Path, expected: str | None) -> str:
     return found
 
 
-def main() -> None:
+def main(data: str = "HI-Small") -> None:
     folder = Path("data")
     folder.mkdir(exist_ok=True)
-    for name, expected in FILES.items():
+    for name, expected in (OTHER_FILES if data == "LI-Small" else FILES).items():
         target = folder / name
         if not target.exists():
             part = folder / f"{name}.part"
@@ -70,6 +75,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     try:
-        main()
+        main(*sys.argv[1:2])
     except (OSError, ValueError) as exc:
         sys.exit(f"Download failed: {exc}")
