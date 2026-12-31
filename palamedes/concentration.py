@@ -78,3 +78,24 @@ def second_look(
         return SecondLook(left, None, None, None)
     share = account_share(kept)
     return SecondLook(left, share, limit, share > limit)
+
+
+def linked_alerts(alerts: Sequence[AlertAccounts]) -> int:
+    """Size of the largest group of alerts that hang together through shared accounts.
+
+    A hub paying many accounts forms one group, and so does a chain or a cycle. Unrelated
+    alerts stay apart, however many there are.
+    """
+    parent: dict[str, str] = {}
+
+    def root(account: str) -> str:
+        parent.setdefault(account, account)
+        while parent[account] != account:
+            parent[account] = parent[parent[account]]
+            account = parent[account]
+        return account
+
+    for sender, receiver in alerts:
+        parent[root(sender)] = root(receiver)
+    groups = Counter(root(sender) for sender, _ in alerts)
+    return max(groups.values(), default=0)
