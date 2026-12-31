@@ -1,0 +1,252 @@
+{
+ "attack_alerts": 60,
+ "limit": 0.3,
+ "points": [
+  {
+   "false_alerts": 0,
+   "share": 1.0,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 15,
+   "share": 0.8,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 30,
+   "share": 0.6667,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 45,
+   "share": 0.5714,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 60,
+   "share": 0.5,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 75,
+   "share": 0.4444,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 90,
+   "share": 0.4,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 105,
+   "share": 0.3636,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 120,
+   "share": 0.3333,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 135,
+   "share": 0.3077,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 150,
+   "share": 0.2857,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 165,
+   "share": 0.2667,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 180,
+   "share": 0.25,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 195,
+   "share": 0.2353,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 210,
+   "share": 0.2222,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 225,
+   "share": 0.2105,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 240,
+   "share": 0.2,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 255,
+   "share": 0.1905,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 270,
+   "share": 0.1818,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 285,
+   "share": 0.1739,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 300,
+   "share": 0.1667,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 315,
+   "share": 0.16,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 330,
+   "share": 0.1538,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 345,
+   "share": 0.1481,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 360,
+   "share": 0.1429,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 375,
+   "share": 0.1379,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 390,
+   "share": 0.1333,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 405,
+   "share": 0.129,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 420,
+   "share": 0.125,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 435,
+   "share": 0.1212,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 450,
+   "share": 0.1176,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 465,
+   "share": 0.1143,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 480,
+   "share": 0.1111,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 495,
+   "share": 0.1081,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 510,
+   "share": 0.1053,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 525,
+   "share": 0.1026,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 540,
+   "share": 0.1,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 555,
+   "share": 0.0976,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 570,
+   "share": 0.0952,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 585,
+   "share": 0.093,
+   "share_left": 1.0,
+   "chance": 0.0833
+  },
+  {
+   "false_alerts": 600,
+   "share": 0.0909,
+   "share_left": 1.0,
+   "chance": 0.0833
+  }
+ ]
+}

@@ -1,148 +1,103 @@
 <div align="center">
   <img src="assets/elements/palamedes-logo.jpg" alt="Palamedes logo" width="320">
   <h1>Palamedes</h1>
-  <p><strong>Look twice at fraud alert spikes.</strong><br>Detect, explain, and safely repair a streaming payments pipeline without hiding a live attack.</p>
+  <p><strong>A bad release can hide an attack. Look twice.</strong><br>A case study on fraud alerts, with synthetic payments only.</p>
   <p>
     <img alt="Python 3.15" src="https://img.shields.io/badge/Python-3.15-0E0C0C">
-    <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-Console-1C22E6">
-    <img alt="PostgreSQL 17" src="https://img.shields.io/badge/PostgreSQL-17-0E0C0C">
     <a href="LICENSE.md"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-C8151C"></a>
   </p>
   <p>
-    <a href="#why-palamedes">Why Palamedes</a> |
-    <a href="#screenshots">Screenshots</a> |
-    <a href="#features">Features</a> |
-    <a href="#run-it-on-your-computer">Run it</a> |
-    <a href="#tests">Tests</a> |
-    <a href="docs/PLAN.md">Plan</a>
+    <a href="https://palamedes-gules.vercel.app">Website</a> |
+    <a href="#results-so-far">Results</a> |
+    <a href="#built-on-their-work">Credits</a> |
+    <a href="#run-it">Run it</a> |
+    <a href="#limits">Limits</a>
   </p>
 </div>
 
-![Palamedes opening scene: "Your fraud alerts are blindfolded. They count the spike. They cannot see the cause."](assets/previews/01-blindfold.jpg)
+![Palamedes opening scene: a wrapped head, blindfolded in red](assets/previews/01-blindfold.jpg)
 
-> **Research disclaimer:** Palamedes is a research project built exclusively on public synthetic transaction data ([IBM AMLworld](https://arxiv.org/abs/2306.16424)). It is not a compliance product and must not be used for decisions about real customers.
+## The problem
 
-## Why Palamedes
+Money launderers move payments through ten accounts. Most fraud alerts touch those accounts, so the system sees an attack. Then a bad fraud model goes live and flags ordinary payments too. The attack is still there, but it is now a small share of a much bigger pile. The share falls below the limit, and the system reports only "bad release".
 
-When fraud alerts jump five times overnight, teams get stuck because confirmed laundering labels arrive days or weeks later, models still score broken inputs, and evidence sits across separate tools:
+Palamedes had this mistake. This project shows it, repairs it and tests the repair.
 
-- **One symptom, four causes:** An attack, a sales rush, a pipeline fault, and a bad release can all move the alert chart in the same direction.
-- **Attacks are never hidden:** If a pipeline fault or bad release occurs during an attack, the verdict always reports both (`*_and_possible_attack`).
-- **The Incident Replay Gate:** A proposed fix can only be merged after replaying the incident proves the false alerts are gone, no payments were lost, older incidents still pass, and **attack recall did not drop**.
+1. **Look twice.** Remove the alerts that the older model does not raise, then check the rest again.
+2. **Compare with chance.** Ten accounts always hold a big share of a small pile. An attack counts only when the share is higher than chance gives. Too few alerts means "unknown", never "no attack".
+3. **Keep proof that lasts.** Sign the evidence with a quantum-safe signature, so nobody can change it quietly later.
 
-## Screenshots
+## Results so far
 
-These come directly from the [Palamedes Design System](docs/DESIGN_SYSTEM.md) and console views.
+| Test | Result | What it does not show |
+|---|---|---|
+| Bad release during an attack, on our simulator | 0 of 360 attacks reported before, 360 of 360 after. No wrong warnings in 90 hours without an attack. | The simulator uses fixed scores, so this checks the rule. It does not show how often the problem happens. |
+| Five ways to tamper with the evidence | 1,000 of 1,000 attempts accepted without the seal, 0 with it | A cut at the end shows only against the last published fingerprint |
+| IBM's HI-Small data with a trained model | **Not run yet** | The pass marks are [already fixed](docs/superpowers/specs/2026-12-30-case-study-design.md) |
 
-| 11-Scene Interactive Storyboard | Incident Console |
-|---|---|
-| ![Act one: Attack scene in bone, ink and red](assets/previews/05-attack.jpg) | ![Incident detail page with verdict, Possible Attack panel, and shared-timeline evidence](assets/previews/console.jpg) |
-| **Act Two: Replay Gate** | **Verdicts** |
-| ![Act two: Play it again in blue and blackletter](assets/previews/09-play-it-again.jpg) | ![Five verdict cards with distinct objects and grounds](assets/previews/verdicts.jpg) |
+Details and files: [version 4 results](docs/results-v4.md). Older results in this repository come from our own small sample and are marked that way.
 
-<p align="center">
-  <img src="assets/previews/phone.jpg" alt="Mobile layouts for the blindfold and attack scenes" width="55%">
-</p>
+## Built on their work
 
-## Features
+Palamedes builds on two published papers. We are trying to take them one small step further, and any mistakes here are ours.
 
-| Area | What you get |
-|---|---|
-| **Streaming & Scoring** | Time-ordered Kafka replayer (`tx.raw`), schema validator + adapter (`tx.valid` / `tx.dlq`), causal graph-window XGBoost scorer (`tx.scored`), and idempotent PostgreSQL sink |
-| **Version 2 Scale & Tracing** | Two-sided PyFlink windowed feature join with watermarks, OpenTelemetry trace propagation, dependency-graph root-cause ranking, and counterfactual release replay |
-| **Label-Free Drift (SAMM)** | Jensen-Shannon divergence over quantile-tailed score histograms, 50-tree depth-5 shift explainer, and seasonal same-hour reference |
-| **Warehouse & Logs** | dbt staging/intermediate/mart models, Airflow ELT DAG storing `run_results.json`, and Filebeat -> Logstash -> Elasticsearch -> Kibana pipeline (injector logs isolated) |
-| **Console & Alerts** | FastAPI + Jinja2 console (`Incidents`, `Incident detail`, `Repair gate`, `System`), 11-scene animated story + wireframe lab, and queue-first Jira Service Management alerts |
-| **Safe Self-Healing** | Template fix bot (`H1`–`H7`) with least-privilege GitHub App scope, Incident Replay Gate in GitHub Actions, 10% account-hash canary rollout, and Kind deploy + Chaos Mesh |
+- **AMLworld**, by Altman, Blanuša, von Niederhäusern, Egressy, Anghel and Atasu (IBM Research and ETH Zurich): [Realistic Synthetic Financial Transactions for Anti-Money Laundering Models](https://arxiv.org/abs/2306.16424), NeurIPS 2023. It gives us the payment data and the model result to repeat.
+- **SAMM**, by Pinto, Sampaio and Bizarro (Feedzai): [Automatic Model Monitoring for Data Streams](https://arxiv.org/abs/1908.04240), 2019. It gives us a way to notice a change without waiting for labels.
 
-## Built with
+This is an independent student project. It is not affiliated with or endorsed by IBM, ETH Zurich or Feedzai. Licences, a patent note and the full list are in [credits](docs/CREDITS.md).
 
-| Part | Tools |
-|---|---|
-| Core & Services | Python 3.15, XGBoost, scikit-learn, NumPy, PyFlink |
-| Messaging & Store | Apache Kafka (KRaft), PostgreSQL 17, dbt Core, Apache Airflow |
-| Observability | Elasticsearch, Logstash, Kibana, Filebeat, OpenTelemetry |
-| Web & Console | FastAPI, Jinja2, custom scroll-velocity & parallax engine |
-| Delivery & Tests | Docker Compose, Kind, Kustomize, Chaos Mesh, GitHub Actions, pytest, Playwright |
+## How it works
 
 ```mermaid
 flowchart LR
-  R[Replayer + Injector] --> RAW([tx.raw])
-  RAW --> V[Validator] --> VALID([tx.valid]) --> S[Scorer / Flink] --> SCORED([tx.scored])
-  V --> DLQ([tx.dlq])
-  VALID --> SINK[Sink] --> PG[(PostgreSQL + dbt)]
-  SCORED --> D[SAMM Drift] --> E[Evidence Collector]
-  DLQ --> E
-  PG --> E
-  E --> C[Cause Classifier] --> W[Console & JSM Alerts]
-  C --> B[Fix Bot H1-H7] --> G{Replay Gate} -->|passes + human approval| K[Deploy to Kind]
+  P[Payments] --> S[Fraud scores] --> A[Alerts]
+  A --> C{What caused<br/>the jump?}
+  L[Logs, data tests<br/>and releases] --> C
+  C -->|bad release| R[Replay with<br/>the older model] --> T{Still focused on<br/>a few accounts?}
+  T -->|yes| B[Bad release and<br/>possible attack]
+  T -->|no| O[Bad release]
+  B --> E[Signed evidence]
+  O --> E
 ```
 
-## Run it on your computer
+The project also has a streaming pipeline (Kafka, PostgreSQL, dbt, Airflow, Elasticsearch), a console, a fix bot and a replay gate that blocks repairs which weaken attack detection. They are described in [architecture](docs/ARCHITECTURE.md). The live service does not run the replay with the older model yet, so the second look works offline and in the console's simulator.
 
-You need **Python 3.15.0** and optionally [Docker Desktop](https://www.docker.com/products/docker-desktop/) for the full Kafka/PostgreSQL/ELK stack.
+## Run it
+
+You need Python 3.15. You do not need Docker for anything in this section.
 
 ```sh
-make setup        # creates .venv, installs pinned packages & Playwright Chromium
-make console      # opens the 11-scene Website, Wireframe Lab & Console at http://127.0.0.1:8080
+make setup        # once
+make check        # style, types, unit, contract and gate tests, secret scan
+make site-data    # the numbers on the website (needs the signing package, see below)
+make console      # website and console at http://127.0.0.1:8080
 ```
 
-To run the containerized infrastructure profiles (`core`, `elt`, `logs`, `stream`, `ops`, `replay`):
+Signing needs one more package: `pip install -e '.[sign]'`. To repeat the case study, including the IBM test, follow [repeat it yourself](docs/REPEAT.md).
 
-```sh
-cp .env.example .env
-make up P=core    # starts Kafka (KRaft), PostgreSQL, and Console on 127.0.0.1
-make inject TYPE=M1 LEVEL=medium SEED=7
-make gate INCIDENT=sample-m1-seed7
-```
-
-## The public website
-
-**Live: [palamedes-gules.vercel.app](https://palamedes-gules.vercel.app)**
-
-The website is published on Vercel as plain files. The console is not part of it, because it has no login.
-
-```sh
-make site-data    # record the simulator answers again, after a change to the rules
-make site         # build the website into dist/
-```
-
-Vercel runs the same build on every push to `main`. [`vercel.json`](vercel.json) holds its settings and security headers.
-
-## Settings
-
-Local secrets live in `.env` (git-ignored). Commit only [`.env.example`](.env.example).
-
-| Setting | Needed | What it is |
-|---|---|---|
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | For Postgres | Local database credentials |
-| `JSM_API_KEY` | For live alerts | Jira Service Management integration key (fake server used in tests) |
-| `DEPLOY_TOKEN` | For CI promote | Dispatches approved releases to `palamedes-deploy` |
-| `FIXBOT_APP_KEY` | For Version 3 PRs | GitHub App token restricted to branches and PRs |
-
-## Tests
-
-```sh
-make check        # ruff lint, mypy --strict, unit tests (>=80% cov), contract tests, gate tests, secret scan
-make test-e2e     # Playwright Chromium scenarios S1-S12 + responsive website checks
-make eval-dev     # B1-B7 ablation study & shuffled-label leakage check
-```
+The full pipeline starts with `cp .env.example .env` and `make up P=core`, and needs [Docker Desktop](https://www.docker.com/products/docker-desktop/) and a lot of memory.
 
 ## Where things are
 
 | Folder | What is in it |
 |---|---|
-| `palamedes/` | Pure domain library (no Kafka, DB, network, or clock I/O) |
-| `services/` | `replayer`, `validator`, `scorer`, `sink`, `detector`, `classifier`, `notifier`, `fixbot` |
-| `console/` | FastAPI app, Jinja2 templates, and 11-scene animated website + wireframe lab |
-| `injector/` | Deterministic recipes `A1`–`A4`, `R1`–`R3`, `P1`–`P8`, `D1`–`D4`, `M1`–`M3` |
-| `warehouse/` & `dags/` | PostgreSQL migrations, roles, dbt models/tests, and Airflow ELT DAG |
-| `streaming/` & `elk/` | PyFlink two-sided job and Filebeat/Logstash/Elasticsearch/Kibana configs |
-| `packs/` & `evaluation/` | Incident replay packs, Replay Gate (`evaluation/gate.py`), training, and B1–B7 runner |
-| `palamedes-deploy/` | Kustomize manifests, Chaos Mesh experiments, and self-hosted Kind deploy workflow |
-| `tests/` & `e2e/` | Unit, contract, DB permission, gate, integration, load, and Playwright browser tests |
-| `docs/` & `assets/` | PRD, architecture, database schema, security rules, artwork, and fonts |
+| `palamedes/` | The logic: evidence, decisions, second look (`concentration.py`) and signing (`seal.py`) |
+| `evaluation/` | The case study experiment, tamper tests and result files |
+| `console/`, `site/` | The website and the local console |
+| `services/`, `streaming/`, `warehouse/`, `elk/`, `dags/` | The pipeline |
+| `injector/`, `packs/` | Made-up incidents and replay packs |
+| `tests/`, `e2e/` | Tests |
+| `docs/` | Requirements, architecture, security, design and results |
+
+## Limits
+
+- All data is synthetic. No real bank was involved.
+- The attacks in the simulator are made up by us.
+- If the older model also misses an attack, looking twice cannot find it.
+- A signature proves that a record did not change. It does not prove that the record was right.
+- Signed logs are not new. Our addition is to sign the proof that a fix did not hide an attack.
+- This is research. Do not use it for decisions about real customers.
 
 ## Licence
 
-[MIT](LICENSE.md)
+The code is under the [MIT licence](LICENSE.md). IBM's data has its own licence and is not stored here.

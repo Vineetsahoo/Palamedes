@@ -1,4 +1,9 @@
-"""Full B1-B7 offline ablation runner, day-grouped CIs, unseen & mixed evaluation."""
+"""Rule checks B1-B7: do the decision rules read the evidence as intended?
+
+These are not results. The evidence of each case is built from its known answer
+(`_build_record_for_recipe`), so a perfect score only shows that the rules work as
+written. The measured experiment is `evaluation/hidden_attack.py`.
+"""
 
 from __future__ import annotations
 
@@ -261,6 +266,7 @@ def run_b1_to_b7_evaluation(seed_base: int = 100) -> dict[str, Any]:
     bad_gate_limit = run_replay_gate(pack_m1, [], before_ad, before_ad, after_alert_limit=0.99)
 
     return {
+        "kind": "rule_checks_not_results",
         "b1_rules_macro_f1": round(b1_f1, 4),
         "b1_ci_95": [round(b1_ci[0], 4), round(b1_ci[1], 4)],
         "b2_score_only_macro_f1": round(b2_f1, 4),
@@ -279,9 +285,9 @@ def run_b1_to_b7_evaluation(seed_base: int = 100) -> dict[str, Any]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run Palamedes offline evaluation")
+    parser = argparse.ArgumentParser(description="Run the B1-B7 rule checks")
     parser.add_argument("--split", default="dev", choices=["dev", "test"])
-    parser.add_argument("--out", default="reports/eval_summary.json")
+    parser.add_argument("--out", default="reports/rule_checks.json")
     args = parser.parse_args()
 
     summary = run_b1_to_b7_evaluation(seed_base=100 if args.split == "dev" else 200)

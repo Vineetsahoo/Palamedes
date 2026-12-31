@@ -100,6 +100,13 @@ def build_background_stream(
     return events
 
 
+def calm_alert_pairs(seed: int, started_at: datetime) -> list[tuple[str, str]]:
+    """Account pairs from an earlier quiet hour, used as the calm history of a simulation."""
+    rng = np.random.default_rng([seed, 1])
+    quiet = build_background_stream(rng, started_at - timedelta(hours=2), events_per_minute=5)
+    return [(str(ev["from_account"]), str(ev["to_account"])) for ev in quiet]
+
+
 def write_injector_log(
     log_path: Path,
     truth: TruthInjectionRecord,

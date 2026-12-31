@@ -18,7 +18,9 @@ import psycopg
 
 from evaluation.gate import run_replay_gate
 from evaluation.pack import ReplayPack, save_replay_pack
+from injector.core import calm_alert_pairs
 from injector.mixed import inject_incident
+from palamedes.concentration import second_look
 from palamedes.decide import decide
 from palamedes.evidence import (
     RawWindowSignals,
@@ -40,7 +42,9 @@ SYNC_SECONDS = 2.0
 MAX_SIMULATIONS = 100
 KIBANA_URL = "http://127.0.0.1:5601"
 # Sample repairs have no pull request of their own, so they link to this project's list.
-PULLS_URL = f"https://github.com/{os.environ.get('GITHUB_REPOSITORY', 'Vineetsahoo/Palamedes')}/pulls"
+PULLS_URL = (
+    f"https://github.com/{os.environ.get('GITHUB_REPOSITORY', 'Vineetsahoo/Palamedes')}/pulls"
+)
 
 
 def _kibana_link(run_id: str, start: datetime, end: datetime) -> str:
@@ -220,6 +224,26 @@ def _build_evidence_rows(
             series=_spark_series(0.12, 0.80 if (ev.error_ratio or 0) >= 3.0 else 0.14, 24, 5),
         ),
     ]
+    if ev.alerts_left is not None:  # only after a suspect release was replayed
+        chance = f"{ev.share_left_chance * 100:.0f}%" if ev.share_left_chance is not None else "-"
+        rows.insert(
+            3,
+            ConsoleEvidenceRow(
+                key="share_left",
+                label="Top ten accounts, second look",
+                source="Replay",
+                now_display=f"{ev.share_left * 100:.0f}%"
+                if ev.share_left is not None
+                else "Missing",
+                normal_display=chance if ev.share_left is not None else "Too few alerts",
+                points_to_attack=possible_attack,
+                is_missing=ev.share_left is None,
+                missing_reason="Too few alerts are left to tell",
+                first_mover=False,
+                changed_at="",
+                series=[],
+            ),
+        )
     if not has_timeline:
         # PostgreSQL keeps one value per window, so there is no curve or first change to draw.
         for row in rows:
@@ -388,6 +412,9 @@ class PalamedesConsoleStore:
                     release_recent=metrics.get("release_recent"),
                     missing_signal=metrics.get("missing_signal"),
                     alerts_removed=metrics.get("alerts_removed"),
+                    alerts_left=metrics.get("alerts_left"),
+                    share_left=metrics.get("share_left"),
+                    share_left_chance=metrics.get("share_left_chance"),
                     unavailable=dict(metrics.get("unavailable", {})),
                 )
                 reasons = (
@@ -851,6 +878,7 @@ class PalamedesConsoleStore:
         seen_ids: set[str] = set()
         alerts_count = 0
         alert_accounts: list[tuple[str, str]] = []
+        kept_accounts: list[tuple[str, str]] = []  # the older version raises these too
 
         for raw in batch.events:
             res = validate_and_adapt_event(raw, adapter, started)
@@ -872,10 +900,10 @@ class PalamedesConsoleStore:
             if is_atk or high_amt or bad_model or bad_limit:
                 alerts_count += 1
                 alert_accounts.append((res.event.from_account, res.event.to_account))
+                if is_atk or high_amt:
+                    kept_accounts.append(alert_accounts[-1])
 
         top_10 = count_alerts_touching_top_accounts(alert_accounts)
-        if incident_type == "R3" and alerts_count > 0:
-            top_10 = int(0.10 * alerts_count)
 
         lag_ratio = float(batch.service_controls.get("lag_ratio_override", 1.0))
         dbt_failed = int(batch.service_controls.get("dbt_failed", 0))
@@ -904,6 +932,9 @@ class PalamedesConsoleStore:
             missing_signal=missing_sig,
             alerts_removed=alerts_removed,
             source_failures={"error_ratio": "elasticsearch_down"} if es_down else {},
+            second_look=second_look(kept_accounts, calm_alert_pairs(seed, started))
+            if batch.release_events
+            else None,
         )
         ev = build_evidence_record(signals)
         graph = build_default_platform_graph()

@@ -1,5 +1,7 @@
 # Chaos Experiments During Live Attacks (Stage 19)
 
+> **Earlier results on our own made-up data.** They were not measured on IBM's HI-Small. The cause scores read back a known answer, and M3 missed the attack. See [version 4 results](results-v4.md).
+
 Three failure modes from `palamedes-deploy/chaos/experiments.yaml` (`kill-scorer`, `slow-kafka-network`, `memory-stress-validator`) were evaluated against a running `A1` attack.
 
 | Experiment | Chaos Manifest | Verdict Returned | Attack Reported? | Reasons |

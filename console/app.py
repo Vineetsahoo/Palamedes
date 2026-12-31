@@ -17,6 +17,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 from console.store import ConsoleIncidentView, PalamedesConsoleStore
+from scripts.build_site import page_data
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
@@ -120,10 +121,7 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
         return templates.TemplateResponse(
             request=request,
             name="website.html",
-            context={
-                "incidents": list(store.incidents.values()),
-                "main_incident": store.incidents.get("inc-m1-seed7"),
-            },
+            context={"public": False, **page_data()},
         )
 
     @app.get("/incidents", response_class=HTMLResponse)
@@ -242,7 +240,10 @@ def create_app(repo_root: Path = REPO_ROOT) -> FastAPI:
             out_path = store.export_pack(incident_id)
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
-        return {"status": "exported", "path": out_path.parent.relative_to(store.repo_root).as_posix()}
+        return {
+            "status": "exported",
+            "path": out_path.parent.relative_to(store.repo_root).as_posix(),
+        }
 
     @app.post("/api/simulate")
     def api_simulate(body: SimulateRequest) -> dict[str, Any]:

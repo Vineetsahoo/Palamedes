@@ -26,7 +26,7 @@ def generate_profiling_and_samm_plots(
     hourly = df.set_index("ts").resample("1h").size()
     fig1, ax1 = plt.subplots(figsize=(9, 3.6))
     ax1.plot(hourly.index, hourly.values, color="#0E0C0C", linewidth=1.6)
-    ax1.set_title("Payments per hour (HI-Small local profile)")
+    ax1.set_title(f"Payments per hour ({data_path.name})")
     ax1.set_ylabel("Transactions")
     ax1.grid(alpha=0.25)
     fig1.tight_layout()

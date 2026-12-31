@@ -1,5 +1,7 @@
 # Version 2 Evaluation Results (Stages 12–15)
 
+> **Earlier results on our own made-up data.** They were not measured on IBM's HI-Small. The cause scores read back a known answer, and M3 missed the attack. See [version 4 results](results-v4.md).
+
 ## 1. Dependency Graph Failing-Step Ranking (Stage 13.4, Goal G7)
 
 Tested against 5 injected fault scenarios (`replayer`, `validator`, `scorer`, `sink`, and silent `filebeat` P8):

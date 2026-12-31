@@ -122,7 +122,9 @@ def main() -> None:
                 check=False,
             )
             if proc.returncode != 0:
-                failures.append(f"kubectl kustomize failed on {overlay.name}: {proc.stderr.strip()}")
+                failures.append(
+                    f"kubectl kustomize failed on {overlay.name}: {proc.stderr.strip()}"
+                )
 
     if failures:
         for f in failures:

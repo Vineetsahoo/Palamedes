@@ -7,7 +7,7 @@ What Palamedes must do, for whom, and how each requirement is checked. If anothe
 | Product | Palamedes |
 | Type | Personal project, one developer |
 | Data | Public synthetic payments only |
-| Status | Planning finished, no code yet |
+| Status | Versions 1 to 3 built and tested on a simulator. Version 4, the case study, is in progress. |
 | Related | [Architecture](ARCHITECTURE.md), [Plan](PLAN.md), [Testing](TESTING.md), [Tasks](AGENTS.md) |
 
 ## 1. The problem
@@ -135,7 +135,19 @@ G6 and G9 matter most. A slow repair wastes time, but a repair that hides an att
 | F25 | Score the affected payments again after a repair | Must | Corrected scores replace wrong ones, and both stay in history |
 | F26 | Write a plain-language summary with an LLM | Could | The summary contains only values from the evidence record |
 
-### 6.4 Not scheduled
+### 6.4 Version 4: case study
+
+| ID | The system must... | Priority | How to check it |
+|---|---|---|---|
+| F33 | Check the alerts that remain after a confirmed bad release, and compare them with chance | Must | M3 reports both causes in every strength |
+| F34 | Answer "unknown" when too few alerts are left | Must | Four alerts give "too few to tell" |
+| F35 | Seal each incident record so that a later change shows | Must | The five tamper attacks are caught |
+| F36 | Need two people to approve a fix | Must | One stolen key is not enough |
+| F37 | Measure hidden attacks on IBM's HI-Small, with pass marks fixed before the run | Must | `evaluation/results/summary_test.csv` exists. **Open.** |
+
+Not connected yet: the live classifier service does not replay releases, so F33 works offline and in the console's simulator. Incident records are sealed by the library and not yet by a service.
+
+### 6.5 Not scheduled
 
 | ID | The system must... | Priority | How to check it |
 |---|---|---|---|

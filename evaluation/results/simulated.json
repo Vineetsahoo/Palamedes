@@ -1,0 +1,28 @@
+{
+  "attack_and_bad_release": 360,
+  "bad_release_alone": 90,
+  "before": {
+    "attack_reported": 0,
+    "attack_reported_range": [
+      0.0,
+      0.011
+    ],
+    "wrong_warnings": 0,
+    "wrong_warnings_range": [
+      0.0,
+      0.041
+    ]
+  },
+  "after": {
+    "attack_reported": 360,
+    "attack_reported_range": [
+      0.989,
+      1.0
+    ],
+    "wrong_warnings": 0,
+    "wrong_warnings_range": [
+      0.0,
+      0.041
+    ]
+  }
+}

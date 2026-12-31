@@ -4,7 +4,7 @@ How to work in this repository, for you and for any coding agent. It has the com
 
 Contents: [start here](#1-start-here), [commands](#2-commands), [restrictions](#3-restrictions), [files](#4-who-may-change-which-files), [how to do a task](#5-how-to-do-a-task), [definition of done](#6-definition-of-done), [when stuck](#7-when-you-are-stuck), [tasks](#8-tasks)
 
-> **Status:** Stages 1–20 implementation, unit/contract/db/gate/integration/load tests, Playwright E2E (`S1`–`S12`), and offline evaluations (`docs/results-v1.md` to `v3.md`, `docs/report.md`) are complete. Remaining `[ ]` tasks require owner external accounts or live Docker/Kind cluster actions (`7.3`, `10.2`, `17.2`, `19.1`, `20.4`).
+> **Status:** Versions 1 to 3 are built and tested on a simulator. Version 4, the case study, follows [the design](superpowers/specs/2026-12-30-case-study-design.md), section 10. Its open step is the test on IBM's HI-Small data. The open `[ ]` tasks below need the owner's accounts or a live cluster (`7.3`, `10.2`, `17.2`, `19.1`, `20.4`).
 
 ## 1. Start here
 
@@ -34,7 +34,7 @@ Some tools only read an `AGENTS.md` in the root folder by themselves. If yours d
 
 ## 2. Commands
 
-**These commands do not work yet.** They are the contract for the `Makefile`. Task 1.1 creates the file, and the "From" column says which task makes each command real. Until then, a command prints "not built yet, see task X" and exits with an error. Never make a command appear to pass.
+All of these commands exist. The ones that start services need Docker. Never make a command appear to pass.
 
 The "Agent" column says what a coding agent may do without asking: **Yes**, **Ask** (needs a clear yes from the owner each time) or **No** (only the owner runs it).
 
@@ -80,6 +80,9 @@ The "Agent" column says what a coding agent may do without asking: **Yes**, **As
 | `make gate INCIDENT=<id>` | Runs the replay gate for one incident | 16.3 | Yes |
 | `make eval-dev` | Evaluation on the development incidents | 9.3 | Yes |
 | `make eval-test` | Evaluation on the test incidents. Once per release. | 11.4 | **No** |
+| `make site-data` | Works out the numbers on the website: worked example, simulator and tamper tests | V4 | Yes |
+| `python -m evaluation.hidden_attack practice` | Practice days of the case study | V4 | Yes |
+| `python -m evaluation.hidden_attack test --final` | Test days of the case study. Runs once, ever. | V4 | **No** |
 
 ### Git and GitHub
 
@@ -230,7 +233,7 @@ Result: a repeatable setup and understood data.
   - Files: `docker-compose.yml`
   - Do: Add Kafka in KRaft mode and PostgreSQL to the `core` profile, with pinned versions, health checks, memory limits and ports on `127.0.0.1`.
   - Done when: `make up P=core` becomes healthy, and one test message can be sent and read.
-- [x] **1.3 Download and profile HI-Small** (4 h) *(synthetic local sample `data/hi_small.parquet` profiled; swap with Kaggle `HI-Small_Trans.csv` when ready)*
+- [x] **1.3 Download and profile HI-Small** (4 h) *(done on our own generated sample. The real HI-Small has not been profiled.)*
   - Needs: 1.1
   - Files: `evaluation/notebooks/01_data.ipynb`, `scripts/data_check.py`
   - Do: Download HI-Small by hand after reading its licence. Check rows, types and empty values. Plot payments per hour and laundering per day. Look for a thin tail at the end. Save as Parquet, sorted by time.

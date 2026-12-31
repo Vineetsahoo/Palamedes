@@ -225,6 +225,17 @@ B7 answers the second research question. Give the same good and harmful fixes to
 
 **Shuffle check.** Train the classifier with shuffled cause labels. It should do no better than guessing. If it does, something is leaking.
 
+## The case study experiment (version 4)
+
+The design, the methods A to F and the pass marks are in [the design](superpowers/specs/2026-12-30-case-study-design.md). `make eval-dev` and `make eval-test` run rule checks and are **not** results, because their evidence is built from the answer.
+
+| Rule | How it is kept |
+|---|---|
+| The test days are opened once | `evaluation.hidden_attack test` needs `--final`, needs tuned settings and refuses to run twice |
+| Only the owner starts that run | See the restrictions in [AGENTS.md](AGENTS.md) |
+| No label becomes evidence | Evidence comes from model scores and account names only |
+| Missed is not hidden | Hours where the good model found fewer than 5 attack payments are counted apart |
+
 ## 12. Testing the gate
 
 The gate is a test, so it needs tests of its own. All of these must be blocked:

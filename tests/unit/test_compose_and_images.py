@@ -119,7 +119,11 @@ def test_application_containers_drop_privileges(name: str) -> None:
 
 
 def test_services_do_not_use_the_database_as_superuser() -> None:
-    users = [s["environment"]["DATABASE_URL"] for s in APP_SERVICES.values() if "DATABASE_URL" in s["environment"]]
+    users = [
+        s["environment"]["DATABASE_URL"]
+        for s in APP_SERVICES.values()
+        if "DATABASE_URL" in s["environment"]
+    ]
     assert len(users) == 5
     assert all(url.endswith("?options=-c%20role%3Dpalamedes_app") for url in users)
 

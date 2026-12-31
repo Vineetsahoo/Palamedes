@@ -7,11 +7,11 @@
 | | Covers | Status |
 |---|---|---|
 | **Console** | Incidents, incident detail, system | Planned, task 10.1. Rules in [section 8](#8-console). |
-| **Website** | Eleven scenes moved by scrolling | Built. `make site` writes the public version to `dist/`, and Vercel serves it. Scenes in [section 9](#9-website-scenes). |
+| **Website** | One page: four scenes and the case study | Built. `make site` writes the public version to `dist/`, and Vercel serves it. See [section 9](#9-website). |
 
 Every object, background and scene on this page is a file you can use. See the [asset guide](../assets/README.md).
 
-Contents: [idea](#1-idea), [colour](#2-colour), [type](#3-type), [tokens](#4-tokens), [building a picture](#5-building-a-picture), [components](#6-components), [motion](#7-motion), [console](#8-console), [website scenes](#9-website-scenes), [checks](#10-checks-before-design-work-is-finished)
+Contents: [idea](#1-idea), [colour](#2-colour), [type](#3-type), [tokens](#4-tokens), [building a picture](#5-building-a-picture), [components](#6-components), [motion](#7-motion), [console](#8-console), [website](#9-website), [checks](#10-checks-before-design-work-is-finished)
 
 ## 1. Idea
 
@@ -278,35 +278,32 @@ The console is for someone who has just been called about a possible attack. It 
 
 The other pages use the same parts. The incident list is the evidence table with one verdict word per row, and the system page is the same table with one row per service. They have not been drawn in this style yet.
 
-## 9. Website scenes
+## 9. Website
 
-Built for F32. Wide screens use a 1440 x 900 artboard. Phones use a tall 780 x 1400 one, laid out again in `website.css`.
+One page that tells the case study in about three minutes. Four scenes carry the story, and plain sections carry the facts.
 
-### Act one: something is wrong
+| Order | Part | Job |
+|---|---|---|
+| 1 | Scene: the blindfold | "A bad release can hide an attack." |
+| 2 | Scene: bad release | A wrong model goes live |
+| 3 | Worked example | Add false alerts until the attack is missed, then press "Look twice" |
+| 4 | Scenes: look twice, still caught | The turn from red to blue |
+| 5 | Results so far | What was measured, what it means and what has not been run |
+| 6 | Why banks should care | Two public cases, with links |
+| 7 | Proof that lasts | Change a word and the seal breaks. Listen in on a quantum key. |
+| 8 | Suggestions | Four proposals, marked as proposals |
+| 9 | Built on their work | Both papers |
 
-| | |
-|---|---|
-| <img src="../assets/previews/01-blindfold.jpg" alt="Scene 1, the blindfold" width="100%"><br>**1. The blindfold.** The cloth moves in the wind. The first scroll tugs its loose end, and the name slides sideways behind the head. | <img src="../assets/previews/02-money.jpg" alt="Scene 2, money never stops" width="100%"><br>**2. Money never stops.** The cloth fills the screen and becomes this red. Coins fly past, and scroll speed spins them. |
-| <img src="../assets/previews/03-spike.jpg" alt="Scene 3, the spike" width="100%"><br>**3. The spike.** The last coin becomes the sun. The mountain shoots up in front of the 5X, and the flag snaps open. | <img src="../assets/previews/04-clock.jpg" alt="Scene 4, stop the clock" width="100%"><br>**4. Stop the clock.** The sun becomes the clock. The red hand sweeps across the screen and stops dead at 10:14. |
-| <img src="../assets/previews/05-attack.jpg" alt="Scene 5, attack" width="100%"><br>**5. Attack.** The clock becomes the red disc. Pawns slide in from both sides and close around the king. | <img src="../assets/previews/06-sales-rush.jpg" alt="Scene 6, sales rush" width="100%"><br>**6. Sales rush.** The disc shrinks into a door. It opens, and parcels tumble down the stairs. |
-| <img src="../assets/previews/07-data-fault.jpg" alt="Scene 7, data fault" width="100%"><br>**7. Data fault.** The door light becomes the TV. The picture and the letters slice apart, then the plug drops out. | <img src="../assets/previews/08-bad-release.jpg" alt="Scene 8, bad release" width="100%"><br>**8. Bad release.** The TV cuts to white. The red B falls against the A, and the dominoes go over one by one. |
+**Rules**
 
-### Act two: look again
+- Every number comes from a file that the code wrote (`page_data` in `scripts/build_site.py`). A test compares them.
+- What has not been measured says "Not run yet", as large as the other results.
+- Red dots are the attack and black dots are false alerts. After "Look twice" the ground turns blue, and the attack turns bone, because red on blue cannot be read.
+- Without JavaScript the example is a table, and the two demos show only their explanation.
+- Phones use a tall 780 x 1400 board for the scenes. In the example, the dots stay next to the slider.
+- No library. The page sends only the pictures it uses.
 
-| | |
-|---|---|
-| <img src="../assets/previews/09-play-it-again.jpg" alt="Scene 9, play it again" width="100%"><br>**9. Play it again.** The clapper snaps shut and red becomes blue. The film runs backwards with every earlier scene in its frames. | <img src="../assets/previews/10-still-caught.jpg" alt="Scene 10, still caught" width="100%"><br>**10. Still caught.** Pawns, parcels and dominoes fall away. Only the red king stays, and the glass case drops over it. |
-| <img src="../assets/previews/11-look-twice.jpg" alt="Scene 11, look twice" width="100%"><br>**11. Look twice.** The blindfold is pulled away. A strip of open eyes is there instead, and the dice roll to a stop. | **After scene 11** comes one ordinary page: what the project does, the measured results with their limits, and links to the console demo and the code. No result appears until it has been measured. |
-
-Scene 7 says "Data fault" because it is shorter on a poster. The product and the console always say "Pipeline fault".
-
-### Limits for the build
-
-- The text can be read without JavaScript, in the right order.
-- Scene 1 is ready to see before anything else loads. Later scenes load as they come closer.
-- The current artwork is about 4.9 MB in total at full size. Load no more than two scenes ahead, and send phones smaller files.
-- Scrolling stays at 60 frames a second on a mid-range phone, tested on a real one.
-- [GSAP](https://gsap.com) with ScrollTrigger is a good fit, because it can read scroll speed. It is free but has [its own licence](https://gsap.com/standard-license), which is not MIT. Record it as third-party software if it is added.
+The other seven scenes (money, spike, clock, attack, sales rush, data fault, play it again) stay in `assets/` and are not on the page.
 
 ## 10. Checks before design work is finished
 

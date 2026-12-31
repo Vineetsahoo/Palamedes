@@ -1,5 +1,7 @@
 # Palamedes: Detecting, Explaining, and Safely Repairing a Streaming Payments Pipeline Without Hiding Attacks
 
+> **Earlier results on our own made-up data.** They were not measured on IBM's HI-Small. The cause scores read back a known answer, and M3 missed the attack. See [version 4 results](results-v4.md).
+
 ## Abstract
 
 When fraud alert volumes spike suddenly in a streaming payments pipeline, operations teams face a diagnostic blind spot: confirmed laundering labels arrive days or weeks late, scoring models silently score malformed payloads, and telemetry sits fragmented across streaming topics, data warehouses, logs, and deployment histories. Crucially, rushing a fix under pressure—such as raising the alert threshold or dropping broken rows—can silence the spike while blinding fraud detection to a concurrent attack. Palamedes addresses both problems in a single deterministic architecture: (1) combining label-free score drift (SAMM) with pipeline, warehouse, log, dependency-graph, and release evidence, and (2) enforcing an automated **Incident Replay Gate** that blocks any repair PR unless replaying the incident proves false alerts are eliminated *and* attack recall remains intact.

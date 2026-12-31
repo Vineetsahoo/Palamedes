@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
-from collections import Counter
-from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
+from palamedes.concentration import SecondLook, count_alerts_touching_top_accounts
 from palamedes.schema import EvidenceRecord
+
+__all__ = [
+    "RawWindowSignals",
+    "build_evidence_record",
+    "count_alerts_touching_top_accounts",
+]
 
 
 @dataclass(frozen=True)
@@ -35,15 +40,7 @@ class RawWindowSignals:
     missing_signal: int | None
     alerts_removed: float | None
     source_failures: dict[str, str]
-
-
-def count_alerts_touching_top_accounts(
-    alert_accounts: Sequence[tuple[str, str]], top_n: int = 10
-) -> int:
-    """Count alerts whose sender or receiver is one of the top_n most-alerted accounts."""
-    per_account = Counter(account for pair in alert_accounts for account in set(pair))
-    top = {account for account, _ in per_account.most_common(top_n)}
-    return sum(1 for pair in alert_accounts if not top.isdisjoint(pair))
+    second_look: SecondLook | None = None
 
 
 def _safe_ratio(numerator: float | None, denominator: float | None) -> float | None:
@@ -116,6 +113,12 @@ def build_evidence_record(signals: RawWindowSignals) -> EvidenceRecord:
     if signals.alerts_removed is None:
         unavailable.setdefault("alerts_removed", "no_counterfactual_replay")
 
+    look = signals.second_look
+    if look is None:
+        unavailable.setdefault("share_left", "no_second_look")
+    elif look.attack is None:
+        unavailable.setdefault("share_left", "too_few_alerts_to_tell")
+
     return EvidenceRecord(
         schema_version=1,
         window_start=signals.window_start,
@@ -133,5 +136,8 @@ def build_evidence_record(signals: RawWindowSignals) -> EvidenceRecord:
         release_recent=signals.release_recent,
         missing_signal=signals.missing_signal,
         alerts_removed=signals.alerts_removed,
+        alerts_left=look.alerts_left if look else None,
+        share_left=look.share_left if look else None,
+        share_left_chance=look.chance_limit if look else None,
         unavailable=unavailable,
     )

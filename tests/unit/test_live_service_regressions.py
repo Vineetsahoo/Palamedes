@@ -397,3 +397,34 @@ def test_watchdog_reads_last_evidence_from_the_database() -> None:
     stamp = datetime(2026, 1, 1, tzinfo=UTC)
     conn = SimpleNamespace(execute=lambda _sql: SimpleNamespace(fetchone=lambda: (stamp,)))
     assert latest_evidence_at(conn) == stamp
+
+
+def _window(valid: int, scored: int, **extra: object) -> Any:
+    from services.classifier.main import LiveWindow
+    from services.classifier.settings import ClassifierSettings
+
+    settings = ClassifierSettings()
+    window = LiveWindow(started_at=datetime(2022, 9, 6, tzinfo=UTC), **extra)
+    for _ in range(valid):
+        window.add(settings.valid_topic, {}, settings)
+    for _ in range(scored):
+        window.add(settings.scored_topic, {"is_alert": False}, settings)
+    return window.node_statuses(settings)["scorer"].state
+
+
+def test_a_scorer_that_stopped_is_named_after_two_windows() -> None:
+    """One empty window can be Kafka handing over the topics in turn; two mean it stopped."""
+    assert _window(250, 250) == "normal"
+    assert _window(250, 0) == "normal"
+    assert _window(250, 0, scorer_was_quiet=True) == "silent"
+    assert _window(250, 250, scorer_was_quiet=True) == "normal"
+
+
+def test_shadow_scores_do_not_count_as_scorer_output() -> None:
+    from services.classifier.main import LiveWindow
+    from services.classifier.settings import ClassifierSettings
+
+    settings = ClassifierSettings()
+    window = LiveWindow(started_at=datetime(2022, 9, 6, tzinfo=UTC))
+    window.add(settings.scored_topic, {"is_shadow": True}, settings)
+    assert window.scored_count == 0

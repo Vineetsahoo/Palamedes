@@ -98,8 +98,10 @@ dbt:
 inject:
 	"$(VENV_PYTHON)" -m injector.mixed --type $(or $(TYPE),M1) --level $(or $(LEVEL),medium) --seed $(or $(SEED),7)
 
-site-data: ## record the simulator answers that the public website shows
-	"$(VENV_PYTHON)" scripts/record_scenarios.py
+site-data: ## work out the numbers that the public website shows
+	"$(VENV_PYTHON)" scripts/worked_example.py
+	"$(VENV_PYTHON)" -m evaluation.simulated
+	"$(VENV_PYTHON)" -m evaluation.tamper
 
 site: ## build the public website into dist/
 	"$(VENV_PYTHON)" scripts/build_site.py dist

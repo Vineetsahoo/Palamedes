@@ -235,3 +235,22 @@ def test_all_repair_templates_h1_to_h7_and_least_privilege() -> None:
             assert_bot_action_allowed(forbidden)
 
     _ = io.StringIO
+
+
+def test_the_local_run_counts_an_alert_once_for_the_top_accounts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """An alert names two accounts. Counting it twice made every spike look focused."""
+    import scripts.run_pipeline as pipeline
+
+    seen: list[object] = []
+    real = pipeline.RawWindowSignals
+
+    def capture(**values: object) -> object:
+        seen.append((values["top_10_accounts_alerts"], values["alerts_count"]))
+        return real(**values)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(pipeline, "RawWindowSignals", capture)
+    run_full_local_pipeline(incident_type="A1", seed=7, model_dir=tmp_path / "models")
+    top, alerts = seen[0]  # type: ignore[misc]
+    assert 0 < top <= alerts

@@ -1,4 +1,4 @@
-"""The public website must stand alone: no console, no server calls, nothing missing."""
+"""The public website: plain files, no console, and no number that the code did not produce."""
 
 from __future__ import annotations
 
@@ -8,8 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from scripts.build_site import ROOT, build
-from scripts.record_scenarios import LEVELS, RECIPES, record
+from scripts.build_site import build, page_data
+
+ROOT = Path(__file__).resolve().parents[2]
+LINK = re.compile(r'(?:src|href)="(/[^"#]*)"')
 
 
 @pytest.fixture(scope="module")
@@ -19,42 +21,72 @@ def site(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return out
 
 
-def test_console_is_not_published(site: Path) -> None:
-    html = (site / "index.html").read_text(encoding="utf-8")
-    assert "/incidents" not in re.sub(r'data-what="[^"]*"', "", html).replace("ops.incidents", "")
-    assert not re.search(r'(?:href|src|action)="/(?:incidents|system|api)', html)
-    allowed = {"index.html", "404.html", "robots.txt", "static", "assets", "data"}
-    assert {path.name for path in site.iterdir()} == allowed
+@pytest.fixture(scope="module")
+def page(site: Path) -> str:
+    return (site / "index.html").read_text(encoding="utf-8")
+
+
+def test_console_is_not_published(site: Path, page: str) -> None:
+    text = "".join(p.read_text(encoding="utf-8") for p in site.rglob("*.html"))
+    text += (site / "static/website.js").read_text(encoding="utf-8")
+    assert "/incidents" not in text
+    assert "/api/" not in text
+    assert not list(site.rglob("*.py"))
+    assert {p.name for p in site.iterdir()} == {
+        "index.html", "404.html", "robots.txt", "static", "assets"
+    }  # fmt: skip
 
 
 def test_every_file_the_pages_name_exists(site: Path) -> None:
-    named: set[str] = set()
-    for page in ("index.html", "404.html"):
-        html = (site / page).read_text(encoding="utf-8")
-        named |= set(re.findall(r'(?:src|href|data-results)="(/[^"#]+)"', html))
-        for srcset in re.findall(r'srcset="([^"]+)"', html):
-            named |= {part.split()[0] for part in srcset.split(", ")}
+    for html in site.rglob("*.html"):
+        text = html.read_text(encoding="utf-8")
+        names = LINK.findall(text)
+        for sources in re.findall(r'srcset="([^"]*)"', text):
+            names += [part.split()[0] for part in sources.split(", ")]
+        for name in names:
+            assert (site / name.lstrip("/")).is_file() or name == "/", f"{name} is missing"
     for sheet in (site / "static").glob("*.css"):
-        named |= set(re.findall(r'url\("(/[^"]+)"\)', sheet.read_text(encoding="utf-8")))
-    assert named
-    assert [name for name in sorted(named) if not (site / name[1:]).is_file()] == []
+        for name in re.findall(r'url\("(/[^"]+)"\)', sheet.read_text(encoding="utf-8")):
+            assert (site / name[1:]).is_file(), f"{name} is missing"
 
 
-def test_recorded_answers_match_the_simulator() -> None:
-    saved = json.loads((ROOT / "site/scenarios.json").read_text(encoding="utf-8"))
-    assert saved == record(), "Run `make site-data` and commit site/scenarios.json"
+def test_no_picture_is_sent_that_the_page_does_not_use(site: Path, page: str) -> None:
+    for path in (site / "assets/web").glob("*.webp"):
+        assert path.name in page
 
 
-def test_every_choice_on_the_page_has_an_answer(site: Path) -> None:
-    html = (site / "index.html").read_text(encoding="utf-8")
-    results = json.loads((site / "data/scenarios.json").read_text(encoding="utf-8"))["results"]
-    form = html[html.index('id="lab-sim-form"') :]
-    choices = set(re.findall(r'<option value="([A-Z]\d)"', form))
-    assert choices == set(RECIPES)
-    assert set(results) == {f"{recipe}-{level}" for recipe in choices for level in LEVELS}
+def test_the_numbers_come_from_the_result_files(page: str) -> None:
+    simulated = json.loads((ROOT / "evaluation/results/simulated.json").read_text())
+    tamper = json.loads((ROOT / "evaluation/results/tamper.json").read_text())
+    off, on = tamper["accepted_seal_off"], tamper["accepted_seal_on"]
+    seen = f"{simulated['before']['attack_reported']} to {simulated['after']['attack_reported']}"
+    assert f">{seen}<" in page
+    assert f">{sum(off.values()):,} to {sum(on.values())}<" in page
 
 
-def test_a_missed_attack_is_said_openly() -> None:
-    results = json.loads((ROOT / "site/scenarios.json").read_text(encoding="utf-8"))["results"]
-    missed = results["M3-medium"]
-    assert "attack" in missed["verdict"].lower() or any("Known miss" in x for x in missed["lines"])
+def test_the_slider_uses_the_same_sum_as_the_python_code() -> None:
+    example = page_data()["example"]
+    attack = example["attack_alerts"]
+    for point in example["points"]:
+        assert point["share"] == pytest.approx(attack / (attack + point["false_alerts"]), abs=1e-4)
+    assert {p["share_left"] for p in example["points"]} == {1.0}
+
+
+def test_what_is_not_measured_is_said_openly(page: str) -> None:
+    results = ROOT / "evaluation/results/hours_test.csv"
+    assert ("Not run yet" in page) is not results.exists()
+
+
+def test_both_papers_and_the_independence_line_are_there(page: str) -> None:
+    for text in ("2306.16424", "1908.04240", "IBM Research", "Feedzai", "not affiliated with"):
+        assert text in page
+
+
+def test_the_page_makes_no_claim_we_cannot_support(page: str) -> None:
+    lowered = page.lower()
+    for claim in ("quantum-proof", "in collaboration with", "first ever", "99.5", "100% accurate"):
+        assert claim not in lowered
+
+
+def test_no_inline_script(page: str) -> None:
+    assert not re.search(r"<script(?![^>]*src=)", page)

@@ -1,5 +1,7 @@
 # Version 1 Evaluation Results (Stages 1–11)
 
+> **Earlier results on our own made-up data.** They were not measured on IBM's HI-Small. The cause scores read back a known answer, and M3 missed the attack. See [version 4 results](results-v4.md).
+
 All measurements below were executed locally on the deterministic synthetic corpus (`seed=42`, `seed_base=100/200`) with `evaluation/measure_all.py`. Note: the 5M-row Kaggle HI-Small dataset (`HI-Small_Trans.csv`) is not stored in the repository and was not downloaded; `data/hi_small.parquet` holds the local synthetic dev sample (`2,555` rows).
 
 ## 1. Fraud Model Reproduction (Stage 2, Goal G1)

@@ -40,6 +40,9 @@ def summarize_incident_plain_language(
     if evidence.alerts_removed is not None:
         metrics_notes.append(f"alerts_removed={evidence.alerts_removed:.2%}")
 
+    if evidence.share_left is not None:
+        metrics_notes.append(f"share_left={evidence.share_left:.2%}")
+
     if metrics_notes:
         parts.append("Evidence metrics: " + "; ".join(metrics_notes) + ".")
 

@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: If you use Palamedes, please cite it together with the two papers it builds on.
+title: "Palamedes: how a bad release can hide a money-laundering attack"
+type: software
+authors:
+  - family-names: Sahoo
+    given-names: Vineet
+license: MIT
+repository-code: https://github.com/Vineetsahoo/Palamedes
+url: https://palamedes-gules.vercel.app
+references:
+  - type: conference-paper
+    title: Realistic Synthetic Financial Transactions for Anti-Money Laundering Models
+    year: 2023
+    url: https://arxiv.org/abs/2306.16424
+    authors:
+      - {family-names: Altman, given-names: Erik}
+      - {family-names: Blanuša, given-names: Jovan}
+      - {family-names: von Niederhäusern, given-names: Luc}
+      - {family-names: Egressy, given-names: Béni}
+      - {family-names: Anghel, given-names: Andreea}
+      - {family-names: Atasu, given-names: Kubilay}
+  - type: conference-paper
+    title: Automatic Model Monitoring for Data Streams
+    year: 2019
+    url: https://arxiv.org/abs/1908.04240
+    authors:
+      - {family-names: Pinto, given-names: Fábio}
+      - {family-names: Sampaio, given-names: Marco O. P.}
+      - {family-names: Bizarro, given-names: Pedro}

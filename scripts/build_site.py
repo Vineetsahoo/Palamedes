@@ -11,12 +11,13 @@ import re
 import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
 ROOT = Path(__file__).resolve().parent.parent
 LOGO_FILES = ("favicon.svg", "favicon.ico", "apple-touch-icon.png", "social-preview.png")
-FULL_SIZE = {"film", "mountain", "dominoes"}  # wider than 1280 px on a laptop
+FULL_SIZE = {"dominoes"}  # wider than 1280 px on a laptop
 BOARD_WIDTH = 1440
 IMAGE = re.compile(r'<img src="/assets/objects/(\w+)\.webp"([^>]*)>')
 
@@ -27,9 +28,25 @@ def site_url() -> str:
     return f"https://{host.removeprefix('https://').rstrip('/')}" if host else ""
 
 
+def page_data() -> dict[str, Any]:
+    """Every number on the page, read from the files that the code wrote."""
+
+    def read(name: str) -> Any:
+        return json.loads((ROOT / name).read_text(encoding="utf-8"))
+
+    tamper = read("evaluation/results/tamper.json")
+    return {
+        "example": read("site/example.json"),
+        "simulated": read("evaluation/results/simulated.json"),
+        "tamper_tries": tamper["trials"] * len(tamper["accepted_seal_off"]),
+        "tamper_off": sum(tamper["accepted_seal_off"].values()),
+        "tamper_on": sum(tamper["accepted_seal_on"].values()),
+    }
+
+
 def small_images(html: str) -> str:
     """Let the browser choose a small file, and load later scenes only when they come near."""
-    first_scene_end = html.index('id="scene-02"')
+    first_scene_end = html.index('id="scene-08"')
 
     def swap(match: re.Match[str]) -> str:
         name, rest = match.groups()
@@ -68,7 +85,8 @@ def build(out: Path) -> None:
         autoescape=select_autoescape(),
         undefined=StrictUndefined,
     )
-    page = env.get_template("website.html").render(public=True, site_url=site_url())
+    page = env.get_template("website.html").render(public=True, site_url=site_url(), **page_data())
+    names = {name for name, _ in IMAGE.findall(page)}
     (out / "index.html").write_text(small_images(page), encoding="utf-8")
     copy("site/404.html", out, "404.html")
     copy("site/robots.txt", out, "robots.txt")
@@ -80,14 +98,10 @@ def build(out: Path) -> None:
     for path in sorted((ROOT / "assets/fonts").iterdir()):
         copy(path.relative_to(ROOT).as_posix(), out)  # the licences travel with the fonts
     for path in sorted((ROOT / "assets/web").glob("*.webp")):
-        copy(path.relative_to(ROOT).as_posix(), out)
+        if path.stem.rsplit("-", 1)[0] in names:
+            copy(path.relative_to(ROOT).as_posix(), out)
     for name in sorted(FULL_SIZE):
         copy(f"assets/objects/{name}.webp", out)
-    results = json.loads((ROOT / "site/scenarios.json").read_text(encoding="utf-8"))
-    (out / "data").mkdir()
-    (out / "data/scenarios.json").write_text(
-        json.dumps(results, separators=(",", ":")), encoding="utf-8"
-    )
 
 
 if __name__ == "__main__":

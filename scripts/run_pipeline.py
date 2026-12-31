@@ -15,7 +15,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from evaluation.train import train_and_save_model
 from injector.mixed import inject_incident
-from palamedes.evidence import RawWindowSignals
+from palamedes.evidence import RawWindowSignals, count_alerts_touching_top_accounts
 from palamedes.graph import classify_node_heartbeat
 from palamedes.model import CanaryConfig
 from palamedes.schema import AdapterConfig, validate_and_adapt_event
@@ -97,7 +97,7 @@ def run_full_local_pipeline(
     )
 
     alerts_count = 0
-    acct_alerts: dict[str, int] = {}
+    alert_accounts: list[tuple[str, str]] = []
     last_reading = None
     for raw_in in batch.events:
         raw_msg = row_to_raw_event(raw_in) if "pay_currency" in raw_in else dict(raw_in)
@@ -112,8 +112,7 @@ def run_full_local_pipeline(
             write_score_idempotent(sink_conn, scored)
             if bool(scored["is_alert"]):
                 alerts_count += 1
-                acct_alerts[res.event.from_account] = acct_alerts.get(res.event.from_account, 0) + 1
-                acct_alerts[res.event.to_account] = acct_alerts.get(res.event.to_account, 0) + 1
+                alert_accounts.append((res.event.from_account, res.event.to_account))
             reading = detector.process_score_event(scored)
             if reading is not None:
                 last_reading = reading
@@ -148,7 +147,6 @@ def run_full_local_pipeline(
         jsd=last_reading.signal if last_reading else None,
     )
 
-    top_10 = sum(sorted(acct_alerts.values(), reverse=True)[:10])
     signals = RawWindowSignals(
         window_start=batch.truth.started_at,
         window_end=batch.truth.ended_at,
@@ -158,7 +156,7 @@ def run_full_local_pipeline(
         normal_alert_rate=0.012,
         normal_volume=600.0,
         mix_jsd=0.15 if validator.invalid_count > 0 else 0.02,
-        top_10_accounts_alerts=top_10,
+        top_10_accounts_alerts=count_alerts_touching_top_accounts(alert_accounts),
         invalid_count=validator.invalid_count,
         duplicate_count=validator.duplicate_count,
         total_raw_count=max(validator.total_seen, 1),

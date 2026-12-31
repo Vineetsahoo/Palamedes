@@ -19,9 +19,7 @@ def _refuse(route: Route) -> None:
 
 @pytest.mark.parametrize("button", ACTIONS)
 @pytest.mark.parametrize("offline", [False, True])
-def test_failed_action_is_shown(
-    page: Page, console_url: str, button: str, offline: bool
-) -> None:
+def test_failed_action_is_shown(page: Page, console_url: str, button: str, offline: bool) -> None:
     page.goto(f"{console_url}/incidents/inc-d1-release")
     handler = (lambda r: r.abort()) if offline else _refuse
     page.route("**/api/incidents/**", handler)
@@ -50,21 +48,12 @@ def test_close_button_goes_away_after_closing(page: Page, console_url: str) -> N
     expect(page.get_by_role("button", name="Close incident")).to_be_hidden()
 
 
-@pytest.mark.parametrize(
-    ("path", "button", "output"),
-    [
-        ("/incidents", "Run simulation", "#sim-status"),
-        ("/", "Run live diagnosis", "#lab-sim-result"),
-    ],
-)
-def test_simulation_without_a_connection_says_so(
-    page: Page, console_url: str, path: str, button: str, output: str
-) -> None:
-    page.goto(f"{console_url}{path}")
+def test_simulation_without_a_connection_says_so(page: Page, console_url: str) -> None:
+    page.goto(f"{console_url}/incidents")
     page.route("**/api/simulate", lambda r: r.abort())
-    page.get_by_role("button", name=button).click()
-    expect(page.locator(output)).to_contain_text("did not answer")
-    expect(page.get_by_role("button", name=button)).to_be_enabled()
+    page.get_by_role("button", name="Run simulation").click()
+    expect(page.locator("#sim-status")).to_contain_text("did not answer")
+    expect(page.get_by_role("button", name="Run simulation")).to_be_enabled()
 
 
 def test_system_page_shows_the_component_that_was_stopped(page: Page, console_url: str) -> None:

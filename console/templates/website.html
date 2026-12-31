@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Palamedes: look twice at fraud alert spikes</title>
-  <meta name="description" content="Palamedes finds out why fraud alerts suddenly jump: attack, sales rush, broken data or bad release. Then it proposes a fix and proves it by replaying the incident.">
+  <title>Palamedes: how a bad release can hide an attack</title>
+  <meta name="description" content="A case study. A bad software release can bury a money-laundering attack under false alerts. Palamedes looks twice, then signs the evidence so nobody can change it later.">
   <meta name="theme-color" content="#EFE6DA">
   <link rel="icon" href="/assets/logo/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/assets/logo/favicon.ico" sizes="16x16 32x32 48x48">
@@ -13,8 +13,8 @@
   <link rel="canonical" href="{{ site_url }}/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="{{ site_url }}/">
-  <meta property="og:title" content="Palamedes: look twice at fraud alert spikes">
-  <meta property="og:description" content="Attack, sales rush, broken data or bad release? Palamedes finds the cause and proves the fix.">
+  <meta property="og:title" content="Palamedes: how a bad release can hide an attack">
+  <meta property="og:description" content="A case study in finding the attack under the false alerts, and in proof that lasts.">
   <meta property="og:image" content="{{ site_url }}/assets/logo/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
@@ -25,11 +25,9 @@
   <link rel="stylesheet" href="/static/website.css">
 </head>
 <body>
-<div class="story-shell">
-  <!-- ACT ONE: RED — SOMETHING IS WRONG -->
+<main class="story">
 
-  <!-- Scene 1: The blindfold -->
-  <section id="scene-01" class="scene-stage" aria-label="Scene 1: The blindfold" style="background: #EFE6DA;">
+  <section id="scene-01" class="scene-stage" aria-label="Palamedes: a case study" style="background: #EFE6DA;">
     <div class="scene-canvas">
       <div aria-hidden="true" class="scene-light l1" style="background: radial-gradient(90% 90% at 20% 5%, rgba(255,255,255,0.5), rgba(255,255,255,0) 60%), radial-gradient(120% 120% at 45% 40%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.22));"></div>
       <svg aria-hidden="true" class="scene-draft l1" viewBox="0 0 1440 900" style="opacity: 0.34;">
@@ -40,118 +38,12 @@
       <img src="/assets/objects/head.webp" alt="A head wrapped in cloth strips, blindfolded in red" class="l4 cut-shadow" style="position: absolute; left: 440px; top: 150px; width: 640px; height: auto;">
       <img src="/assets/objects/blind.webp" alt="" class="l4" style="position: absolute; left: 592px; top: 338px; width: 334px; height: auto;">
       <img src="/assets/objects/ribbon.webp" alt="" class="l5" style="position: absolute; left: -240px; top: 800px; width: 900px; height: auto; filter: blur(9px) brightness(.92);">
-      <p class="scene-caption" style="left: 48px; top: 640px; width: 360px; font-size: 46px; color: #0E0C0C;">Your fraud alerts are blindfolded.</p>
-      <p class="scene-caption" style="left: 1096px; top: 716px; width: 280px; font-size: 26px; color: #0E0C0C;">They count the spike. They cannot see the cause.</p>
+      <p class="scene-caption" style="left: 48px; top: 640px; width: 360px; font-size: 46px; color: #0E0C0C;">A bad release can hide an attack.</p>
+      <p class="scene-caption" style="left: 1096px; top: 690px; width: 300px; font-size: 26px; color: #0E0C0C;">A case study on fraud alerts, with synthetic payments only. <a href="#results" style="color: inherit;">See the results so far</a></p>
     </div>
   </section>
 
-  <!-- Scene 2: Money never stops -->
-  <section id="scene-02" class="scene-stage on-red" aria-label="Scene 2: Money never stops" style="background: #C8151C;">
-    <div class="scene-canvas">
-      <div aria-hidden="true" class="scene-light l1" style="background: radial-gradient(90% 90% at 78% 10%, rgba(255,255,255,0.24), rgba(255,255,255,0) 60%), radial-gradient(120% 120% at 45% 40%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.46));"></div>
-      <svg aria-hidden="true" class="scene-draft l1" viewBox="0 0 1440 900" style="opacity: 0.34;">
-        <path d="M750 450a300 300 0 1 0 600 0a300 300 0 1 0 -600 0M530 450a520 520 0 1 0 1040 0a520 520 0 1 0 -1040 0M310 450a740 740 0 1 0 1480 0a740 740 0 1 0 -1480 0" stroke="#EFE6DA" stroke-width="1.5" fill="none"/>
-      </svg>
-      <img src="/assets/objects/coinB.webp" alt="" class="l2 coin-spin" data-rot="20" data-sx="0.6" style="position: absolute; left: 1330px; top: -40px; width: 120px; filter: blur(5px) brightness(.92);">
-      <img src="/assets/objects/coinA.webp" alt="" class="l2 coin-spin" data-rot="-30" data-sx="0.7" style="position: absolute; left: 930px; top: 40px; width: 110px; filter: blur(3px) brightness(.92);">
-      <h2 class="poster-word l3" style="left: 40px; top: 92px; font-size: 222px; line-height: 1.02; color: #0E0C0C; transform: scaleY(1.04);">Money<br>never<br>stops</h2>
-      <img src="/assets/objects/coinB.webp" alt="" class="l4 coin-spin cut-shadow" data-rot="-22" data-sx="0.72" data-blurrable="1" style="position: absolute; left: 620px; top: 560px; width: 300px;">
-      <img src="/assets/objects/coinA.webp" alt="" class="l4 coin-spin cut-shadow" data-rot="-14" data-sx="0.94" data-blurrable="1" style="position: absolute; left: 700px; top: 170px; width: 360px;">
-      <img src="/assets/objects/coinB.webp" alt="" class="l4 coin-spin cut-shadow" data-rot="34" data-sx="0.55" style="position: absolute; left: 1120px; top: 130px; width: 230px;">
-      <img src="/assets/objects/coinA.webp" alt="" class="l4 coin-spin cut-shadow" data-rot="26" data-sx="0.8" style="position: absolute; left: 1080px; top: 380px; width: 250px;">
-      <img src="/assets/objects/coinA.webp" alt="" class="l5 coin-spin" data-rot="18" data-sx="0.92" style="position: absolute; left: 1010px; top: 640px; width: 560px; filter: blur(10px) brightness(.92);">
-      <p class="scene-caption" style="left: 48px; top: 806px; width: 560px; font-size: 32px; color: #EFE6DA;">Every payment is read as it passes.</p>
-    </div>
-  </section>
-
-  <!-- Scene 3: The spike -->
-  <section id="scene-03" class="scene-stage" aria-label="Scene 3: The spike" style="background: #EFE6DA;">
-    <div class="scene-canvas">
-      <div aria-hidden="true" class="scene-light l1" style="background: radial-gradient(90% 90% at 70% 8%, rgba(255,255,255,0.45), rgba(255,255,255,0) 60%), radial-gradient(120% 120% at 45% 40%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.24));"></div>
-      <svg aria-hidden="true" class="scene-draft l1" viewBox="0 0 1440 900" style="opacity: 0.18;">
-        <path d="M0 150H1440M0 300H1440M0 450H1440M0 600H1440M180 0V900M420 0V900M660 0V900M900 0V900M1140 0V900M1380 0V900" stroke="#0E0C0C" stroke-width="1.5" fill="none"/>
-      </svg>
-      <div class="l2" style="position: absolute; left: 790px; top: 70px; width: 560px; height: 560px; background: #C8151C; border-radius: 50%;"></div>
-      <h2 class="poster-word l3" style="left: 40px; top: 150px; font-size: 560px; color: #0E0C0C; transform: scaleY(1.12);">5X</h2>
-      <img src="/assets/objects/mountain.webp" alt="A mountain range with one peak five times higher than the rest" class="l4" style="position: absolute; left: -150px; top: 190px; width: 1660px; filter: contrast(1.08);">
-      <img src="/assets/objects/flag.webp" alt="" class="l4" style="position: absolute; left: 1010px; top: 78px; width: 250px; transform: rotate(-6deg); filter: drop-shadow(8px 12px 8px rgba(0,0,0,.35));">
-      <div class="l4" style="position: absolute; left: 1009px; top: 96px; width: 5px; height: 150px; background: #0E0C0C; transform: rotate(2deg);"></div>
-      <p class="scene-caption" style="left: 48px; top: 46px; width: 400px; font-size: 36px; color: #0E0C0C;">At 10:18, alerts jump to five times normal.</p>
-    </div>
-  </section>
-
-  <!-- Scene 4: Stop the clock -->
-  <section id="scene-04" class="scene-stage on-dark" aria-label="Scene 4: Stop the clock" style="background: #0E0C0C;">
-    <div class="scene-canvas">
-      <div aria-hidden="true" class="scene-light l1" style="background: radial-gradient(90% 90% at 80% 30%, rgba(255,255,255,0.1), rgba(255,255,255,0) 60%), radial-gradient(120% 120% at 45% 40%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.5));"></div>
-      <svg aria-hidden="true" class="scene-draft l1" viewBox="0 0 1440 900" style="opacity: 0.28;">
-        <path d="M487 455a610 610 0 1 0 1220 0a610 610 0 1 0 -1220 0M417 455a680 680 0 1 0 1360 0a680 680 0 1 0 -1360 0M337 455a760 760 0 1 0 1520 0a760 760 0 1 0 -1520 0" stroke="#EFE6DA" stroke-width="1.5" fill="none"/>
-      </svg>
-      <img src="/assets/objects/clock.webp" alt="A station clock stopped at 10:14" style="position: absolute; left: 560px; top: -90px; width: 1080px; transform: rotate(-4deg); filter: drop-shadow(-30px 40px 60px rgba(0,0,0,.8));">
-      <h2 class="poster-word" style="left: 40px; top: 118px; font-size: 204px; line-height: 1.04; color: #EFE6DA; transform: scaleY(1.04);">Stop<br>the<br>clock</h2>
-      <div class="clock-hand-sweep" style="position: absolute; left: -20px; top: 449px; width: 1117px; height: 12px; background: #C8151C; box-shadow: 10px 22px 16px rgba(0,0,0,.35);"></div>
-      <div style="position: absolute; left: 1082px; top: 440px; width: 30px; height: 30px; background: #C8151C; border-radius: 50%;"></div>
-      <p class="scene-caption" style="left: 48px; top: 804px; width: 400px; font-size: 44px; color: #EFE6DA;">What moved first?</p>
-    </div>
-  </section>
-
-  <!-- Scene 5: Attack -->
-  <section id="scene-05" class="scene-stage" aria-label="Scene 5: Attack" style="background: #EFE6DA;">
-    <div class="scene-canvas">
-      <div class="l2" style="position: absolute; left: 400px; top: 70px; width: 640px; height: 640px; background: #C8151C; border-radius: 50%;"></div>
-      <svg aria-hidden="true" class="scene-draft l1" viewBox="0 0 1440 900" style="opacity: 0.34;">
-        <path d="M360 390a360 360 0 1 0 720 0a360 360 0 1 0 -720 0M290 390a430 430 0 1 0 860 0a430 430 0 1 0 -860 0M720 0V900M0 390H1440" stroke="#0E0C0C" stroke-width="1.5" fill="none"/>
-      </svg>
-      <h2 class="poster-word l3" style="left: 36px; top: 190px; font-size: 440px; letter-spacing: 0.032em; color: #0E0C0C; transform: scaleY(1.16);">Attack</h2>
-      <img src="/assets/objects/king.webp" alt="A chess king surrounded by pawns" class="l4 cut-shadow" style="position: absolute; left: 567px; top: 40px; width: 306px;">
-      <img src="/assets/objects/pawn.webp" alt="" class="l4 pawn-slide-left" style="position: absolute; left: 262px; top: 640px; width: 150px; filter: drop-shadow(14px 18px 14px rgba(0,0,0,.4)) brightness(.8);">
-      <img src="/assets/objects/pawn.webp" alt="" class="l4 pawn-slide-right" style="position: absolute; left: 1026px; top: 640px; width: 150px; filter: drop-shadow(14px 18px 14px rgba(0,0,0,.4)) brightness(.8);">
-      <img src="/assets/objects/pawn.webp" alt="" class="l4 pawn-slide-left" style="position: absolute; left: 130px; top: 600px; width: 190px; filter: drop-shadow(14px 18px 14px rgba(0,0,0,.4)) brightness(.8);">
-      <img src="/assets/objects/pawn.webp" alt="" class="l4 pawn-slide-right" style="position: absolute; left: 1118px; top: 600px; width: 190px; filter: drop-shadow(14px 18px 14px rgba(0,0,0,.4)) brightness(.8);">
-      <img src="/assets/objects/pawn.webp" alt="" class="l4 pawn-slide-left" style="position: absolute; left: 338px; top: 640px; width: 225px; filter: drop-shadow(14px 18px 14px rgba(0,0,0,.4)) brightness(.8);">
-      <img src="/assets/objects/pawn.webp" alt="" class="l4 pawn-slide-right" style="position: absolute; left: 876px; top: 640px; width: 225px; filter: drop-shadow(14px 18px 14px rgba(0,0,0,.4)) brightness(.8);">
-      <img src="/assets/objects/pawn.webp" alt="" class="l5" style="position: absolute; left: -150px; top: 560px; width: 420px; filter: blur(8px) brightness(.92);">
-      <img src="/assets/objects/pawn.webp" alt="" class="l5" style="position: absolute; left: 1190px; top: 560px; width: 420px; filter: blur(8px) brightness(.92);">
-      <p class="scene-caption" style="left: 48px; top: 44px; width: 320px; font-size: 34px; color: #0E0C0C;">Hundreds of accounts, one target.</p>
-      <p class="scene-caption" style="left: 1150px; top: 44px; width: 240px; font-size: 34px; color: #0E0C0C;">Call the fraud team.</p>
-    </div>
-  </section>
-
-  <!-- Scene 6: Sales rush -->
-  <section id="scene-06" class="scene-stage on-dark" aria-label="Scene 6: Sales rush" style="background: #0E0C0C;">
-    <div class="scene-canvas">
-      <img src="/assets/objects/door.webp" alt="Stairs up to a bright doorway with parcels pouring out" class="l2" style="position: absolute; left: 430px; top: -90px; width: 1130px;">
-      <div aria-hidden="true" style="position: absolute; left: 540px; top: 0; width: 900px; height: 900px; background: radial-gradient(60% 60% at 62% 14%, rgba(255,244,220,.38), rgba(255,244,220,0));"></div>
-      <img src="/assets/objects/box1.webp" alt="" class="l4 parcel-tumble cut-shadow" data-rot="16" style="position: absolute; left: 980px; top: 40px; width: 150px;">
-      <img src="/assets/objects/box2.webp" alt="" class="l4 parcel-tumble cut-shadow" data-rot="-24" style="position: absolute; left: 800px; top: 130px; width: 170px;">
-      <img src="/assets/objects/box1.webp" alt="" class="l4 parcel-tumble cut-shadow" data-rot="-12" style="position: absolute; left: 1080px; top: 250px; width: 230px;">
-      <img src="/assets/objects/box2.webp" alt="" class="l4 parcel-tumble cut-shadow" data-rot="14" style="position: absolute; left: 690px; top: 330px; width: 250px;">
-      <img src="/assets/objects/box1.webp" alt="" class="l4 parcel-tumble cut-shadow" data-rot="8" style="position: absolute; left: 930px; top: 440px; width: 340px;">
-      <img src="/assets/objects/box1.webp" alt="" class="l4 parcel-tumble cut-shadow" data-rot="-9" style="position: absolute; left: 560px; top: 610px; width: 400px;">
-      <img src="/assets/objects/box2.webp" alt="" class="l5" style="position: absolute; left: 1130px; top: 640px; width: 520px; transform: rotate(12deg); filter: blur(9px) brightness(.92);">
-      <h2 class="poster-word l3" style="left: 40px; top: 170px; font-size: 290px; line-height: 1.02; color: #EFE6DA;">Sales<br>rush</h2>
-      <p class="scene-caption" style="left: 48px; top: 772px; width: 400px; font-size: 30px; color: #EFE6DA;">More of everything, in the usual shape. Block nobody.</p>
-    </div>
-  </section>
-
-  <!-- Scene 7: Data fault -->
-  <section id="scene-07" class="scene-stage on-red" aria-label="Scene 7: Data fault" style="background: #C8151C;">
-    <div class="scene-canvas">
-      <div style="position: absolute; left: 300px; top: 62px; width: 120px; height: 8px; background: #EFE6DA; opacity: .9;"></div>
-      <div style="position: absolute; left: 560px; top: 92px; width: 60px; height: 14px; background: #0E0C0C; opacity: .9;"></div>
-      <div style="position: absolute; left: 1340px; top: 60px; width: 100px; height: 12px; background: #0E0C0C; opacity: .9;"></div>
-      <h2 class="poster-word l3" style="left: 44px; top: 130px; font-size: 276px; color: #0E0C0C; transform: scaleY(1.16); clip-path: inset(0% -20% 70% -20%);">Data<br>fault</h2>
-      <div aria-hidden="true" class="poster-word l3" style="left: 60px; top: 130px; font-size: 276px; color: #0E0C0C; transform: scaleY(1.16); clip-path: inset(30% -20% 50% -20%);">DATA<br>FAULT</div>
-      <div aria-hidden="true" class="poster-word l3" style="left: 44px; top: 130px; font-size: 276px; color: #0E0C0C; transform: scaleY(1.16); clip-path: inset(50% -20% 20% -20%);">DATA<br>FAULT</div>
-      <div aria-hidden="true" class="poster-word l3" style="left: 30px; top: 130px; font-size: 276px; color: #0E0C0C; transform: scaleY(1.16); clip-path: inset(80% -20% 0% -20%);">DATA<br>FAULT</div>
-      <img src="/assets/objects/plug.webp" alt="" class="l4" style="position: absolute; left: -120px; top: 590px; width: 700px; transform: rotate(4deg); filter: drop-shadow(14px 22px 12px rgba(0,0,0,.4));">
-      <img src="/assets/objects/tv.webp" alt="An old television showing a broken picture of an eye" class="l4 cut-shadow" style="position: absolute; left: 650px; top: 80px; width: 800px; transform: rotate(7deg);">
-      <p class="scene-caption" style="left: 930px; top: 768px; width: 470px; font-size: 32px; color: #EFE6DA;">The data broke before the model could see it.</p>
-    </div>
-  </section>
-
-  <!-- Scene 8: Bad release -->
-  <section id="scene-08" class="scene-stage" aria-label="Scene 8: Bad release" style="background: #EFE6DA;">
+  <section id="scene-08" class="scene-stage" aria-label="A bad release" style="background: #EFE6DA;">
     <div class="scene-canvas">
       <svg aria-hidden="true" class="scene-draft l1" viewBox="0 0 1440 900" style="opacity: 0.34;">
         <path d="M0 836H1440M120 836A330 330 0 0 1 430 620M267 836A308 308 0 0 1 550 598M414 836A286 286 0 0 1 670 576M561 836A264 264 0 0 1 790 554M708 836A242 242 0 0 1 910 532" stroke="#0E0C0C" stroke-width="1.5" fill="none"/>
@@ -163,44 +55,42 @@
         <span class="poster-word" style="left: 528px; top: 68px; font-size: 280px; color: #0E0C0C; transform: scaleY(1.2); transform-origin: 0 100%;">RELEASE</span>
       </h2>
       <img src="/assets/objects/dominoes.webp" alt="A row of dominoes falling, the first one red" class="l4" style="position: absolute; left: -30px; top: 440px; width: 1500px;">
-      <p class="scene-caption" style="left: 48px; top: 424px; width: 350px; font-size: 34px; color: #0E0C0C;">One change went live. Everything after it fell.</p>
+      <p class="scene-caption" style="left: 48px; top: 424px; width: 350px; font-size: 34px; color: #0E0C0C;">A new fraud model goes live, and it is wrong. False alerts pour in.</p>
     </div>
   </section>
 
-  <!-- ACT TWO: BLUE — LOOK AGAIN -->
+  <!-- The worked example. Its numbers come from scripts/worked_example.py. -->
+  <section id="hidden" class="plain example" aria-labelledby="hidden-title">
+    <div class="example-words">
+      <h2 id="hidden-title" class="lead">The attack stays the same size. Its share does not.</h2>
+      <p>Sixty alerts belong to one attack. Palamedes warns when ten accounts hold {{ (example.limit * 100) | round | int }}% of all alerts. Add false alerts and watch that share.</p>
+    </div>
 
-  <!-- Scene 9: Play it again -->
-  <section id="scene-09" class="scene-stage on-blue" aria-label="Scene 9: Play it again" style="background: #1C22E6;">
-    <div class="scene-canvas">
-      <p aria-hidden="true" class="goth-wall" style="color: #0B0E9A; opacity: 0.30;">look twice look twice<br>twice look twice look<br>look twice look twice<br>twice look twice look<br>look twice look twice</p>
-      <div aria-hidden="true" class="scene-light l1" style="background: radial-gradient(90% 90% at 80% 10%, rgba(255,255,255,0.22), rgba(255,255,255,0) 60%), radial-gradient(120% 120% at 45% 40%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.5));"></div>
-      <h2 class="poster-word l3" style="left: 40px; top: 40px; font-size: 380px; color: #EFE6DA; transform: scaleY(1.1);">Play it</h2>
-      <img src="/assets/objects/film.webp" alt="" class="l4 film-rewind cut-shadow" style="position: absolute; left: -420px; top: 250px; width: 2300px; transform: rotate(-4deg);">
-      <img src="/assets/objects/clapper.webp" alt="A film clapperboard on a blue strip of film" class="l4 clapper-snap cut-shadow" style="position: absolute; left: 800px; top: 300px; width: 570px;">
-      <p style="position: absolute; left: 36px; top: 520px; margin: 0; font-family: var(--twice); font-weight: 800; font-size: 330px; line-height: 1; letter-spacing: -0.03em; color: #EFE6DA; filter: drop-shadow(10px 16px 10px rgba(0,0,0,.45));">again</p>
-      <p class="scene-caption" style="left: 1070px; top: 48px; width: 330px; font-size: 34px; color: #EFE6DA;">Same hour, same payments, with the fix in place.</p>
+    <canvas id="dots" class="example-dots" width="900" height="900" aria-hidden="true"></canvas>
+
+    <div class="example-work">
+      <div class="dial" data-attack="{{ example.attack_alerts }}" data-limit="{{ example.limit }}" data-most="{{ example.points[-1].false_alerts }}" data-left="{{ example.points[0].share_left }}" data-chance="{{ example.points[0].chance }}" hidden>
+        <p class="share"><span id="share" class="loud">100%</span> <span id="share-label">of all alerts touch the same ten accounts</span></p>
+        <p id="verdict" class="verdict-line" aria-live="polite">Palamedes says: attack</p>
+        <label for="noise">False alerts: <output id="noise-count" for="noise">0</output></label>
+        <input id="noise" type="range" min="0" max="{{ example.points[-1].false_alerts }}" step="15" value="0">
+        <button id="look" type="button" class="btn btn-replay" aria-pressed="false">Look twice</button>
+      </div>
+
+      <table class="fallback">
+        <caption>The same example as a table</caption>
+        <thead><tr><th scope="col">False alerts</th><th scope="col">Share of ten accounts</th><th scope="col">First look</th><th scope="col">Second look</th></tr></thead>
+        <tbody>
+        {% for p in example.points if p.false_alerts % 150 == 0 %}
+          <tr><th scope="row">{{ p.false_alerts }}</th><td>{{ (p.share * 100) | round | int }}%</td><td>{{ "Attack" if p.share >= example.limit else "Attack missed" }}</td><td>Attack</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p class="note">This is a worked example, calculated with the project's own code. It is not a test result.</p>
     </div>
   </section>
 
-  <!-- Scene 10: Still caught -->
-  <section id="scene-10" class="scene-stage on-dark" aria-label="Scene 10: Still caught" style="background: #0E0C0C;">
-    <div class="scene-canvas">
-      <div style="position: absolute; inset: 0; background: radial-gradient(circle at 78% 46%, #2D35F5 0, #10137E 36%, #0E0C0C 70%);"></div>
-      <p aria-hidden="true" class="goth-wall" style="color: #2A31F0; opacity: 0.20;">look twice look twice<br>twice look twice look<br>look twice look twice<br>twice look twice look<br>look twice look twice</p>
-      <div aria-hidden="true" style="position: absolute; left: 780px; top: 0; width: 680px; height: 900px; background: linear-gradient(180deg, rgba(200,206,255,.34), rgba(200,206,255,0) 78%); clip-path: polygon(44% 0, 56% 0, 88% 100%, 12% 100%);"></div>
-      <h2 class="poster-word l3" style="left: 34px; top: 110px; font-size: 344px; line-height: 1; color: #EFE6DA; transform: scaleY(1.04);">Still<br>caught</h2>
-      <img src="/assets/objects/caseback.webp" alt="" class="l4 glass-case-drop" style="position: absolute; left: 900px; top: 90px; width: 440px;">
-      <img src="/assets/objects/kingred.webp" alt="A red chess king locked in a glass case" class="l4" style="position: absolute; left: 1021px; top: 214px; width: 211px; filter: drop-shadow(0 26px 24px rgba(0,0,0,.6));">
-      <img src="/assets/objects/casefront.webp" alt="" class="l4 glass-case-drop" style="position: absolute; left: 900px; top: 90px; width: 440px;">
-      <svg aria-hidden="true" class="scene-draft l1" viewBox="0 0 1440 900" style="opacity: 0.5;">
-        <path d="M864 86V60h26M1350 60h26v26M1376 720v26h-26M890 746h-26v-26" stroke="#EFE6DA" stroke-width="1.5" fill="none"/>
-      </svg>
-      <p class="scene-caption" style="left: 640px; top: 150px; width: 220px; font-size: 32px; color: #EFE6DA;">The false alerts are gone. The attacker is not.</p>
-    </div>
-  </section>
-
-  <!-- Scene 11: Look twice -->
-  <section id="scene-11" class="scene-stage on-blue" aria-label="Scene 11: Look twice" style="background: #1C22E6;">
+  <section id="scene-11" class="scene-stage on-blue" aria-label="Look twice" style="background: #1C22E6;">
     <div class="scene-canvas">
       <p aria-hidden="true" class="goth-wall" style="color: #0B0E9A; opacity: 0.26;">look twice look twice<br>twice look twice look<br>look twice look twice<br>twice look twice look<br>look twice look twice</p>
       <div style="position: absolute; left: 0; top: 0; width: 750px; height: 900px; background: #EFE6DA;"></div>
@@ -217,181 +107,124 @@
       <img src="/assets/objects/die.webp" alt="" class="l4 cut-shadow" style="position: absolute; left: 1200px; top: 270px; width: 150px; transform: rotate(22deg);">
       <img src="/assets/objects/die.webp" alt="" class="l4 cut-shadow" style="position: absolute; left: 60px; top: 560px; width: 170px; transform: rotate(-18deg);">
       <img src="/assets/objects/die.webp" alt="" class="l5" style="position: absolute; left: -120px; top: 720px; width: 330px; transform: rotate(14deg); filter: blur(9px) brightness(.92);">
-      <p class="scene-caption" style="left: 1040px; top: 450px; width: 350px; font-size: 32px; color: #EFE6DA;">Named after the Greek who saw through a lie.</p>
-      <a href="{{ '#wireframe' if public else '/incidents' }}" class="btn btn-main scene-link" style="position: absolute; left: 250px; top: 800px; height: 56px; padding: 0 28px; font-size: 24px;">{{ 'See how it works' if public else 'Open the console' }}</a>
+      <p class="scene-caption" style="left: 1040px; top: 450px; width: 350px; font-size: 32px; color: #EFE6DA;">Drop what only the new model flagged. Then check again.</p>
     </div>
   </section>
 
-  <!-- INTERACTIVE ARCHITECTURE WIREFRAME, HYPERFRAME TIMELINE & LIVE SIMULATOR -->
-  <section id="wireframe" class="lab-section" aria-label="Interactive architecture wireframe and simulator">
-    <h2 class="loud" style="margin: 0; font-size: clamp(2.8rem, 6vw, 4.8rem); line-height: 0.96;">Inside the pipeline</h2>
-    <p style="margin: 12px 0 0; max-width: 66ch; color: var(--ink-soft);">
-      {% if public %}Look inside each part, step through one example incident, or pick a scenario and see what Palamedes decides. Everything here uses synthetic data.
-      {% else %}Explore the live architecture wireframe, scrub through the 13 hyperframes of an incident, or inject a synthetic scenario below to watch Palamedes diagnose and gate a repair.{% endif %}
-    </p>
-
-    <!-- 1. Clickable Architecture Wireframe -->
-    <div style="margin-top: 32px; border-top: var(--line-strong); padding-top: 24px;">
-      <h3 style="margin: 0; font-size: 1.4rem;">1. Architecture wireframe</h3>
-      <div class="wireframe-grid" role="group" aria-label="Pipeline components">
-        <button type="button" class="wf-node" aria-pressed="true" data-name="Replayer + Injector" data-role="Streams synthetic HI-Small payments in time order at 60x speed. Injector logs stay isolated from Filebeat." data-health="Events per second" data-fail="Stream stops; resumes from last Kafka offset.">
-          <strong style="display: block;">01. Replayer + Injector</strong>
-          <span style="font-size: 0.92rem;">-> topic tx.raw</span>
-        </button>
-        <button type="button" class="wf-node" aria-pressed="false" data-name="Validator + Adapter" data-role="Validates event schema, normalizes aliases (adapters/payments.yml), counts duplicates before dropping repeats." data-health="Invalid &amp; duplicate rate" data-fail="Events wait safely in tx.raw.">
-          <strong style="display: block;">02. Validator</strong>
-          <span style="font-size: 0.92rem;">-> tx.valid / tx.dlq</span>
-        </button>
-        <button type="button" class="wf-node" aria-pressed="false" data-name="Scorer (Python / PyFlink)" data-role="Computes strictly causal graph-window features (no future leak) and XGBoost scores, plus 10% account canary." data-health="Latency &amp; consumer lag" data-fail="Lag rises; no scores lost.">
-          <strong style="display: block;">03. Scorer / Flink</strong>
-          <span style="font-size: 0.92rem;">-> topic tx.scored</span>
-        </button>
-        <button type="button" class="wf-node is-new" aria-pressed="false" data-name="SAMM Drift Detector" data-role="Measures Jensen-Shannon divergence between 1h target and 6h reference histograms without reading labels." data-health="JSD every 200 events" data-fail="Four other triggers still open incidents.">
-          <strong style="display: block;">04. Drift Detector</strong>
-          <span style="font-size: 0.92rem;">SAMM (label-free)</span>
-        </button>
-        <button type="button" class="wf-node is-new" aria-pressed="false" data-name="Evidence Collector + Graph" data-role="Joins 13 metrics across Kafka, Postgres, dbt, ELK, and releases. Ranks earliest unusual or silent step." data-health="Records per hour" data-fail="Missing is stored as null, never 0.">
-          <strong style="display: block;">05. Evidence Collector</strong>
-          <span style="font-size: 0.92rem;">13 metrics + Dep Graph</span>
-        </button>
-        <button type="button" class="wf-node is-new" aria-pressed="false" data-name="Cause Classifier + Notifier" data-role="Names cause with measured reasons; never hides possible attacks. Queues one JSM alert per incident." data-health="Verdicts &amp; alert queue" data-fail="Outage delays alerts; detection continues.">
-          <strong style="display: block;">06. Classifier &amp; Notifier</strong>
-          <span style="font-size: 0.92rem;">Verdict + JSM P1-P4</span>
-        </button>
-        <button type="button" class="wf-node is-new" aria-pressed="false" data-name="Fix Bot (H1-H7)" data-role="Opens least-privilege PRs touching only adapters/, config/, warehouse/models/. Never raises alert_limit." data-health="Open repair PRs" data-fail="Human engineer authors repair.">
-          <strong style="display: block;">07. Fix Bot</strong>
-          <span style="font-size: 0.92rem;">Templates H1-H7</span>
-        </button>
-        <button type="button" class="wf-node is-new" aria-pressed="false" data-name="Incident Replay Gate" data-role="Replays the incident pack without &amp; with the fix in GitHub Actions. Blocks merge if attack_recall drops." data-health="Gate minutes (&lt;15m)" data-fail="Merge blocked until green.">
-          <strong style="display: block;">08. Replay Gate</strong>
-          <span style="font-size: 0.92rem;">4 safety checks -> Kind</span>
-        </button>
-      </div>
-      <div aria-live="polite" style="margin-top: 16px; padding: 18px 22px; border: var(--line); background: var(--bone); display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
-        <div><strong id="wf-detail-title">Replayer + Injector</strong><p id="wf-detail-role" style="margin: 6px 0 0; font-size: 1rem;">Streams synthetic HI-Small payments in time order at 60x speed. Injector logs stay isolated from Filebeat.</p></div>
-        <div><p id="wf-detail-health" style="margin: 0; font-size: 1rem;">Health signal: Events per second</p></div>
-        <div><p id="wf-detail-fail" style="margin: 0; font-size: 1rem; color: var(--ink-soft);">If it fails: Stream stops; resumes from last Kafka offset.</p></div>
-      </div>
+  <section id="scene-10" class="scene-stage on-dark" aria-label="Still caught" style="background: #0E0C0C;">
+    <div class="scene-canvas">
+      <div style="position: absolute; inset: 0; background: radial-gradient(circle at 78% 46%, #2D35F5 0, #10137E 36%, #0E0C0C 70%);"></div>
+      <p aria-hidden="true" class="goth-wall" style="color: #2A31F0; opacity: 0.20;">look twice look twice<br>twice look twice look<br>look twice look twice<br>twice look twice look<br>look twice look twice</p>
+      <div aria-hidden="true" style="position: absolute; left: 780px; top: 0; width: 680px; height: 900px; background: linear-gradient(180deg, rgba(200,206,255,.34), rgba(200,206,255,0) 78%); clip-path: polygon(44% 0, 56% 0, 88% 100%, 12% 100%);"></div>
+      <h2 class="poster-word l3" style="left: 34px; top: 110px; font-size: 344px; line-height: 1; color: #EFE6DA; transform: scaleY(1.04);">Still<br>caught</h2>
+      <img src="/assets/objects/caseback.webp" alt="" class="l4 glass-case-drop" style="position: absolute; left: 900px; top: 90px; width: 440px;">
+      <img src="/assets/objects/kingred.webp" alt="A red chess king locked in a glass case" class="l4" style="position: absolute; left: 1021px; top: 214px; width: 211px; filter: drop-shadow(0 26px 24px rgba(0,0,0,.6));">
+      <img src="/assets/objects/casefront.webp" alt="" class="l4 glass-case-drop" style="position: absolute; left: 900px; top: 90px; width: 440px;">
+      <svg aria-hidden="true" class="scene-draft l1" viewBox="0 0 1440 900" style="opacity: 0.5;">
+        <path d="M864 86V60h26M1350 60h26v26M1376 720v26h-26M890 746h-26v-26" stroke="#EFE6DA" stroke-width="1.5" fill="none"/>
+      </svg>
+      <p class="scene-caption" style="left: 640px; top: 150px; width: 220px; font-size: 32px; color: #EFE6DA;">The false alerts are gone. The attacker is not.</p>
     </div>
+  </section>
 
-    <!-- 2. 13-Frame Hyperframe Incident Scrubber -->
-    <div style="margin-top: 40px; border-top: var(--line-strong); padding-top: 24px;">
-      <h3 style="margin: 0; font-size: 1.4rem;">2. Incident hyperframes (Steps 1 to 13)</h3>
-      <div class="hyperframe-strip" role="group" aria-label="Incident hyperframes">
-        {% set frames = [
-          ("Frame 01 · 10:14", "Field renamed during attack", "Injector emits currency_paid in place of pay_currency while A1 fan-out runs.", "Row exists in truth.injections"),
-          ("Frame 02 · 10:16", "Invalid & alert rates jump", "Validator sends broken rows to tx.dlq; scorer flags concentrated accounts.", "Both rates pass thresholds"),
-          ("Frame 03 · 10:18", "One incident opens", "Detector and collector join triggers in one target window.", "Exactly 1 record in ops.incidents"),
-          ("Frame 04 · 10:19", "Preliminary verdict", "Classifier outputs pipeline_fault_and_possible_attack.", "Red Possible Attack panel visible"),
-          ("Frame 05 · 10:20", "One P1 alert sent", "Notifier sends single JSM alert with alias=incident_id.", "Priority P1, team=fraud"),
-          ("Frame 06 · 10:21", "Analyst inspects & accepts", "You open /incidents/inc-m1-seed7 and accept alert.", "Console shows accepted_by"),
-          ("Frame 07 · 10:34", "dbt updates to Final", "Airflow dbt run fails 2 tests; stage turns Final without a second alert.", "Stage = final, still 1 alert"),
-          ("Frame 08 · 10:36", "Fix bot proposes H3", "Fix bot opens PR mapping currency_paid -> pay_currency.", "Allowed paths check passes"),
-          ("Frame 09 · 10:40", "Replay gate runs", "GitHub Actions replays sample-m1-seed7 before & after fix.", "All 4 checks pass; bad fixes blocked"),
-          ("Frame 10 · 10:42", "Human approves in GitHub", "You merge PR and approve production environment.", "Zero unapproved deployments"),
-          ("Frame 11 · 10:44", "Deploy runner updates Kind", "Self-hosted private runner applies digest and runs smoke test.", "ops.releases records live"),
-          ("Frame 12 · 10:46", "Affected events rescored", "Scorer emits revision=2 scores; history preserved.", "Both revision 1 and 2 in ops.scores"),
-          ("Frame 13 · 10:48", "Incident & alert closed", "Analyst closes incident; notifier closes JSM alert.", "Attack remains listed in history")
-        ] %}
-        {% for step, what, detail, check in frames %}
-        <button type="button" class="hf-step" aria-pressed="{{ 'true' if loop.first else 'false' }}" data-step="{{ step }}" data-what="{{ detail }}" data-check="{{ check }}">
-          <strong style="display: block; font-size: 0.92rem;">{{ step }}</strong>
-          <span style="display: block; margin-top: 6px; font-size: 0.95rem;">{{ what }}</span>
-        </button>
-        {% endfor %}
-      </div>
-      <div aria-live="polite" style="padding: 16px 20px; border: var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;">
-        <div>
-          <strong id="hf-detail-title">Frame 01 · 10:14</strong>
-          <span id="hf-detail-text" style="margin-left: 10px; font-size: 1rem;">Injector emits currency_paid in place of pay_currency while A1 fan-out runs.</span>
+  <section id="results" class="plain" aria-labelledby="results-title">
+    <h2 id="results-title" class="loud big">Results so far</h2>
+    <p class="intro">Two tests are done. The one that matters most is still waiting for IBM's data.</p>
+    <table class="results">
+      <thead><tr><th scope="col">Test</th><th scope="col">Result</th><th scope="col">What it means</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">A bad release during an attack, on our simulator</th>
+          <td><span class="loud figure">{{ simulated.before.attack_reported }} to {{ simulated.after.attack_reported }}</span> of {{ simulated.attack_and_bad_release }} attacks reported</td>
+          <td>The repair works as written, with {{ simulated.after.wrong_warnings }} wrong warnings in {{ simulated.bad_release_alone }} hours without an attack. The simulator uses fixed scores, so it cannot show how often this happens in practice.</td>
+        </tr>
+        <tr>
+          <th scope="row">Five ways to tamper with the evidence</th>
+          <td><span class="loud figure">{{ "{:,}".format(tamper_off) }} to {{ tamper_on }}</span> of {{ "{:,}".format(tamper_tries) }} attempts accepted</td>
+          <td>Edited, deleted and swapped records, approvals with one stolen key, and a replaced model file. A cut at the end shows only when compared with the last published fingerprint.</td>
+        </tr>
+        <tr>
+          <th scope="row">IBM's HI-Small data, with a trained model</th>
+          <td><span class="loud figure">Not run yet</span></td>
+          <td>Five banks, IBM's own laundering patterns and seven ways to decide, one of them copied from Feedzai's newer work, MUSE. The pass marks were fixed before the first run. If a simpler fix wins, we will say so.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="cost" class="plain two" aria-labelledby="cost-title">
+    <div>
+      <h2 id="cost-title" class="lead">Why banks should care</h2>
+      <p>Monitoring that fails quietly has been expensive. We do not claim that Palamedes would have prevented these cases.</p>
+    </div>
+    <ul class="cases">
+      <li><p><span class="loud figure">&pound;29 million</span> Starling Bank's fine in the UK. Since 2017 its screening had checked customers against only a fraction of the sanctions list. <a href="https://www.fca.org.uk/news/press-releases/fca-fines-starling-bank-ps29m-failings-their-financial-crime-systems-and-controls">Read it at the FCA</a></p></li>
+      <li><p><span class="loud figure">92%</span> The share of TD Bank's transaction volume that its automated monitoring left out for six years. <a href="https://www.justice.gov/criminal/case/united-states-america-v-td-bank-na">Read it at the US Justice Department</a></p></li>
+    </ul>
+  </section>
+
+  <section id="proof" class="plain on-dark" aria-labelledby="proof-title">
+    <h2 id="proof-title" class="loud big">Proof that lasts</h2>
+    <p class="intro">Incident records may be checked years later. Signatures made today could be forged by a future quantum computer, so each record gets two: ML-DSA, which is built to resist one, and Ed25519, which is common today.</p>
+
+    <div class="proof-grid">
+      <div class="record">
+        <h3>Change one word</h3>
+        <div class="live" hidden>
+          <label for="record">The verdict in this record</label>
+          <input id="record" type="text" value="Bad release and possible attack" autocomplete="off" spellcheck="false" maxlength="80">
+          <p id="seal" class="seal" role="status">Seal intact</p>
+          <p class="print">Fingerprint now<br><code id="print"></code></p>
+          <button id="restore" type="button" class="btn">Put the record back</button>
         </div>
-        <span id="hf-detail-check" style="font-size: 0.95rem; color: var(--blue);">Proof: Row exists in truth.injections</span>
+        <p class="note">This page checks a real SHA-256 fingerprint. In the project, both signatures lock that fingerprint, and each record also holds the fingerprint of the one before it.</p>
       </div>
-    </div>
 
-    <!-- 3. Live Interactive Incident & Replay Gate Simulator -->
-    <div style="margin-top: 40px; border-top: var(--line-strong); padding-top: 24px;">
-      <h3 style="margin: 0; font-size: 1.4rem;">3. {{ "Try a scenario" if public else "Interactive incident simulator" }}</h3>
-      <form id="lab-sim-form"{% if public %} data-results="/data/scenarios.json"{% endif %} style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
-        <select id="lab-type" aria-label="Incident recipe" style="min-height: 44px; padding: 0 12px; border: var(--line-strong); background: var(--bone); font-family: var(--quiet); font-size: 1rem;">
-          <optgroup label="Mixed scenarios">
-            <option value="M1">M1 · Renamed field during attack</option>
-            <option value="M2">M2 · Sales rush during attack</option>
-            <option value="M3">M3 · Bad release during attack (V2)</option>
-          </optgroup>
-          <optgroup label="Attacks">
-            <option value="A1">A1 · Fan-out attack</option>
-            <option value="A2">A2 · Fan-in attack</option>
-            <option value="A3">A3 · Cycle laundering</option>
-            <option value="A4">A4 · Scatter-gather attack</option>
-          </optgroup>
-          <optgroup label="Sales rushes">
-            <option value="R1">R1 · Even growth rush</option>
-            <option value="R2">R2 · Single payment format rush</option>
-            <option value="R3">R3 · Payday rush (tricky)</option>
-          </optgroup>
-          <optgroup label="Pipeline faults">
-            <option value="P1">P1 · Empty currency fault</option>
-            <option value="P2">P2 · Wrong unit (100x)</option>
-            <option value="P3">P3 · Duplicate events</option>
-            <option value="P4">P4 · Renamed currency field</option>
-            <option value="P5">P5 · Late delayed events</option>
-            <option value="P6">P6 · Stale features</option>
-            <option value="P7">P7 · Slow consumer lag</option>
-            <option value="P8">P8 · Silent service (V2)</option>
-          </optgroup>
-          <optgroup label="Releases (V2)">
-            <option value="D1">D1 · Bad model release</option>
-            <option value="D2">D2 · Bad dbt change</option>
-            <option value="D3">D3 · Bad setting (alert limit)</option>
-            <option value="D4">D4 · Innocent release + attack (trap)</option>
-          </optgroup>
-        </select>
-        <select id="lab-sev" aria-label="Severity" style="min-height: 44px; padding: 0 12px; border: var(--line-strong); background: var(--bone); font-family: var(--quiet); font-size: 1rem;">
-          <option value="easy">Easy</option>
-          <option value="medium" selected>Medium</option>
-          <option value="hard">Hard</option>
-        </select>
-        {% if public %}
-        <button type="submit" class="btn btn-main">Show the verdict</button>
-        {% else %}
-        <input id="lab-seed" type="number" value="7" min="1" max="99999" aria-label="Seed" style="min-height: 44px; width: 88px; padding: 0 10px; border: var(--line-strong); background: var(--bone); font-family: var(--quiet); font-size: 1rem;">
-        <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 1rem;">
-          <input id="lab-es" type="checkbox"> Stop Elasticsearch
-        </label>
-        <button type="submit" class="btn btn-main">Run live diagnosis</button>
-        <a href="/incidents/inc-m1-seed7" class="btn">Inspect M1 sample</a>
-        <a href="/incidents/inc-m1-seed7/repair" class="btn btn-replay">Open Replay Gate</a>
-        {% endif %}
-      </form>
-      <div id="lab-sim-result" aria-live="polite" style="margin-top: 16px; padding: 18px 20px; border: var(--line); min-height: 76px;">
-        {% if public %}Choose a scenario and press <strong>Show the verdict</strong>. The answers were recorded from the project's simulator.
-        {% else %}Choose an incident recipe above and click <strong>Run live diagnosis</strong>, or jump directly into the Console.{% endif %}
+      <div class="record">
+        <h3>Listen in on a quantum key</h3>
+        <div class="live" hidden>
+          <button id="listen" type="button" class="btn" aria-pressed="false">Start listening</button>
+          <p class="share"><span id="errors" class="loud figure">0%</span> <span>of the key bits do not match</span></p>
+          <canvas id="bits" width="640" height="160" aria-hidden="true"></canvas>
+        </div>
+        <p class="note">Two people can share a key with single particles of light. A listener disturbs about a quarter of the bits, so they notice. This is a small simulation of BB84 to explain the idea. Palamedes does not use it, because it needs special hardware.</p>
       </div>
     </div>
   </section>
-  {% if public %}
-  <footer class="site-foot">
-    <p>Palamedes is a research project built only on public synthetic payment data (<a href="https://arxiv.org/abs/2306.16424">IBM AMLworld</a>). It is not a compliance product and must not be used for decisions about real customers.</p>
-    <p>Designed and built by Vineet Sahoo.</p>
-  </footer>
-  {% endif %}
-</div>
 
-<nav class="scene-rail" aria-label="Story scenes">
-  <a href="#scene-01" aria-current="true">01 Blindfold</a>
-  <a href="#scene-02">02 Money</a>
-  <a href="#scene-03">03 Spike</a>
-  <a href="#scene-04">04 Clock</a>
-  <a href="#scene-05">05 Attack</a>
-  <a href="#scene-06">06 Rush</a>
-  <a href="#scene-07">07 Fault</a>
-  <a href="#scene-08">08 Release</a>
-  <a href="#scene-09" class="act-two">09 Replay</a>
-  <a href="#scene-10" class="act-two">10 Caught</a>
-  <a href="#scene-11" class="act-two">11 Look Twice</a>
-  <a href="#wireframe" class="act-two">Wireframe &amp; Lab</a>
-</nav>
+  <section id="suggestions" class="plain" aria-labelledby="suggestions-title">
+    <h2 id="suggestions-title" class="lead">What we suggest to banks and regulators</h2>
+    <p class="intro">These are proposals from a student project, not rules. Each one stands or falls with its test.</p>
+    <ul class="suggestions">
+      <li>Before a fraud model or limit changes, show how many known attacks are caught before and after.</li>
+      <li>Do not judge an attack by its share of alerts alone. Extra alerts can hide it.</li>
+      <li>Sign incident evidence and approvals with a quantum-safe signature. An expert committee of India's central bank has <a href="https://www.rbi.org.in/scripts/PublicationReportDetails.aspx?UrlPage=&amp;ID=1330">proposed a move to quantum-safe methods</a>.</li>
+      <li>Report a missing signal as missing, never as zero.</li>
+    </ul>
+  </section>
+
+  <section id="credits" class="plain two" aria-labelledby="credits-title">
+    <div>
+      <h2 id="credits-title" class="lead">Built on their work</h2>
+      <p>Two published papers made this possible. We are trying to take them one small step further. Any mistakes here are ours.</p>
+    </div>
+    <dl class="papers">
+      <dt><a href="https://arxiv.org/abs/2306.16424">Realistic Synthetic Financial Transactions for Anti-Money Laundering Models</a></dt>
+      <dd>Erik Altman and colleagues, IBM Research and ETH Zurich, NeurIPS 2023. The payment data, and the model result we want to repeat.</dd>
+      <dt><a href="https://arxiv.org/abs/1908.04240">Automatic Model Monitoring for Data Streams</a></dt>
+      <dd>F&aacute;bio Pinto, Marco O. P. Sampaio and Pedro Bizarro, Feedzai, 2019. The method that notices a change without waiting for labels, called SAMM.</dd>
+      <dt><a href="https://arxiv.org/abs/2602.11776">MUSE: Multi-Tenant Model Serving With Seamless Model Updates</a></dt>
+      <dd>Feedzai, 2026. It keeps alert numbers steady when a model is updated. We compare with a short version of that idea.</dd>
+    </dl>
+  </section>
+
+</main>
+
+<footer class="site-foot">
+  <p>The case study, the code and all test files will be linked here when the test on IBM's data is finished.</p>
+  <p>Palamedes is an independent student project by Vineet Sahoo. It is not affiliated with or endorsed by IBM, ETH Zurich or Feedzai. It uses synthetic data only and must not be used for decisions about real customers.</p>
+  {% if not public %}<p><a href="/incidents">Open the console</a></p>{% endif %}
+</footer>
 
 <div aria-hidden="true" class="grain-layer" style="opacity: 0.32;"></div>
 <script src="/static/website.js"></script>
