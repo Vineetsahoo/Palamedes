@@ -229,6 +229,8 @@ class LiveWindow:
     valid_count: int = 0
     invalid_count: int = 0
     dup_count: int = 0
+    scored_count: int = 0
+    scorer_was_quiet: bool = False  # the window before this one held no scores
     alert_accounts: list[tuple[str, str]] = field(default_factory=list)
 
     @property
@@ -244,7 +246,10 @@ class LiveWindow:
             else:
                 self.invalid_count += 1
         elif topic == settings.scored_topic:
-            if payload.get("is_alert") and not payload.get("is_shadow"):
+            if payload.get("is_shadow"):
+                return
+            self.scored_count += 1
+            if payload.get("is_alert"):
                 self.alert_accounts.append(
                     (str(payload.get("from_account")), str(payload.get("to_account")))
                 )
@@ -254,6 +259,9 @@ class LiveWindow:
             self.drift_alarm = bool(payload.get("alarm", False))
 
     def node_statuses(self, settings: ClassifierSettings) -> dict[str, NodeStatus]:
+        # Kafka may hand over one topic before the other, so one window without scores says
+        # nothing. Two in a row mean that the scorer stopped.
+        scorer_stopped = self.scored_count == 0 and self.scorer_was_quiet
         return {
             "validator": classify_node_heartbeat(
                 "validator",
@@ -262,7 +270,9 @@ class LiveWindow:
                 error_count=self.invalid_count,
             ),
             "scorer": classify_node_heartbeat(
-                "scorer", float(max(self.valid_count, 1)), float(self.valid_count)
+                "scorer",
+                float(max(self.valid_count, 1)),
+                0.0 if scorer_stopped else float(max(self.valid_count, 1)),
             ),
         }
 
@@ -379,7 +389,11 @@ def run() -> None:
                             headers=hdrs,
                         )
                         producer.flush()
-                    window = LiveWindow(started_at=window_end, score_jsd=window.score_jsd)
+                    window = LiveWindow(
+                        started_at=window_end,
+                        score_jsd=window.score_jsd,
+                        scorer_was_quiet=window.scored_count == 0,
+                    )
                     # Counts live in memory, so a partial window must be read again after a crash.
                     consumer.commit()
         finally:

@@ -12,11 +12,14 @@ import pandas as pd
 import pytest
 
 from evaluation.hidden_attack import (
+    LAST_DAY_END,
     LEVELS,
     METHODS,
     final_run_allowed,
     load_banks,
     loose_limit,
+    mapped_limit,
+    pick_patterns,
     quiet_hours,
     run_split,
     squeeze,
@@ -59,6 +62,26 @@ def test_loose_limit_adds_the_asked_number_of_false_alerts() -> None:
     assert int((normal >= limit).sum()) == 10
     assert loose_limit(normal, good_limit=0.6, extra=0) == 0.6
     assert loose_limit(normal, good_limit=0.6, extra=10_000) is None
+
+
+def test_score_mapping_keeps_the_usual_number_of_alerts() -> None:
+    new_model = np.linspace(0.0, 1.0, 1001)
+    assert int((new_model >= mapped_limit(new_model, 0.01)).sum()) == 10
+    tied = np.array([0.9] * 50 + [0.95] * 5 + [0.1] * 945)
+    assert int((tied >= mapped_limit(tied, 0.01)).sum()) == 5  # never more than asked for
+    assert not (tied >= mapped_limit(tied, 0.0001)).any()
+
+
+def test_score_mapping_undoes_a_loose_limit(world: tuple[pd.DataFrame, list[Pattern]]) -> None:
+    frame, patterns = world
+    table, _ = run_split({"b1": frame}, patterns, "practice", seed=3)
+    loose = table[table["release"] == "loose_limit"]
+    before = loose[loose["level"] == 0].set_index(["pattern_id", "has_attack"])["says_A"]
+    for (pattern, attack), said in (
+        loose[loose["level"] == 5].set_index(["pattern_id", "has_attack"])["says_G"].items()
+    ):
+        assert said == before[(pattern, attack)]
+    assert (table["attack_alerts_mapped"] <= table["size"]).all()
 
 
 def test_wilson_range() -> None:
@@ -150,6 +173,28 @@ def test_quiet_hours_hold_no_natural_attack_and_originals_are_removed(
     first = patterns[0]
     left = without_originals(bank.events, first)
     assert len(left) == len(bank.events) - len(first.payments)
+
+
+def test_the_laundering_tail_never_enters_the_experiment(
+    world: tuple[pd.DataFrame, list[Pattern]],
+) -> None:
+    """HI-Small ends with days that are mostly laundering (arXiv 2605.18913)."""
+    frame, _ = world
+    tail = frame.tail(500).copy()
+    tail["event_time"] += pd.Timedelta(days=5)
+    tail["label"] = 1
+    banks = load_banks({"b1": pd.concat([frame, tail], ignore_index=True)})
+    assert max(e.event_time for e in banks[0].events) < LAST_DAY_END
+    assert len(banks[0].events) == int((frame["event_time"] < LAST_DAY_END).sum())
+
+
+def test_a_pattern_belongs_to_the_days_where_it_starts() -> None:
+    long = Pattern(
+        0, "FAN-OUT", tuple(pay(i, HOUR + timedelta(days=i), "a", f"b{i}", "1") for i in range(8))
+    )
+    rng = np.random.default_rng(0)
+    assert pick_patterns([long], HOUR, HOUR + timedelta(days=1), rng) == [long]
+    assert pick_patterns([long], HOUR + timedelta(days=1), HOUR + timedelta(days=9), rng) == []
 
 
 def test_the_whole_experiment_runs_and_repeats(

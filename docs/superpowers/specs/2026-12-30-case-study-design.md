@@ -41,7 +41,9 @@ We do not cut random rows or random accounts. We take **the full view of five ba
 - **Which banks:** list every bank with 50,000 to 150,000 payments, shuffle with seed 7, take the first five with at least 30 laundering payments. If fewer than five qualify, widen the range and write that down.
 - **What we keep:** every payment where either side is at that bank, in time order.
 - **Split by time:** first 60% to train, next 20% to practise, last 20% to test. The test part is opened once.
-- **Quiet days only:** the end of HI-Small may hold mostly laundering and few normal payments. Hours with less than half the usual volume are not used as background.
+- **No tail:** payments after 10 September 2022 are left out of training, practice and test. That tail has 1,108 payments, and 57 to 73% of them are laundering, against about 0.1% overall, so a test on it is trivial ([arXiv 2605.18913](https://arxiv.org/abs/2605.18913)). *Added on 31 December 2026, before any run.*
+- **Normal hours only:** hours with less than half the usual volume, or with 5 or more laundering payments of their own, are not used as background.
+- **Patterns:** a pattern belongs to the part in which it starts. It may end later. *Added on 31 December 2026, before any run.*
 - **Check on arrival:** SHA-256 fingerprint, row count of 5,078,345, column names and pattern names. Stop if anything differs.
 
 The data stays in `data/`, which git ignores. The repo holds only the script.
@@ -78,6 +80,9 @@ Both use real model scores. Nothing is set from the answer key.
 | C | Look twice | Remove alerts the older model does not raise, then use the 30% rule |
 | D | Chance check | Is the share higher than chance would give for this many alerts? |
 | E | **Look twice and chance check** | Remove those alerts first, then do the chance check |
+| G | Score mapping | Move the new version's limit until it raises as many alerts as usual, then use the 30% rule |
+
+**Why G was added** *(31 December 2026, before any run)*. Feedzai's [MUSE](https://arxiv.org/abs/2602.11776) maps the scores of a new model to a fixed scale, so its alert numbers stay the same after an update. Then a bad release may cause no spike at all. That is the first thing a reader from Feedzai would ask about. Our version is a short copy of the idea, not their system. It undoes a loosened limit completely. With the damaged model the question stays open: alert numbers look normal, but is the attack still among them?
 
 SAMM is shown beside them as context. It says that something changed, and was never meant to say which cause, so it is not scored as a loser.
 
@@ -110,12 +115,13 @@ Hours where the good model raised fewer than 5 alerts on the attack are counted 
 | Attacks are rarely hidden | "I expected attacks to be hidden. On IBM's data they mostly were not." |
 | B or D is as good as E | "A fixed 30% limit is a trap, and the fix is simple." |
 | E gives too many wrong warnings | "Looking twice helps, but here is its price." |
+| G is as good as E | "Feedzai's score mapping prevents this. Looking twice is for banks that do not have it." |
 
-All three can be posted. We do not change the pass marks after seeing the results.
+All of these can be posted. We do not change the pass marks after seeing the results.
 
 ### Test 1, the comparison with IBM
 
-Train once on all of HI-Small with the project's features and report F1 beside IBM's 63.23. Within 5 points counts as close. If the full run is skipped, the case study quotes 63.23 as IBM's result and says we did not repeat it.
+Train once on all of HI-Small with the project's features and report F1 beside IBM's 63.23. Report it twice: with the tail, as IBM's split has it, and without. Within 5 points counts as close. If the full run is skipped, the case study quotes 63.23 as IBM's result and says we did not repeat it.
 
 ## 5. Changes to the application
 

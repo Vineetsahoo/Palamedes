@@ -7,6 +7,13 @@
 | [Realistic Synthetic Financial Transactions for Anti-Money Laundering Models](https://arxiv.org/abs/2306.16424), NeurIPS 2023 | Erik Altman, Jovan Blanuša, Luc von Niederhäusern, Béni Egressy, Andreea Anghel, Kubilay Atasu (IBM Research and ETH Zurich) | The HI-Small data, its laundering patterns, and the published F1 of 63.23 as the number to compare with | The question of what a bad release does to an attack in that data |
 | [Automatic Model Monitoring for Data Streams](https://arxiv.org/abs/1908.04240), KDD 2019 workshop | Fábio Pinto, Marco O. P. Sampaio, Pedro Bizarro (Feedzai) | The idea of comparing recent scores with earlier ones, without labels | Evidence from the pipeline that names a cause |
 
+## Also used
+
+| Paper | Authors | What we use |
+|---|---|---|
+| [MUSE: Multi-Tenant Model Serving With Seamless Model Updates](https://arxiv.org/abs/2602.11776), 2026 | Feedzai | The idea of mapping a new model's scores so that alert numbers stay the same. We wrote a short version and compare with it. |
+| [Auditing fraud-specific edge features in graph attention models](https://arxiv.org/abs/2605.18913), 2026 | See the paper | The warning that HI-Small ends with days that are mostly laundering. We leave those days out. |
+
 > Palamedes builds on AMLworld by Altman et al. (IBM Research and ETH Zurich) and SAMM by Pinto, Sampaio and Bizarro (Feedzai). It is an independent student project. It is not affiliated with or endorsed by IBM, ETH Zurich or Feedzai.
 
 ## Data and code from others

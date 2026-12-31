@@ -14,7 +14,7 @@ import json
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +31,7 @@ from palamedes.model import FraudModel, train_xgboost_model
 from palamedes.schema import TransactionEvent
 
 LEVELS = (0, 1, 2, 3, 5, 10)
-METHODS = ("A", "B", "C", "D", "E", "F")
+METHODS = ("A", "B", "C", "D", "E", "F", "G")
 MIN_PATTERN = 8
 PER_KIND = 5
 MIN_FOUND = 5  # fewer alerts than this on the attack: the model missed it, nothing was hidden
@@ -40,6 +40,9 @@ MAX_WRONG = 0.10
 HISTORY = timedelta(hours=6)
 HOUR = timedelta(hours=1)
 WRONG_UNIT = 100.0
+# After 10 September, HI-Small holds 1,108 payments and most are laundering, against 0.1%
+# before. A split that includes them is trivial (arXiv 2605.18913), so they are left out.
+LAST_DAY_END = datetime(2022, 9, 11, tzinfo=UTC)
 AMOUNT_COLUMNS = (0, 1)  # log amounts paid and received
 SUM_COLUMNS = tuple(i for i, name in enumerate(FEATURE_NAMES) if "_sum_" in name)
 
@@ -78,6 +81,19 @@ def loose_limit(normal_scores: Floats, good_limit: float, extra: int) -> float |
     return float(below[extra - 1]) if len(below) >= extra else None
 
 
+def mapped_limit(new_scores: Floats, usual_rate: float) -> float:
+    """Method G: the limit at which a new model raises its alerts at the usual rate.
+
+    This is the idea of score mapping in Feedzai's MUSE (arXiv 2602.11776), written by us in its
+    simplest form. It needs no labels.
+    """
+    wanted = round(usual_rate * len(new_scores))
+    values, counts = np.unique(new_scores, return_counts=True)
+    total = np.cumsum(counts[::-1])[::-1]  # alerts at each possible limit
+    fit = values[total <= wanted]
+    return float(fit[0]) if len(fit) else math.inf
+
+
 def wilson(hits: int, total: int, z: float = 1.96) -> tuple[float, float]:
     """95% range for a share."""
     if total == 0:
@@ -107,6 +123,7 @@ def features_of(events: Sequence[TransactionEvent]) -> Floats:
 
 def load_banks(frames: Mapping[str, pd.DataFrame]) -> list[Bank]:
     """Features for each bank from its own view, split 60/20/20 by one shared clock."""
+    frames = {name: f[f["event_time"] < LAST_DAY_END] for name, f in frames.items()}
     times = pd.concat([f["event_time"] for f in frames.values()]).sort_values()
     cut_train = times.iloc[int(len(times) * 0.6)]
     cut_practice = times.iloc[int(len(times) * 0.8)]
@@ -169,7 +186,11 @@ def without_originals(
 def pick_patterns(
     patterns: Sequence[Pattern], start: datetime, end: datetime, rng: np.random.Generator
 ) -> list[Pattern]:
-    """Up to PER_KIND patterns of each kind that finish inside one time part."""
+    """Up to PER_KIND patterns of each kind that start inside one time part.
+
+    A pattern may run past the end of its part. Its payments are then newer than the training
+    days, so nothing leaks backwards.
+    """
     chosen: list[Pattern] = []
     for kind in sorted({p.kind for p in patterns}):
         fit = [
@@ -177,8 +198,7 @@ def pick_patterns(
             for p in patterns
             if p.kind == kind
             and len(p.payments) >= MIN_PATTERN
-            and start <= p.payments[0].event_time
-            and p.last_time < end
+            and start <= p.payments[0].event_time < end
         ]
         order = rng.permutation(len(fit))[:PER_KIND]
         chosen.extend(fit[i] for i in sorted(order))
@@ -283,6 +303,7 @@ def run_split(
     calm: dict[str, list[AlertAccounts]] = {}
     calm_rate: dict[str, float] = {}
     hours: dict[str, list[datetime]] = {}
+    mapped_cut: dict[str, float] = {}
     for bank in banks:
         earlier = bank.part == part - 1  # the calm history always comes before the tested days
         scores = good.predict_proba_batch(bank.features[earlier])
@@ -290,6 +311,8 @@ def run_split(
         calm[bank.name] = _pairs(events, scores >= limit)
         calm_rate[bank.name] = max(float((scores >= limit).mean()), 1e-6)
         hours[bank.name] = quiet_hours(bank, part)
+        broken = wrong_unit.predict_proba_batch(bank.features[earlier])
+        mapped_cut[bank.name] = mapped_limit(broken, calm_rate[bank.name])
 
     times = [
         e.event_time for b in banks for e, p in zip(b.events, b.part, strict=True) if p == part
@@ -320,14 +343,22 @@ def run_split(
                 hour_limits = {
                     level: loose_limit(scores[~is_attack], limit, level * found) for level in LEVELS
                 }
-            releases: list[tuple[str, int, NDArray[np.bool_]]] = [
-                ("loose_limit", level, scores >= loose)
+            # Score mapping puts a loosened limit back where it was, because the scores are the same.
+            releases: list[tuple[str, int, NDArray[np.bool_], NDArray[np.bool_]]] = [
+                ("loose_limit", level, scores >= loose, scores >= limit)
                 for level, loose in hour_limits.items()
                 if loose is not None
             ]
             damaged = wrong_unit.predict_proba_batch(matrix[inside])
-            releases.append(("wrong_unit", -1, damaged >= wrong_unit.metadata.alert_limit))
-            for release, level, alerts in releases:
+            releases.append(
+                (
+                    "wrong_unit",
+                    -1,
+                    damaged >= wrong_unit.metadata.alert_limit,
+                    damaged >= mapped_cut[bank.name],
+                )
+            )
+            for release, level, alerts, mapped in releases:
                 kept = alerts & (scores >= limit)
                 rows.append(
                     {
@@ -342,8 +373,10 @@ def run_split(
                         "has_attack": has_attack,
                         "attack_alerts": found,
                         "attack_alerts_now": int((alerts & is_attack).sum()),
+                        "attack_alerts_mapped": int((mapped & is_attack).sum()),
                         "enough_alerts": found >= MIN_FOUND,
                         "payments": len(hour),
+                        "says_G": account_share(_pairs(hour, mapped)) >= SHARE_LIMIT,
                         **_answers(
                             _pairs(hour, alerts),
                             _pairs(hour, kept),

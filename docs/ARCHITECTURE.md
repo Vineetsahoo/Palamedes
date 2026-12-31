@@ -371,3 +371,19 @@ Add a row when you make a choice that would be expensive to reverse. Do not dele
 | A9 | Dec 2026 | Evidence is signed with ML-DSA-65 and Ed25519 together | A break in one method is not enough to forge a record | One of the two is no longer trusted |
 | A10 | Dec 2026 | The second look compares with chance, not with a fixed limit | Few alerts always look focused, so a fixed 30% would warn too often | The test on HI-Small shows a simpler rule is as good |
 | A8 | Dec 2026 | Repairs come from fixed templates | Small, reviewable and testable | Never for free-form AI changes |
+
+## 17. Known gaps
+
+Found by reading every file on 31 December 2026. None of them changes a published result.
+
+| Gap | What happens today |
+|---|---|
+| The live classifier does not replay releases | Looking twice works offline and in the console's simulator only |
+| No service signs its records yet | `palamedes/seal.py` is used by the tests and the tamper measurement |
+| An automatic rollback of a trial model is sent to a Kafka topic that nothing reads | It never reaches the table `ops.releases`, so the classifier does not see it |
+| The deploy workflow receives no version numbers | It records 1.0.0 to 1.0.1 every time |
+| The Airflow container has no dbt and no database address | The job needs both added before it can run there. `make dbt` works from the host. |
+| The Flink job is an outline | Only the Python simulation runs. See [the comparison](flink-comparison.md). |
+| Rescoring an incident always writes revision 2 | A second rescore stores nothing, but still prints a count |
+| The Kibana dashboards name panels that are not in the file | They need to be built in Kibana and exported again |
+| The replay gate treats every pull request as a repair | Its path rule fails for ordinary changes. The other four checks still count. |

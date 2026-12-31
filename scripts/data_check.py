@@ -1,4 +1,7 @@
-"""Generate or check local HI-Small Parquet sample without committing data/ (Stage 1.3)."""
+"""Check the files in data/, or make a small made-up sample with the same columns.
+
+The sample is ours, not IBM's. Results from it say nothing about HI-Small.
+"""
 
 from __future__ import annotations
 
@@ -14,7 +17,7 @@ if str(REPO_ROOT) not in sys.path:
 
 
 def generate_local_hi_small_sample(out_path: Path, n_rows: int = 2500, seed: int = 42) -> Path:
-    """Create a deterministic HI-Small-compatible Parquet sorted by Timestamp for local dev."""
+    """Make a repeatable sample with HI-Small's columns, in time order, for local work."""
     from datetime import datetime, timedelta
 
     import numpy as np
@@ -71,7 +74,8 @@ def main() -> None:
     for path in sorted(candidates):
         sha = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
         df = pd.read_parquet(path) if path.suffix == ".parquet" else pd.read_csv(path)
-        print(f"File: {path} | rows={len(df)} | cols={len(df.columns)} | sha256={sha}...")
+        made_up = " | made-up sample, not IBM's data" if len(df) < 1_000_000 else ""
+        print(f"File: {path} | rows={len(df)} | cols={len(df.columns)} | sha256={sha}...{made_up}")
 
 
 if __name__ == "__main__":

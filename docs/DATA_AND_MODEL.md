@@ -12,8 +12,9 @@ Which data each number comes from, and what it cannot show.
 
 1. Check the fingerprint, the row count and the column names. Stop if one differs.
 2. Pick five mid-size banks at random and take every payment that each bank sees.
-3. Split by time: 60% to train, 20% to practise, 20% to test. The test part is opened once.
-4. Replay IBM's own laundering patterns inside one normal hour. Squeezing them into an hour is our change.
+3. Leave out every payment after 10 September 2022. That tail has 1,108 payments and most are laundering, which makes a test on it trivial ([arXiv 2605.18913](https://arxiv.org/abs/2605.18913)).
+4. Split the rest by time: 60% to train, 20% to practise, 20% to test. The test part is opened once.
+5. Replay IBM's own laundering patterns inside one normal hour. Squeezing them into an hour is our change.
 
 The label `Is Laundering` trains the model, builds the hours and marks the answers. It is never evidence.
 
