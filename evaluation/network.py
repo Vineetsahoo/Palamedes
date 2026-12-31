@@ -27,9 +27,7 @@ from evaluation.hidden_attack import (
     HISTORY,
     HOUR,
     LAST_DAY_END,
-    LEVELS,
     MIN_FOUND,
-    MIN_PATTERN,
     damage,
     loose_limit,
     mapped_limit,
@@ -41,7 +39,9 @@ from palamedes.features import FEATURE_NAMES, CausalFeatureExtractor
 from palamedes.model import FraudModel, binary_f1_precision_recall, train_xgboost_model
 from palamedes.schema import TransactionEvent
 
-HOURS = 12
+EXTRA = (0, 10, 25, 50, 100, 200, 400)  # false alerts that a loosened limit adds in the hour
+REPEATS = 5  # each laundering pattern is tried in this many different hours
+MIN_PATTERN = 6
 DRAWS = 1000
 Floats = NDArray[np.float64]
 
@@ -205,15 +205,13 @@ def scores_of(model: FraudModel, table: dict[int, tuple[float, ...]], wrong: boo
     return model.predict_proba_batch(damage(matrix) if wrong else matrix)
 
 
-def pick_hours(frame: pd.DataFrame, inside: NDArray[np.bool_], seed: int) -> list[datetime]:
+def pick_hours(frame: pd.DataFrame, inside: NDArray[np.bool_]) -> list[datetime]:
     """Full hours with at least half the usual number of payments."""
     hours = frame["event_time"].dt.floor("h")
     usual = hours.value_counts().median()
     counts = hours[inside].value_counts()
     edges = {counts.index.min(), counts.index.max()}
-    fit = sorted(h for h, n in counts.items() if n >= usual / 2 and h not in edges)
-    order = np.random.default_rng([seed, 1]).permutation(len(fit))[:HOURS]
-    return [fit[i].to_pydatetime() for i in sorted(order)]
+    return sorted(h.to_pydatetime() for h, n in counts.items() if n >= usual / 2 and h not in edges)
 
 
 def run(
@@ -270,76 +268,104 @@ def run(
 
     inside = np.zeros(n, dtype=bool)
     inside[new] = True
-    hours = pick_hours(frame, inside, seed)
+    hours = pick_hours(frame, inside)
     first, last = frame["event_time"].iloc[new].min(), frame["event_time"].iloc[new].max()
     chosen = [
         p
         for p in patterns
         if len(p.payments) >= MIN_PATTERN and first <= p.payments[0].event_time <= last
     ]
-    order = np.random.default_rng([seed, 2]).permutation(len(chosen))
-    log(f"{len(hours)} hours, {len(chosen)} patterns")
+    rng = np.random.default_rng([seed, 2])
+    plan: dict[datetime, list[Pattern]] = {h: [] for h in hours}
+    for pattern in chosen:
+        for pick in rng.permutation(len(hours))[:REPEATS]:
+            plan[hours[pick]].append(pattern)
+    log(f"{len(hours)} hours, {len(chosen)} patterns, each in {REPEATS} hours")
+
+    def measured(
+        names: Sequence[AlertAccounts], mask: NDArray[np.bool_], part: str
+    ) -> dict[str, Any]:
+        said = [p for p, yes in zip(names, mask, strict=True) if yes]
+        out: dict[str, Any] = {f"n_{part}": len(said)}
+        out |= {f"{k}_{part}": round(v, 4) for k, v in history.measures(said).items()}
+        out |= {f"p_{k}_{part}": round(v, 4) for k, v in history.chance(said).items()}
+        return out
 
     times = frame["event_time"]
     table: list[dict[str, Any]] = []
     for number, start in enumerate(hours):
-        window = frame[(times >= start - HISTORY) & (times < start + HOUR) & (frame["label"] == 0)]
-        rows = rows_of(window)
+        window = frame[(times >= start - HISTORY) & (times < start + HOUR)]
+        # The hour as it is, with whatever laundering it holds.
+        real = window[window["event_time"] >= start]
+        real_alerts = good.predict_proba_batch(x[real.index.to_numpy()].astype(np.float64)) >= limit
+        real_pairs = list(zip(real["from_account"], real["to_account"], strict=True))
+        table.append(
+            {
+                "case": "as_is", "hour": f"{start:%d-%H}", "payments": len(real), "extra": 0,
+                "release": "none",
+                "true_alerts": int((real_alerts & (real["label"].to_numpy() == 1)).sum()),
+                **measured(real_pairs, real_alerts, "all"),
+            }
+        )  # fmt: skip
+
+        rows = rows_of(window[window["label"] == 0])
         hour = [r for r in rows if r.event_time >= start]
         pairs = [(r.from_account, r.to_account) for r in hour]
         base = hour_features(rows, start)
-        quiet_good = scores_of(good, base, wrong=False)
-        quiet_bad = scores_of(wrong_unit, base, wrong=True)
-        for index in order[number :: len(hours)]:
-            pattern = chosen[index]
+        quiet = (scores_of(good, base, wrong=False), scores_of(wrong_unit, base, wrong=True))
+        loosened = [(extra, loose_limit(quiet[0], limit, extra)) for extra in EXTRA]
+
+        def add(
+            case: dict[str, Any],
+            names: Sequence[AlertAccounts],
+            scores: tuple[Floats, Floats],
+            mine: NDArray[np.bool_],
+            loosened: Sequence[tuple[int, float | None]] = loosened,
+            hour_name: str = f"{start:%d-%H}",
+        ) -> None:
+            normal = scores[0] >= limit
+            releases = [("loose_limit", e, scores[0] >= at, normal) for e, at in loosened if at]
+            releases.append(
+                (
+                    "wrong_unit",
+                    -1,
+                    scores[1] >= wrong_unit.metadata.alert_limit,
+                    scores[1] >= cut,
+                )
+            )
+            for release, extra, alerts, mapped in releases:
+                table.append(
+                    {
+                        **case, "hour": hour_name, "payments": len(names), "release": release,
+                        "extra": extra, "found_now": int((alerts & mine).sum()),
+                        "found_mapped": int((mapped & mine).sum()),
+                        **measured(names, alerts, "all"),
+                        **measured(names, alerts & normal, "kept"),
+                        **measured(names, mapped, "map"),
+                    }
+                )  # fmt: skip
+
+        add({"case": "quiet"}, pairs, quiet, np.zeros(len(pairs), dtype=bool))
+        for pattern in plan[start]:
             attack = squeeze_rows(pattern, start, first_id=10**9)
             together = features_with_attack(rows, base, attack, start)
-            both_good = scores_of(good, together, wrong=False)
-            both_bad = scores_of(wrong_unit, together, wrong=True)
-            all_pairs = [*pairs, *((r.from_account, r.to_account) for r in attack)]
-            is_attack = np.arange(len(all_pairs)) >= len(pairs)
-            found = int((both_good[is_attack] >= limit).sum())
-            for has_attack, now_good, now_bad, names in (
-                (True, both_good, both_bad, all_pairs),
-                (False, quiet_good, quiet_bad, pairs),
-            ):
-                mine = is_attack[: len(names)]
-                releases = [
-                    ("wrong_unit", -1, now_bad >= wrong_unit.metadata.alert_limit, now_bad >= cut)
-                ]
-                for level in LEVELS:
-                    loose = loose_limit(quiet_good, limit, level * found)
-                    if loose is not None:
-                        releases.append(
-                            ("loose_limit", level, now_good >= loose, now_good >= limit)
-                        )
-                for release, level, alerts, mapped in releases:
-                    kept = alerts & (now_good >= limit)
-                    entry: dict[str, Any] = {
-                        "pattern": pattern.pattern_id, "kind": pattern.kind,
-                        "size": len(pattern.payments), "hour": f"{start:%d-%H}",
-                        "payments": len(names), "release": release, "level": level,
-                        "has_attack": has_attack, "found": found,
-                        "found_now": int((alerts & mine).sum()),
-                        "found_mapped": int((mapped & mine).sum()),
-                    }  # fmt: skip
-                    for part, mask in (("all", alerts), ("kept", kept), ("map", mapped)):
-                        said_pairs = [p for p, yes in zip(names, mask, strict=True) if yes]
-                        entry[f"n_{part}"] = len(said_pairs)
-                        entry |= {
-                            f"{k}_{part}": round(v, 4)
-                            for k, v in history.measures(said_pairs).items()
-                        }
-                        if part != "map":
-                            entry |= {
-                                f"p_{k}_{part}": round(v, 4)
-                                for k, v in history.chance(said_pairs).items()
-                            }
-                    table.append(entry)
+            both = (
+                scores_of(good, together, wrong=False),
+                scores_of(wrong_unit, together, wrong=True),
+            )
+            names = [*pairs, *((r.from_account, r.to_account) for r in attack)]
+            mine = np.arange(len(names)) >= len(pairs)
+            found = int((both[0][mine] >= limit).sum())
+            case = {
+                "case": "attack", "pattern": pattern.pattern_id, "kind": pattern.kind,
+                "size": len(pattern.payments), "found": found,
+            }  # fmt: skip
+            if found >= MIN_FOUND:
+                add(case, names, both, mine)
+            else:  # the model missed it, so there is nothing that a release could hide
+                table.append({**case, "hour": f"{start:%d-%H}", "release": "missed", "extra": 0})
         log(f"hour {number + 1} of {len(hours)} done")
-    result = pd.DataFrame(table)
-    result["enough_alerts"] = result["found"] >= MIN_FOUND
-    return result, facts
+    return pd.DataFrame(table), facts
 
 
 def main() -> None:
