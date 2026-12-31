@@ -60,3 +60,15 @@
   {% endfor %}
 </div>
 {% endmacro %}
+
+{% macro pairs(rows, first, second) %}
+<div class="bars pairs">
+  <div class="pair-row pair-head" aria-hidden="true"><span></span><span>{{ first }}</span><span>{{ second }}</span></div>
+  {% for r in rows %}
+  <div class="pair-row">
+    <span class="bar-name">{{ r.name }}</span>
+    {% for v in (r.first, r.second) %}<span class="bar-cell"><span class="bar-track"><span class="bar-fill wrong" style="width: {{ v }}%"></span></span><span class="bar-value">{{ v }}%</span></span>{% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{% endmacro %}

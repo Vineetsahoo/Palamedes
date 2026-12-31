@@ -1,0 +1,28 @@
+{
+  "data": "LI-Small",
+  "seed": 7,
+  "payments": 6923826,
+  "alert_limit": 0.64,
+  "practice_f1": 0.1835,
+  "wrong_unit_alert_limit": 0.62,
+  "history_alerts": 350,
+  "alert_rate": 0.00025275046668568314,
+  "test_f1": 0.17522123893805308,
+  "test_precision": 0.2920353982300885,
+  "test_recall": 0.12515802781289506,
+  "test_with_last_days_f1": 0.24397590361445784,
+  "test_with_last_days_precision": 0.40198511166253104,
+  "test_with_last_days_recall": 0.17513513513513512,
+  "lower_limit": 0.34,
+  "attack_attempts": 130,
+  "attack_hours": 23,
+  "untouched_hours": 32,
+  "untouched_hours_flagged_today": 30,
+  "untouched_hours_flagged_linked": 1,
+  "pass_marks": {
+    "reports_90": true,
+    "wrong_10": true,
+    "beats_lower_limit": true,
+    "all": true
+  }
+}

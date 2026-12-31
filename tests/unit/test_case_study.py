@@ -42,3 +42,12 @@ def test_it_says_what_must_be_said() -> None:
     assert "Up to 50 extra alerts, that check alone does as well as my full repair" in page
     for word in ("quantum-proof", "first ever", "in collaboration with"):
         assert word not in page.lower()
+
+
+def test_the_report_admits_where_the_method_fails() -> None:
+    page = " ".join(re.sub(r"<[^>]+>", " ", render()).split())
+    with (ROOT / "evaluation/results/extra_stress.csv").open(encoding="utf-8") as handle:
+        rows = {(r["case"], float(r["level"]), r["method"]): r for r in csv.DictReader(handle)}
+    assert float(rows["busy_both", 5, "twice_linked"]["warned"]) == 1.0
+    assert "looking twice fails too" in page
+    assert "this result is too small to judge" in page

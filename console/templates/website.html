@@ -176,13 +176,19 @@
         <li>Feedzai's idea of score mapping did as well as looking twice, when we added our linked-alerts check to it.</li>
         <li>IBM's data is synthetic, and we squeezed each attack into one hour. Real banks will differ.</li>
         <li>The old rule is our own. We do not know how many banks use one like it.</li>
-        <li>Many honest customers can pay the same shop or employer, so their alerts could look linked. We have not tested that on its own.</li>
+        <li>It warns wrongly when both versions flag customers of one busy account, such as a shop. With only {{ extra.busy[1].size }} such alerts it did so {{ extra.busy[1].both }}% of the time. A person has to check each warning.</li>
+        <li>Attackers who avoid sharing accounts got past the fraud model and past our check.</li>
       </ul>
     </div>
 
     <table id="other-tests" class="results">
       <thead><tr><th scope="col">Other tests</th><th scope="col">Result</th><th scope="col">What it means</th></tr></thead>
       <tbody>
+        <tr>
+          <th scope="row">The same test with five other seeds</th>
+          <td><span class="loud figure">{{ extra.new[0] }}% to {{ extra.new[1] }}%</span> of attacks reported by looking twice, with 50 extra alerts</td>
+          <td>The old rule reported {{ extra.old[0] }}% to {{ extra.old[1] }}%, less than in the final test. A second data set, LI-Small, gave only {{ extra.other_data.hours }} attack hours. That is too few to judge.</td>
+        </tr>
         <tr>
           <th scope="row">Our fraud model beside IBM's</th>
           <td><span class="loud figure">{{ "%.1f" | format(network.test_with_last_days_f1 * 100) }}</span> F1 score</td>

@@ -35,7 +35,7 @@ Palamedes had this mistake. This project shows it, repairs it and tests the repa
 | Five ways to tamper with the evidence | 1,000 of 1,000 attempts accepted without the seal, 0 with it | A cut at the end shows only against the last published fingerprint |
 | **IBM's HI-Small data, with a trained model** | With 50 extra false alerts in an hour, the old rule reported 43% of attacks. Looking twice reported 98%, with 0 wrong warnings in 32 quiet hours. | The model saw only 131 of 540 attacks well enough. Up to 50 extra alerts, a simpler check did as well. |
 
-**[Read the case study (PDF)](site/palamedes-case-study.pdf)**. Details and files: [version 4 results](docs/results-v4.md). Older results in this repository come from our own small sample and are marked that way.
+**[Read the case study (PDF)](site/palamedes-case-study.pdf)**. The same test with five other seeds reported 99% to 100% of attacks, against 17% to 32% for the old rule. Details and files: [version 4 results](docs/results-v4.md). Older results in this repository come from our own small sample and are marked that way.
 
 ## Built on their work
 
@@ -95,7 +95,8 @@ The full pipeline starts with `cp .env.example .env` and `make up P=core`, and n
 - The attacks in the simulator are made up by us.
 - The old rule is our own. We do not know how many banks use one like it.
 - Linking alerts is not new. Our part is to test it against a bad release.
-- Honest customers can share a busy account, such as a shop or employer. We have not tested that on its own.
+- Linked alerts can be honest. When both model versions flagged three or more customers of one busy account, looking twice warned wrongly in at least 91% of tries. A person has to check each warning.
+- Attackers who share fewer accounts can avoid both the fraud model and the check.
 - If the older model also misses an attack, looking twice cannot find it.
 - A signature proves that a record did not change. It does not prove that the record was right.
 - Signed logs are not new. Our addition is to sign the proof that a fix did not hide an attack.

@@ -95,6 +95,7 @@ def test_the_limits_of_the_result_are_on_the_page(page: str) -> None:
     facts = json.loads((ROOT / "evaluation/results/network_test.json").read_text())
     assert f"{facts['attack_hours']} of {facts['attack_attempts']}" in page
     assert "Linked alerts alone did as well" in page
+    assert "It warns wrongly when both versions flag customers of one busy account" in page
 
 
 def test_both_papers_and_the_independence_line_are_there(page: str) -> None:

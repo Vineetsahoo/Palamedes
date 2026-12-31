@@ -121,6 +121,11 @@ def case_study_data() -> dict[str, Any]:
         "date": DATE,
         "pages": {},
         "method_table": METHODS,
+        "final_three": [shares(m, 50)[0] for m in three],
+        "busy_rows": [
+            {"name": f"{b['size']} alerts", "first": b["new_only"], "second": b["both"]}
+            for b in data["extra"]["busy"]
+        ],
         "main_table": [
             {"name": name, "values": shares(m, 50) + shares(m, 400), "ours": m == "twice_linked"}
             for m, name in zip(
