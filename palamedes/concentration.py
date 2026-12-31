@@ -1,4 +1,4 @@
-"""Second look: are the alerts that remain focused on a few accounts, beyond chance?"""
+"""Second look: do the alerts that remain hang together through shared accounts, beyond chance?"""
 
 from __future__ import annotations
 
@@ -19,7 +19,8 @@ QUANTILE = 0.99
 class SecondLook:
     """What is left after the alerts of a bad release are removed.
 
-    `attack` is None when there is too little to tell. None never means "no attack".
+    `share_left` is the share of those alerts in the largest linked group, and `chance_limit` is
+    the share that calm days reach by chance. `attack` is None when there is too little to tell. None never means "no attack".
     """
 
     alerts_left: int
@@ -42,44 +43,6 @@ def account_share(alerts: Sequence[AlertAccounts], top_n: int = 10) -> float:
     return count_alerts_touching_top_accounts(alerts, top_n) / len(alerts)
 
 
-def chance_limit(
-    calm: Sequence[AlertAccounts],
-    count: int,
-    top_n: int = 10,
-    draws: int = DRAWS,
-    quantile: float = QUANTILE,
-    seed: int = 7,
-) -> float:
-    """The share that `count` alerts from calm hours reach by chance, at the given quantile."""
-    if not calm or count <= 0:
-        raise ValueError("The chance limit needs calm alerts and a positive count")
-    rng = random.Random(seed)
-    pool = list(calm)
-    shares = sorted(
-        account_share(
-            rng.sample(pool, count) if count <= len(pool) else rng.choices(pool, k=count), top_n
-        )
-        for _ in range(draws)
-    )
-    return shares[min(draws - 1, math.ceil(quantile * draws) - 1)]
-
-
-def second_look(
-    kept: Sequence[AlertAccounts],
-    calm: Sequence[AlertAccounts],
-    seed: int = 7,
-) -> SecondLook:
-    """Check the alerts that the older version also raises against calm hours."""
-    left = len(kept)
-    if left < MIN_ALERTS or not calm:
-        return SecondLook(left, None, None, None)
-    limit = chance_limit(calm, left, seed=seed)
-    if limit >= 1.0:  # even random alerts would reach 100%, so no share can stand out
-        return SecondLook(left, None, None, None)
-    share = account_share(kept)
-    return SecondLook(left, share, limit, share > limit)
-
-
 def linked_alerts(alerts: Sequence[AlertAccounts]) -> int:
     """Size of the largest group of alerts that hang together through shared accounts.
 
@@ -99,3 +62,44 @@ def linked_alerts(alerts: Sequence[AlertAccounts]) -> int:
         parent[root(sender)] = root(receiver)
     groups = Counter(root(sender) for sender, _ in alerts)
     return max(groups.values(), default=0)
+
+
+def linked_share(alerts: Sequence[AlertAccounts]) -> float:
+    """Share of the alerts that belong to the largest linked group."""
+    return linked_alerts(alerts) / len(alerts) if alerts else 0.0
+
+
+def chance_limit(
+    calm: Sequence[AlertAccounts],
+    count: int,
+    draws: int = DRAWS,
+    quantile: float = QUANTILE,
+    seed: int = 7,
+) -> float:
+    """The linked share that `count` alerts reach on calm days, at the given quantile.
+
+    `calm` is in time order. Each draw takes alerts that followed each other, so that ordinary
+    bursts, such as a shop paid many times in a row, count as ordinary.
+    """
+    if not 0 < count <= len(calm):
+        raise ValueError("The chance limit needs a history at least as long as the count")
+    rng = random.Random(seed)
+    starts = (rng.randrange(len(calm) - count + 1) for _ in range(draws))
+    shares = sorted(linked_share(calm[at : at + count]) for at in starts)
+    return shares[min(draws - 1, math.ceil(quantile * draws) - 1)]
+
+
+def second_look(
+    kept: Sequence[AlertAccounts],
+    calm: Sequence[AlertAccounts],
+    seed: int = 7,
+) -> SecondLook:
+    """Check the alerts that the older version also raises against calm days."""
+    left = len(kept)
+    if left < MIN_ALERTS or left > len(calm):
+        return SecondLook(left, None, None, None)
+    limit = chance_limit(calm, left, seed=seed)
+    if limit >= 1.0:  # calm days look just as linked, so nothing can stand out
+        return SecondLook(left, None, None, None)
+    share = linked_share(kept)
+    return SecondLook(left, share, limit, share > limit)

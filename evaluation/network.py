@@ -1,6 +1,6 @@
 """Does a bad release hide an attack in a whole payment network? (design section 12)
 
-    python -m evaluation.network practice --rows      # print every measured hour
+    python -m evaluation.network practice
     python -m evaluation.network test --final         # once, by the owner
 
 All of HI-Small is one network, as a company that serves many banks would see it. Labels train
@@ -14,7 +14,7 @@ import json
 import random
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any, NamedTuple, cast
@@ -27,21 +27,26 @@ from evaluation.hidden_attack import (
     HISTORY,
     HOUR,
     LAST_DAY_END,
+    MAX_WRONG,
     MIN_FOUND,
+    SHARE_LIMIT,
     damage,
+    final_run_allowed,
     loose_limit,
     mapped_limit,
     squeeze,
+    wilson,
 )
 from evaluation.ibm_data import Pattern, read_patterns, read_transactions
-from palamedes.concentration import AlertAccounts, account_share, linked_alerts
+from palamedes.concentration import MIN_ALERTS, AlertAccounts, account_share, linked_alerts
 from palamedes.features import FEATURE_NAMES, CausalFeatureExtractor
 from palamedes.model import FraudModel, binary_f1_precision_recall, train_xgboost_model
 from palamedes.schema import TransactionEvent
 
 EXTRA = (0, 10, 25, 50, 100, 200, 400)  # false alerts that a loosened limit adds in the hour
-REPEATS = 5  # each laundering pattern is tried in this many different hours
+REPEATS = 10  # each laundering pattern is tried in this many different hours
 MIN_PATTERN = 6
+MAIN_EXTRA = 50  # the pass marks are read here
 DRAWS = 1000
 Floats = NDArray[np.float64]
 
@@ -183,10 +188,9 @@ def log(text: str, began: float = time.monotonic()) -> None:
 
 
 def load_network(source: Path) -> pd.DataFrame:
-    """All payments in time order, without the last days, which are mostly laundering."""
+    """All payments in time order."""
     frame = pd.concat(read_transactions(source), ignore_index=True)
-    frame = frame.sort_values("event_time", kind="stable", ignore_index=True)
-    return frame[frame["event_time"] < LAST_DAY_END]
+    return frame.sort_values("event_time", kind="stable", ignore_index=True)
 
 
 def all_features(frame: pd.DataFrame, step: int = 250_000) -> NDArray[np.float32]:
@@ -218,7 +222,9 @@ def run(
     frame: pd.DataFrame, patterns: Sequence[Pattern], split: str, seed: int = 7
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Every attack in every release, beside the same hour without the attack."""
-    n = len(frame)
+    # The last days are mostly laundering. They are scored once for the comparison with IBM's
+    # split, and used for nothing else.
+    n = int((frame["event_time"] < LAST_DAY_END).sum())
     train, practice = int(n * 0.6), int(n * 0.8)
     labels = frame["label"].to_numpy(dtype=np.int64)
     log(f"{n} payments, {labels.sum()} laundering")
@@ -259,13 +265,15 @@ def run(
         "alert_rate": rate,
     }
     if split == "test":
-        said = good.predict_proba_batch(x[new].astype(np.float64)) >= limit
-        f1, precision, recall = binary_f1_precision_recall(
-            labels[new].tolist(), said.astype(int).tolist()
-        )
-        facts |= {"test_f1": f1, "test_precision": precision, "test_recall": recall}
+        for name, part in (("test", new), ("test_with_last_days", slice(practice, len(frame)))):
+            said = good.predict_proba_batch(x[part].astype(np.float64)) >= limit
+            f1, precision, recall = binary_f1_precision_recall(
+                labels[part].tolist(), said.astype(int).tolist()
+            )
+            facts |= {f"{name}_f1": f1, f"{name}_precision": precision, f"{name}_recall": recall}
     log(json.dumps(facts))
 
+    frame = frame.iloc[:n]
     inside = np.zeros(n, dtype=bool)
     inside[new] = True
     hours = pick_hours(frame, inside)
@@ -368,22 +376,142 @@ def run(
     return pd.DataFrame(table), facts
 
 
+UNUSUAL = 0.01  # a result this focused happens in at most 1 of 100 draws from calm days
+METHODS = {
+    "today": "Ten accounts hold 30% of all alerts",
+    "lower_limit": "The same rule with the best limit from the practice days",
+    "twice_30": "Remove alerts the older version does not raise, then the 30% rule",
+    "twice_top_ten": "The same, then compare the top ten accounts with chance",
+    "linked": "Linked alerts compared with chance, without replaying the older version",
+    "twice_linked": "Look twice, then linked alerts compared with chance",
+    "mapped_30": "Score mapping, then the 30% rule",
+    "mapped_linked": "Score mapping, then linked alerts compared with chance",
+}
+
+
+def say(table: pd.DataFrame, lower_limit: float) -> pd.DataFrame:
+    """What each method answers. Too few alerts to tell is never a warning."""
+
+    def unusual(column: str, part: str) -> pd.Series:
+        return (table[f"p_{column}_{part}"] <= UNUSUAL) & (table[f"n_{part}"] >= MIN_ALERTS)
+
+    return table.assign(
+        says_today=table["share_all"] >= SHARE_LIMIT,
+        says_lower_limit=table["share_all"] >= lower_limit,
+        says_twice_30=table["share_kept"] >= SHARE_LIMIT,
+        says_twice_top_ten=unusual("share_random", "kept"),
+        says_linked=unusual("linked_block", "all"),
+        says_twice_linked=unusual("linked_block", "kept"),
+        says_mapped_30=table["share_map"] >= SHARE_LIMIT,
+        says_mapped_linked=unusual("linked_block", "map"),
+    )
+
+
+def summary_of(table: pd.DataFrame) -> pd.DataFrame:
+    rows = []
+    tried = table[table["case"].isin(["attack", "quiet"]) & (table["release"] != "missed")]
+    for (release, extra), group in tried.groupby(["release", "extra"]):
+        attacks, quiet = group[group["case"] == "attack"], group[group["case"] == "quiet"]
+        for method in METHODS:
+            seen, wrong = attacks[f"says_{method}"], quiet[f"says_{method}"]
+            always = seen.groupby(attacks["pattern"]).all()
+            low, high = wilson(int(wrong.sum()), len(wrong))
+            pattern_low, pattern_high = wilson(int(always.sum()), len(always))
+            rows.append(
+                {
+                    "release": release,
+                    "extra": int(extra),
+                    "method": method,
+                    "attack_hours": len(attacks),
+                    "reported": seen.mean() if len(seen) else float("nan"),
+                    "patterns": len(always),
+                    "patterns_always_reported": int(always.sum()),
+                    "patterns_low": pattern_low,
+                    "patterns_high": pattern_high,
+                    "quiet_hours": len(quiet),
+                    "wrong_warnings": wrong.mean() if len(wrong) else float("nan"),
+                    "wrong_low": low,
+                    "wrong_high": high,
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def passed(ours: Mapping[str, float], other: Mapping[str, float]) -> dict[str, bool]:
+    """The pass marks, fixed before the test days were opened."""
+    more = ours["reported"] - other["reported"]
+    fewer = other["wrong_warnings"] - ours["wrong_warnings"]
+    marks = {
+        "reports_90": ours["reported"] >= 0.90,
+        "wrong_10": ours["wrong_warnings"] <= 0.10,
+        "beats_lower_limit": (more >= 0.10 and fewer >= -0.02) or (fewer >= 0.10 and more >= -0.02),
+    }
+    return marks | {"all": all(marks.values())}
+
+
+def tune(table: pd.DataFrame) -> float:
+    """The best single limit for today's rule: most attacks with at most 10% wrong warnings."""
+    tried = table[(table["release"] == "loose_limit") & (table["extra"] > 0)]
+    attacks = tried[tried["case"] == "attack"]["share_all"]
+    quiet = tried[tried["case"] == "quiet"]["share_all"]
+    limits = [round(0.01 * i, 2) for i in range(1, 101)]
+    fit = [at for at in limits if (quiet >= at).mean() <= MAX_WRONG]
+    return max(fit, key=lambda at: ((attacks >= at).mean(), -at)) if fit else 1.0
+
+
+def report(table: pd.DataFrame, facts: Mapping[str, Any]) -> tuple[pd.DataFrame, dict[str, Any]]:
+    summary = summary_of(table)
+    main_line = summary[(summary["release"] == "loose_limit") & (summary["extra"] == MAIN_EXTRA)]
+    by_method = main_line.set_index("method").to_dict("index")
+    real = table[table["case"] == "as_is"]
+    attempts = table[
+        (table["case"] == "attack") & (table["release"].isin(["missed", "wrong_unit"]))
+    ]
+    return summary, {
+        **facts,
+        "attack_attempts": len(attempts),
+        "attack_hours": int((attempts["release"] != "missed").sum()),
+        "untouched_hours": len(real),
+        "untouched_hours_flagged_today": int(real["says_today"].sum()),
+        "untouched_hours_flagged_linked": int(real["says_linked"].sum()),
+        "pass_marks": passed(by_method["twice_linked"], by_method["lower_limit"]),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("split", choices=["practice"])
+    parser.add_argument("split", choices=["practice", "test"])
     parser.add_argument("--source", type=Path, default=Path("data/HI-Small_Trans.csv"))
     parser.add_argument("--patterns", type=Path, default=Path("data/HI-Small_Patterns.txt"))
     parser.add_argument("--out", type=Path, default=Path("evaluation/results"))
-    parser.add_argument("--rows", action="store_true", help="also print every row")
+    parser.add_argument("--rows", action="store_true", help="also print the result files")
+    parser.add_argument("--final", action="store_true", help="open the test days, once")
     args = parser.parse_args()
-    result, facts = run(load_network(args.source), read_patterns(args.patterns), args.split)
+    settings_file = args.out / "network_settings.json"
+    result_file = args.out / f"network_{args.split}_hours.csv"
+    if args.split == "test":
+        allowed, why = final_run_allowed(settings_file, result_file, args.final)
+        if not allowed:
+            raise SystemExit(why)
+    table, facts = run(load_network(args.source), read_patterns(args.patterns), args.split)
+    if args.split == "practice":
+        settings = {"lower_limit": tune(table)}
+    else:
+        settings = json.loads(settings_file.read_text(encoding="utf-8"))
+    table = say(table, settings["lower_limit"])
+    summary, facts = report(table, {**facts, **settings})
     args.out.mkdir(parents=True, exist_ok=True)
-    result.to_csv(args.out / f"network_{args.split}.csv", index=False)
-    if args.rows:
-        print("ROWS-BEGIN")
-        print(result.to_csv(index=False))
-        print("ROWS-END")
-    print(json.dumps(facts, indent=2))
+    files = {
+        result_file: table.to_csv(index=False),
+        args.out / f"network_{args.split}.csv": summary.round(4).to_csv(index=False),
+        args.out / f"network_{args.split}.json": json.dumps(facts, indent=2) + "\n",
+    }
+    if args.split == "practice":
+        files[settings_file] = json.dumps(settings, indent=2) + "\n"
+    for path, text in files.items():
+        path.write_text(text, encoding="utf-8")
+        if args.rows:
+            print(f"FILE-BEGIN {path.name}\n{text}FILE-END")
 
 
 if __name__ == "__main__":

@@ -230,7 +230,7 @@ def _build_evidence_rows(
             3,
             ConsoleEvidenceRow(
                 key="share_left",
-                label="Top ten accounts, second look",
+                label="Linked alerts, second look",
                 source="Replay",
                 now_display=f"{ev.share_left * 100:.0f}%"
                 if ev.share_left is not None

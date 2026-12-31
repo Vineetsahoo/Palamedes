@@ -13,8 +13,11 @@ from evaluation.network import (
     Row,
     features_with_attack,
     hour_features,
+    passed,
     rows_of,
+    say,
     squeeze_rows,
+    summary_of,
 )
 from palamedes.concentration import linked_alerts
 from palamedes.schema import TransactionEvent
@@ -86,3 +89,45 @@ def test_rows_leave_the_label_behind() -> None:
     row = rows_of(frame)[0]
     assert not hasattr(row, "label")
     assert row.amount_paid == 1.5
+
+
+def answers(**changes: float) -> dict[str, float]:
+    row: dict[str, float] = {"n_all": 60, "n_kept": 12, "n_map": 12, "share_all": 0.1}
+    row |= {"share_kept": 0.9, "share_map": 0.9}
+    for part in ("all", "kept", "map"):
+        row |= {f"p_{m}_{w}_{part}": 1.0 for m in ("share", "linked") for w in ("random", "block")}
+    return row | changes
+
+
+def test_each_method_reads_its_own_columns() -> None:
+    table = say(pd.DataFrame([answers(), answers(p_linked_block_kept=0.001)]), lower_limit=0.05)
+    first, second = table.to_dict("records")
+    assert not first["says_today"]
+    assert first["says_lower_limit"]
+    assert first["says_twice_30"]
+    assert not first["says_twice_linked"]
+    assert second["says_twice_linked"]
+    few = say(pd.DataFrame([answers(p_linked_block_kept=0.001, n_kept=4)]), lower_limit=0.05)
+    assert not few["says_twice_linked"].any()  # too few to tell is not a warning
+
+
+def test_the_summary_counts_patterns_as_well_as_hours() -> None:
+    """The same pattern in five hours is not five independent attacks."""
+    rows = [
+        answers(p_linked_block_kept=0.001) | {"case": "attack", "pattern": p} for p in (1, 1, 2)
+    ]
+    rows += [answers() | {"case": "quiet"} for _ in range(4)]
+    frame = pd.DataFrame(rows).assign(release="loose_limit", extra=50)
+    table = summary_of(say(frame, lower_limit=0.05)).set_index("method")
+    assert table.loc["twice_linked", "attack_hours"] == 3
+    assert table.loc["twice_linked", "patterns"] == 2
+    assert table.loc["twice_linked", "patterns_always_reported"] == 2
+    assert table.loc["twice_linked", "wrong_warnings"] == 0
+    assert table.loc["today", "reported"] == 0
+
+
+def test_the_pass_marks() -> None:
+    good = {"reported": 0.95, "wrong_warnings": 0.05}
+    assert passed(good, {"reported": 0.5, "wrong_warnings": 0.05})["all"]
+    assert not passed(good, {"reported": 0.94, "wrong_warnings": 0.05})["all"]
+    assert not passed({"reported": 0.8, "wrong_warnings": 0.0}, good)["all"]
