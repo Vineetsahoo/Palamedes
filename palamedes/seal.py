@@ -4,7 +4,7 @@ Each record holds the fingerprint of the one before it and two signatures: ML-DS
 (quantum-safe, FIPS 204) and Ed25519. Both must be valid, so breaking one is not enough.
 A seal proves that a record did not change. It does not prove that the record was right.
 
-This module does no input or output except hashing a file that the caller names.
+This module does no input or output except for files that the caller names.
 """
 
 from __future__ import annotations
@@ -35,6 +35,11 @@ class PublicKeys:
         """A short name made from the keys, so nobody can choose it freely."""
         return hashlib.sha256(self.ed25519 + self.ml_dsa_65).hexdigest()[:16]
 
+    def save(self, path: Path) -> None:
+        text = json.dumps({ED25519: self.ed25519.hex(), ML_DSA: self.ml_dsa_65.hex()}, indent=2)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text + "\n", encoding="utf-8")
+
 
 @dataclass(frozen=True)
 class Keys:
@@ -48,6 +53,19 @@ class Keys:
         message = _message(purpose, data)
         return {ED25519: self._ed.sign(message).hex(), ML_DSA: self._ml.sign(message).hex()}
 
+    def save(self, path: Path) -> None:
+        """Write the private keys to a new file that only its owner can read."""
+        text = json.dumps(
+            {
+                ED25519: self._ed.private_bytes_raw().hex(),
+                ML_DSA: self._ml.private_bytes_raw().hex(),
+            }
+        )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # Never replace a key, because old seals could not be checked any more.
+        path.touch(mode=0o600, exist_ok=False)
+        path.write_text(text, encoding="utf-8")
+
     def __repr__(self) -> str:
         return f"Keys({self.public.name})"
 
@@ -56,9 +74,33 @@ def new_keys() -> Keys:
     """Make both key pairs. Needs the optional 'sign' packages."""
     from cryptography.hazmat.primitives.asymmetric import ed25519, mldsa
 
-    ed, ml = ed25519.Ed25519PrivateKey.generate(), mldsa.MLDSA65PrivateKey.generate()
+    return _keys(ed25519.Ed25519PrivateKey.generate(), mldsa.MLDSA65PrivateKey.generate())
+
+
+def _keys(ed: Any, ml: Any) -> Keys:
     public = PublicKeys(ed.public_key().public_bytes_raw(), ml.public_key().public_bytes_raw())
     return Keys(ed, ml, public)
+
+
+def load_keys(path: Path) -> Keys:
+    """Read one person's private keys."""
+    from cryptography.hazmat.primitives.asymmetric import ed25519, mldsa
+
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return _keys(
+        ed25519.Ed25519PrivateKey.from_private_bytes(bytes.fromhex(raw[ED25519])),
+        mldsa.MLDSA65PrivateKey.from_seed_bytes(bytes.fromhex(raw[ML_DSA])),
+    )
+
+
+def load_public(path: Path) -> PublicKeys:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return PublicKeys(bytes.fromhex(raw[ED25519]), bytes.fromhex(raw[ML_DSA]))
+
+
+def load_people(folder: Path) -> list[PublicKeys]:
+    """Everyone who may approve a fix. An empty folder means that nobody can."""
+    return [load_public(path) for path in sorted(folder.glob("*.json"))]
 
 
 def _message(purpose: str, data: bytes) -> bytes:

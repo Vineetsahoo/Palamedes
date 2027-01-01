@@ -43,12 +43,8 @@ def account_share(alerts: Sequence[AlertAccounts], top_n: int = 10) -> float:
     return count_alerts_touching_top_accounts(alerts, top_n) / len(alerts)
 
 
-def linked_alerts(alerts: Sequence[AlertAccounts]) -> int:
-    """Size of the largest group of alerts that hang together through shared accounts.
-
-    A hub paying many accounts forms one group, and so does a chain or a cycle. Unrelated
-    alerts stay apart, however many there are.
-    """
+def _group_of_each(alerts: Sequence[AlertAccounts]) -> list[str]:
+    """Name the group of every alert. Alerts that share accounts, directly or not, share a name."""
     parent: dict[str, str] = {}
 
     def root(account: str) -> str:
@@ -60,8 +56,24 @@ def linked_alerts(alerts: Sequence[AlertAccounts]) -> int:
 
     for sender, receiver in alerts:
         parent[root(sender)] = root(receiver)
-    groups = Counter(root(sender) for sender, _ in alerts)
-    return max(groups.values(), default=0)
+    return [root(sender) for sender, _ in alerts]
+
+
+def linked_alerts(alerts: Sequence[AlertAccounts]) -> int:
+    """Size of the largest group of alerts that hang together through shared accounts.
+
+    A hub paying many accounts forms one group, and so does a chain or a cycle. Unrelated
+    alerts stay apart, however many there are.
+    """
+    return max(Counter(_group_of_each(alerts)).values(), default=0)
+
+
+def linked_groups(alerts: Sequence[AlertAccounts], at_least: int = MIN_ALERTS) -> list[list[int]]:
+    """Positions of the alerts in every linked group of this size. Two attacks are two groups."""
+    groups: dict[str, list[int]] = {}
+    for i, name in enumerate(_group_of_each(alerts)):
+        groups.setdefault(name, []).append(i)
+    return [group for group in groups.values() if len(group) >= at_least]
 
 
 def linked_share(alerts: Sequence[AlertAccounts]) -> float:

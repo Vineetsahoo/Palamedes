@@ -42,6 +42,7 @@ class _FakeDb:
         self.metrics: list[dict[str, Any]] = []
         self.queries: list[tuple[str, tuple[Any, ...]]] = []
         self.commits = 0
+        self.calm_rows: list[tuple[Any, ...]] = []
         self._row: tuple[Any, ...] | None = None
 
     def cursor(self) -> _FakeDb:
@@ -69,6 +70,9 @@ class _FakeDb:
 
     def fetchone(self) -> tuple[Any, ...] | None:
         return self._row
+
+    def fetchall(self) -> list[tuple[Any, ...]]:
+        return self.calm_rows
 
     def commit(self) -> None:
         self.commits += 1

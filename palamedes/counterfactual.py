@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC
 
+from palamedes.evidence import share_removed
 from palamedes.model import FraudModel, score_stream
 from palamedes.schema import (
     AdapterConfig,
@@ -72,12 +73,7 @@ def run_counterfactual_replay(
     kept = tuple((s.from_account, s.to_account) for s in previous if s.event_id in current_ids)
     cur_alerts, prev_alerts = len(current), len(previous)
 
-    extra_cur = max(0.0, float(cur_alerts) - baseline_normal_alerts)
-    if extra_cur <= 0.0:
-        alerts_removed = 0.0
-    else:
-        removed = max(0.0, float(cur_alerts - prev_alerts))
-        alerts_removed = min(1.0, removed / extra_cur)
+    alerts_removed = share_removed(cur_alerts, prev_alerts, baseline_normal_alerts)
 
     return CounterfactualResult(
         current_alerts=cur_alerts,

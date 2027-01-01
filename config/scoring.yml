@@ -2,6 +2,12 @@
 # Starting thresholds tuned on development incidents only.
 schema_version: 1
 active_model_version: "xgb-hi-small-v1.0"
+# Every release gets a new name here. Approvals to roll back are good for one release only.
+release_id: "r1"
+# The version before this release. It judges every payment silently, so a bad release shows.
+# Leave both empty for the first release.
+previous_model_version: null
+previous_alert_limit: null
 shadow_model_version: null
 canary_model_version: null
 canary_pct: 0

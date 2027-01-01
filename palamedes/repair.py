@@ -35,11 +35,38 @@ class RepairContext:
     evidence: EvidenceRecord
     active_model_version: str
     previous_model_version: str | None = None
+    active_alert_limit: float | None = None
+    previous_alert_limit: float | None = None
     observed_alias_pair: tuple[str, str] | None = None
     wrong_unit_multiplier: Decimal | None = None
     affected_window: tuple[datetime, datetime] | None = None
     suspect_commit_sha: str | None = None
     target_service: str | None = None
+
+
+def _setting(text: str, key: str) -> str | None:
+    """The value of one top-level setting, as it is written in the file."""
+    for line in text.splitlines():
+        name, colon, value = line.partition(":")
+        if colon and name == key:
+            return value.split("#")[0].strip()
+    return None
+
+
+def _with_setting(text: str, key: str, value: str) -> str:
+    return "".join(
+        f"{key}: {value}\n" if line.partition(":")[0] == key else line
+        for line in text.splitlines(keepends=True)
+    )
+
+
+def limit_goes_back(before: str, after: str) -> bool:
+    """True when the alert limit stays, or returns to the limit that the file itself names.
+
+    A repair may undo a release. It may never invent a limit, because a higher one hides attacks.
+    """
+    old, new = _setting(before, "alert_limit"), _setting(after, "alert_limit")
+    return new == old or (new is not None and new == _setting(before, "previous_alert_limit"))
 
 
 def is_allowed_repair_path(rel_path: str) -> bool:
@@ -70,15 +97,12 @@ def validate_repair_proposal(
         if "alert_limit:" in lowered:
             if proposal.template != "H1":
                 return False, "Repair must never modify alert_limit"
-            if baseline_files is not None and path_key in baseline_files:
-                old_lines = [
-                    ln.strip()
-                    for ln in baseline_files[path_key].splitlines()
-                    if "alert_limit:" in ln
-                ]
-                new_lines = [ln.strip() for ln in content.splitlines() if "alert_limit:" in ln]
-                if old_lines != new_lines:
-                    return False, "Repair must never modify alert_limit"
+            if (
+                baseline_files is not None
+                and path_key in baseline_files
+                and not limit_goes_back(baseline_files[path_key], content)
+            ):
+                return False, "Repair may only return alert_limit to the one before the release"
     return True, "ok"
 
 
@@ -103,16 +127,31 @@ def propose_repair(
     if verdict.startswith("bad_release") and ctx.previous_model_version:
         scoring_path = "config/scoring.yml"
         old_text = current_files.get(scoring_path, "")
-        old_line = f'active_model_version: "{ctx.active_model_version}"'
-        new_line = f'active_model_version: "{ctx.previous_model_version}"'
-        if old_line in old_text:
-            updated = old_text.replace(old_line, new_line, 1)
+        updated = old_text
+        if _setting(old_text, "active_model_version") == f'"{ctx.active_model_version}"':
+            updated = _with_setting(
+                updated, "active_model_version", f'"{ctx.previous_model_version}"'
+            )
+        # The limit goes back only to the one that the file names as the limit before the release.
+        named = _setting(old_text, "previous_alert_limit")
+        if (
+            ctx.previous_alert_limit is not None
+            and named not in (None, "null")
+            and float(str(named)) == ctx.previous_alert_limit
+        ):
+            updated = _with_setting(updated, "alert_limit", str(named))
+        if updated != old_text:
+            updated = _with_setting(updated, "previous_model_version", "null")
+            updated = _with_setting(updated, "previous_alert_limit", "null")
+            what = f"{ctx.active_model_version} to {ctx.previous_model_version}"
+            if ctx.previous_alert_limit is not None and ctx.active_alert_limit is not None:
+                what += f", alert limit {ctx.active_alert_limit:g} to {ctx.previous_alert_limit:g}"
             return RepairProposal(
                 repair_id=_deterministic_repair_id(ctx.incident.incident_id, "H1"),
                 incident_id=ctx.incident.incident_id,
                 template="H1",
                 target_path=scoring_path,
-                diff_summary=f"Revert active_model_version from {ctx.active_model_version} to {ctx.previous_model_version}",
+                diff_summary=f"Go back from {what}",
                 file_changes={scoring_path: updated},
             )
 
@@ -253,6 +292,8 @@ def format_pr_body(
         f"- `duplicate_rate`: {evidence.duplicate_rate if evidence.duplicate_rate is not None else 'Missing'}",
         f"- `dbt_failed`: {evidence.dbt_failed if evidence.dbt_failed is not None else 'Missing'}",
         f"- `alerts_removed`: {evidence.alerts_removed if evidence.alerts_removed is not None else 'Missing'}",
+        f"- `release_growth`: {evidence.release_growth if evidence.release_growth is not None else 'Missing'}",
+        f"- `share_left`: {evidence.share_left if evidence.share_left is not None else 'Missing'}",
     ]
     if gate_checks is not None:
         lines.extend(["", "### Replay Gate Checks"])

@@ -147,6 +147,8 @@ class EvidenceRecord:
     alerts_left: int | None = None
     share_left: float | None = None
     share_left_chance: float | None = None
+    # Alerts of the new version for each alert of the older one, same payments (version 5)
+    release_growth: float | None = None
 
 
 @dataclass(frozen=True)

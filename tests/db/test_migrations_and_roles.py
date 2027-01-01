@@ -30,6 +30,7 @@ def test_dbt_models_and_tests_preserve_truth_isolation_and_grants() -> None:
     assert [m.name for m in migrations] == [
         "0001_initial_schema.sql",
         "0002_dbt_run_upsert_grant.sql",
+        "0003_live_repair.sql",
     ]
 
     sql_files = list(Path("warehouse/models").rglob("*.sql")) + list(
