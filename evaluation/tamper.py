@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from palamedes.seal import (
+    METHODS,
     Keys,
     approve,
     canonical,
@@ -90,7 +91,7 @@ def attack_records(
     return readable(bad), not check_chain(bad, keys.public)
 
 
-def median_ms(action: Callable[[], object], times: int = 200) -> float:
+def median_ms(action: Callable[[], object], times: int = 50) -> float:
     spent = []
     for _ in range(times):
         start = time.perf_counter()
@@ -147,8 +148,7 @@ def run(trials: int = TRIALS, seed: int = 7) -> dict[str, Any]:
             "seal_ms": median_ms(lambda: seal_record(body, None, builder)),
             "check_ms": median_ms(lambda: check_chain([chain[0]], builder.public)),
             "record_bytes_plain": len(canonical(body)),
-            "ml_dsa_65_signature_bytes": len(chain[0]["signatures"]["ml-dsa-65"]) // 2,
-            "ed25519_signature_bytes": len(chain[0]["signatures"]["ed25519"]) // 2,
+            "signature_bytes": {m: len(chain[0]["signatures"][m]) // 2 for m in METHODS},
         },
         "python": platform.python_version(),
     }

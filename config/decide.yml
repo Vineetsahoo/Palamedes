@@ -9,6 +9,8 @@ fault_limits:
   dbt_failed: 1
   missing_signal: 1
 alerts_removed_threshold: 0.80
+# Live only: the new version raises at least this many times the alerts of the older one
+release_growth_threshold: 2.0
 top_account_share_threshold: 0.30
 alert_rate_ratio_threshold: 2.0
 volume_ratio_threshold: 1.5

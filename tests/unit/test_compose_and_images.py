@@ -34,7 +34,7 @@ def test_kafka_advertises_an_address_containers_can_reach() -> None:
     assert "127.0.0.1:9092" in advertised.values()
 
 
-@pytest.mark.parametrize("service", ["sink", "classifier", "notifier", "fixbot"])
+@pytest.mark.parametrize("service", ["sink", "classifier", "notifier", "fixbot", "repairer"])
 def test_database_services_install_the_postgres_driver(service: str) -> None:
     assert "psycopg" in Path(f"services/{service}/Dockerfile").read_text(encoding="utf-8")
 
@@ -124,7 +124,7 @@ def test_services_do_not_use_the_database_as_superuser() -> None:
         for s in APP_SERVICES.values()
         if "DATABASE_URL" in s["environment"]
     ]
-    assert len(users) == 5
+    assert len(users) == 6
     assert all(url.endswith("?options=-c%20role%3Dpalamedes_app") for url in users)
 
 
@@ -169,7 +169,7 @@ def test_kubernetes_pods_drop_privileges() -> None:
         for doc in yaml.safe_load_all((base / name).read_text(encoding="utf-8"))
         if doc["kind"] == "Deployment"
     ]
-    assert len(pods) == 9
+    assert len(pods) == 10
     for pod in pods:
         assert pod["automountServiceAccountToken"] is False
         (container,) = pod["containers"]
@@ -180,3 +180,18 @@ def test_kubernetes_pods_drop_privileges() -> None:
 def test_ci_secret_scan_sees_the_whole_history() -> None:
     ci = yaml.safe_load(Path(".github/workflows/ci.yml").read_text(encoding="utf-8"))
     assert ci["jobs"]["checks"]["steps"][0]["with"]["fetch-depth"] == 0
+
+
+def test_only_the_repairer_can_read_the_private_seal_key() -> None:
+    holders = {
+        n for n, s in APP_SERVICES.items() if "seal_private:/app/seal-private" in s["volumes"]
+    }
+    assert holders == {"repairer"}
+    assert "seal_public:/app/seal-public:ro" in APP_SERVICES["console"]["volumes"]
+
+
+@pytest.mark.parametrize("service", ["scorer", "repairer"])
+def test_both_services_that_check_signatures_see_the_same_people(service: str) -> None:
+    assert "./config/approvers:/app/config/approvers:ro" in APP_SERVICES[service]["volumes"]
+    dockerfile = Path(f"services/{service}/Dockerfile").read_text(encoding="utf-8")
+    assert "cryptography==" in dockerfile and "pqcrypto==" in dockerfile

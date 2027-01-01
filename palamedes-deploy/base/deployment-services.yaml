@@ -258,3 +258,35 @@ spec:
             limits:
               memory: "256Mi"
               cpu: "250m"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: palamedes-repairer
+  labels:
+    app: palamedes-repairer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: palamedes-repairer
+  template:
+    metadata:
+      labels:
+        app: palamedes-repairer
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: repairer
+          image: ghcr.io/vineetsahoo/palamedes/repairer:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            limits:
+              memory: "256Mi"
+              cpu: "250m"

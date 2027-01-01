@@ -372,6 +372,60 @@ button {
   white-space: nowrap;
 }
 
+.live-repair {
+  padding: 32px var(--s5);
+  border-top: var(--line-strong);
+  border-bottom: var(--line);
+}
+
+.live-repair h2 {
+  margin: 0 0 20px;
+}
+
+.live-repair ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.live-repair li {
+  border-top: 6px solid var(--rule);
+  padding-top: 12px;
+}
+
+.live-repair .is-done {
+  border-color: var(--blue);
+}
+
+.live-repair .is-failed {
+  border-color: var(--red);
+}
+
+.live-repair li > strong {
+  display: block;
+  font-size: 1.15rem;
+}
+
+.live-repair li p {
+  margin: 8px 0;
+}
+
+.live-repair-state,
+.live-repair time {
+  color: var(--ink-soft);
+}
+
+.live-repair pre {
+  margin: 8px 0 0;
+  padding: 12px 16px;
+  border: var(--line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .actions-bar {
   display: flex;
   flex-wrap: wrap;
@@ -425,6 +479,7 @@ button {
   .stage-line,
   .summary-line,
   .evidence-wrap,
+  .live-repair,
   .actions-bar {
     padding-left: 20px;
     padding-right: 20px;

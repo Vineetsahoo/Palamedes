@@ -84,7 +84,7 @@ Log lines and event fields can be written by an attacker. Published work has sho
 
 ### Signed evidence
 
-A record may be checked years later, when today's signatures could be forged. `palamedes/seal.py` signs each record twice, with ML-DSA-65 (quantum-safe) and Ed25519. Both must be valid.
+A record may be checked years later, when today's signatures could be forged. `palamedes/seal.py` signs each record three times: Ed25519 (elliptic curves), ML-DSA-65 (lattices) and SLH-DSA-SHA2-192f (hash functions only). All three must be valid, so a forger has to break three different kinds of mathematics. The reason for the third is in [results](results-v5.md#when-a-signature-method-breaks).
 
 | Attack | Protection | Tested |
 |---|---|---|
@@ -92,17 +92,24 @@ A record may be checked years later, when today's signatures could be forged. `p
 | Approve a fix with one stolen key | Two different, known people must sign the same fix | Yes |
 | Replace the model file | The file is signed and checked before loading | Yes, in the library. The scorer does not call it yet. |
 | Cut off the newest records | Publish the last fingerprint outside the system, such as in a release note | Yes, and it cannot be seen without that |
-| Record traffic now and read it later | ML-KEM for connections | No. Planned for a later version. |
+| Copy an auditor's package now and read it later | Locked with ML-KEM-1024 and P-384 together (`palamedes/envelope.py`) | Yes |
+| Record traffic between services now and read it later | Nothing yet. Everything runs on one computer. | No |
+| Send the scorer a false order through Kafka | The scorer checks both signatures, the release and both versions itself | Yes |
+| Swap the fix after a person has read it | `approve_fix.py` signs only the fix that it showed | Yes |
 
 1. Private keys stay in `.keys/`, which Git ignores. Never print or commit one.
 2. A signature is bound to its use, so an approval cannot pass as a record.
-3. The numbers are in [version 4 results](results-v4.md).
+3. The numbers are in [version 4](results-v4.md) and [version 5](results-v5.md) results.
+4. The repair service holds the seal key and no person's key, so it can never approve. Only it can read the private seal key.
+5. `pqcrypto` is young and has had no audit that we know of. It can stop a good signature from being accepted, but it cannot make a forgery easier, because the other two must be valid as well. It does see one private key, so its version is pinned.
+6. `config/approvers` is empty. While it is, nobody can roll back. Two files for one person would defeat the rule, so check every change to that folder.
 
 ### Cryptography in this project
 
 | Where | Method | Quantum risk |
 |---|---|---|
-| Sealed records, approvals, model files | ML-DSA-65 with Ed25519, SHA-256 | Low: ML-DSA is built to resist it |
+| Sealed records, approvals, model files | Ed25519, ML-DSA-65 and SLH-DSA together, SHA-256 | Low: two of the three are built to resist it |
+| Package for an auditor | HPKE with ML-KEM-1024 and P-384, AES-256-GCM | Low: ML-KEM is built to resist it |
 | Duplicate check and account routing | SHA-256 | Low, and not a security feature |
 | Calls to Jira and GitHub | TLS, set by their servers | Depends on them |
 | Kafka and PostgreSQL on the laptop | None. They listen on `127.0.0.1` only. | Not exposed |

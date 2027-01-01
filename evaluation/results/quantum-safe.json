@@ -1,0 +1,119 @@
+{
+  "trials_per_row": 20,
+  "seed": 7,
+  "how_a_break_is_played": "the forger is given the private key of that method",
+  "methods": {
+    "ed25519": "elliptic curve",
+    "ml-dsa-65": "lattice",
+    "slh-dsa-sha2-192f": "hash functions"
+  },
+  "false_records_accepted": [
+    {
+      "broken": [],
+      "accepted": {
+        "one": 0,
+        "two": 0,
+        "three": 0
+      }
+    },
+    {
+      "broken": [
+        "ed25519"
+      ],
+      "accepted": {
+        "one": 20,
+        "two": 0,
+        "three": 0
+      }
+    },
+    {
+      "broken": [
+        "ml-dsa-65"
+      ],
+      "accepted": {
+        "one": 0,
+        "two": 0,
+        "three": 0
+      }
+    },
+    {
+      "broken": [
+        "slh-dsa-sha2-192f"
+      ],
+      "accepted": {
+        "one": 0,
+        "two": 0,
+        "three": 0
+      }
+    },
+    {
+      "broken": [
+        "ed25519",
+        "ml-dsa-65"
+      ],
+      "accepted": {
+        "one": 20,
+        "two": 20,
+        "three": 0
+      }
+    },
+    {
+      "broken": [
+        "ed25519",
+        "slh-dsa-sha2-192f"
+      ],
+      "accepted": {
+        "one": 20,
+        "two": 0,
+        "three": 0
+      }
+    },
+    {
+      "broken": [
+        "ml-dsa-65",
+        "slh-dsa-sha2-192f"
+      ],
+      "accepted": {
+        "one": 0,
+        "two": 0,
+        "three": 0
+      }
+    },
+    {
+      "broken": [
+        "ed25519",
+        "ml-dsa-65",
+        "slh-dsa-sha2-192f"
+      ],
+      "accepted": {
+        "one": 20,
+        "two": 20,
+        "three": 20
+      }
+    }
+  ],
+  "package": {
+    "method": "hpke/mlkem1024-p384/hkdf-sha384/aes-256-gcm",
+    "trials": 20,
+    "opened": {
+      "right_reader": 20,
+      "stranger": 0,
+      "changed": 0,
+      "other_incident": 0,
+      "readable": 0
+    }
+  },
+  "cost": {
+    "signature_bytes": {
+      "ed25519": 64,
+      "ml-dsa-65": 3309,
+      "slh-dsa-sha2-192f": 35664
+    },
+    "sign_all_three_ms": 27.2,
+    "check_all_three_ms": 1.63,
+    "package_extra_bytes": 1681,
+    "lock_ms": 0.55,
+    "unlock_ms": 0.31
+  },
+  "python": "3.14.6"
+}

@@ -9,13 +9,14 @@ make setup
 .venv/bin/pip install -e '.[sign]'
 ```
 
-If the signing package does not load on your Python, use Python 3.14 for `evaluation.tamper` only.
+If the signing package does not load on your Python, use Python 3.14 for `evaluation.tamper` and `evaluation.quantum_safe` only.
 
 ## 2. Tests that need no download
 
 ```sh
 .venv/bin/python -m evaluation.simulated    # second look, before and after
 .venv/bin/python -m evaluation.tamper       # five tamper attacks
+.venv/bin/python -m evaluation.quantum_safe # what happens when a signature method breaks
 .venv/bin/python -m evaluation.bb84         # quantum key teaching demo
 ```
 

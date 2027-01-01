@@ -2,7 +2,7 @@
 :root { --ink: #1f1f1f; --soft: #595959; --rule: #c9c9c9; --red: #c8151c; --blue: #1c22e6; --bar: #6b6b6b; }
 @page { size: A4; margin: 24mm 24mm 22mm;
   @top-left { content: "Bad releases can hide laundering attacks"; font: 9pt Carlito, Calibri, sans-serif; color: #595959; }
-  @top-right { content: "Version 1.1"; font: 9pt Carlito, Calibri, sans-serif; color: #595959; }
+  @top-right { content: "Version 1.2"; font: 9pt Carlito, Calibri, sans-serif; color: #595959; }
   @bottom-left { content: "Vineet Sahoo"; font: 9pt Carlito, Calibri, sans-serif; color: #595959; }
   @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 9pt Carlito, Calibri, sans-serif; color: #595959; } }
 @page :first { @top-left { content: ""; } @top-right { content: ""; } @bottom-left { content: ""; } @bottom-right { content: ""; } }

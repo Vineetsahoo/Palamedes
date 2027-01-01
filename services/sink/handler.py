@@ -23,8 +23,9 @@ ON CONFLICT (event_id) DO NOTHING
 
 INSERT_SCORE_SQL = """
 INSERT INTO ops.scores (
-    event_id, revision, event_time, score, is_alert, model_version, is_shadow
-) VALUES (%s, %s, %s, %s, %s, %s, %s)
+    event_id, revision, event_time, score, is_alert, model_version, is_shadow,
+    release_id, older_version, older_score, older_is_alert
+) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 ON CONFLICT (event_id, revision, model_version) DO NOTHING
 """
 
@@ -57,6 +58,10 @@ def insert_score(conn: DbConnection, score: Mapping[str, object]) -> None:
         bool(score["is_alert"]),
         score["model_version"],
         bool(score.get("is_shadow", False)),
+        score.get("release_id"),
+        score.get("older_version"),
+        score.get("older_score"),
+        score.get("older_is_alert"),
     )
     conn.execute(INSERT_SCORE_SQL, params)
 

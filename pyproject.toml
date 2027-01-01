@@ -32,6 +32,7 @@ streaming = [
 ]
 sign = [
     "cryptography==51.0.1",
+    "pqcrypto==1.0.0",
 ]
 viz = [
     "matplotlib==3.11.2",
@@ -59,7 +60,7 @@ strict = true
 files = ["palamedes"]
 
 [[tool.mypy.overrides]]
-module = "cryptography.*"  # optional, see the "sign" group
+module = ["cryptography.*", "pqcrypto.*"]  # optional, see the "sign" group
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

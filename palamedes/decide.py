@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from palamedes.concentration import MIN_ALERTS
 from palamedes.schema import EvidenceRecord
 
 VERDICT_CLASSES: tuple[str, ...] = (
@@ -54,6 +55,7 @@ class DecideConfig:
     alert_rate_ratio_threshold: float = 2.0
     volume_ratio_threshold: float = 1.5
     volume_alert_rate_max_threshold: float = 1.5
+    release_growth_threshold: float = 2.0
 
 
 def _evidence_value(record: EvidenceRecord, name: str) -> float | None:
@@ -81,14 +83,30 @@ def decide(
         if val is not None and val >= limit:
             fault_reasons.append(key)
 
-    release_confirmed = (
-        bool(evidence.release_recent)
-        and evidence.alerts_removed is not None
+    removed = (
+        evidence.alerts_removed is not None
         and evidence.alerts_removed >= cfg.alerts_removed_threshold
+    )
+    # Live only: a strong attack keeps its alerts, so the share removed can stay low.
+    grew = (
+        evidence.release_growth is not None
+        and evidence.release_growth >= cfg.release_growth_threshold
+    )
+    release_confirmed = bool(evidence.release_recent) and (removed or grew)
+    # A few unrelated alerts always fit into ten accounts, so the share alone is no sign of an
+    # attack when the linked check found nothing. When it did not run, the share still counts.
+    beyond_chance = (
+        evidence.linked_share is None
+        or evidence.linked_chance is None  # too little history to compare with
+        or evidence.linked_share > evidence.linked_chance
+    )
+    unrelated = evidence.linked_count is not None and not (
+        evidence.linked_count >= MIN_ALERTS and beyond_chance
     )
     few_accounts = (
         evidence.top_account_share is not None
         and evidence.top_account_share >= cfg.top_account_share_threshold
+        and not unrelated
     )
     rate_up = (
         evidence.alert_rate_ratio is not None
@@ -105,7 +123,8 @@ def decide(
 
     if release_confirmed or fault_reasons:
         cause = "bad_release" if release_confirmed else "pipeline_fault"
-        reasons = (["alerts_removed"] if release_confirmed else []) + fault_reasons
+        release_reason = "alerts_removed" if removed or not grew else "release_growth"
+        reasons = ([release_reason] if release_confirmed else []) + fault_reasons
         if few_accounts or seen_again:
             attack_reasons = (["top_account_share"] if few_accounts else []) + (
                 ["share_left"] if seen_again else []

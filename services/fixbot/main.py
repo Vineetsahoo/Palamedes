@@ -9,12 +9,65 @@ from typing import Any
 from uuid import UUID, uuid5
 
 from palamedes.repair import RepairContext
+from palamedes.rollback import Fix, read_fix
 from palamedes.schema import EvidenceRecord, IncidentRecord
 from services.common import JsonLogger, ShutdownFlag
 from services.common.bus import create_kafka_consumer, open_postgres_connection
 from services.fixbot.github_client import GitHubAppPRClient
 from services.fixbot.handler import build_fix_pull_request
 from services.fixbot.settings import FixbotSettings
+
+
+def _exact_fix(inc_payload: dict[str, Any], logger: JsonLogger) -> Fix | None:
+    """The fix for the release that the classifier saw, when it saw both versions."""
+    release = inc_payload.get("release")
+    if not isinstance(release, dict):
+        return None
+    try:
+        return read_fix({"incident_id": str(inc_payload["incident_id"]), **release})
+    except ValueError as exc:
+        logger.log("WARN", "release_unclear", "No rollback proposed", reason=str(exc))
+        return None
+
+
+def _store(
+    conn: Any,
+    incident_id: str,
+    template: str,
+    summary: str,
+    *,
+    branch: str | None = None,
+    pull_request: str | None = None,
+    fix: Fix | None = None,
+) -> str:
+    """Save a proposal once. A later call can only add the pull request."""
+    repair_id = str(uuid5(UUID(incident_id), template))
+    report = {"summary": summary, "recorded_at": datetime.now(UTC).isoformat()}
+    if branch:
+        report["branch"] = branch
+    conn.cursor().execute(
+        """
+        INSERT INTO ops.repairs (
+          repair_id, incident_id, template, pull_request, gate_passed, gate_report,
+          fix, fix_fingerprint
+        )
+        VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s::jsonb, %s::jsonb, %s)
+        ON CONFLICT (repair_id) DO UPDATE SET
+          pull_request = coalesce(EXCLUDED.pull_request, ops.repairs.pull_request)
+        """,
+        (
+            repair_id,
+            incident_id,
+            template,
+            pull_request,
+            None,
+            json.dumps(report),
+            json.dumps(fix.as_dict()) if fix else None,
+            fix.fingerprint if fix else None,
+        ),
+    )
+    conn.commit()
+    return repair_id
 
 
 def process_incident_for_fix(
@@ -58,6 +111,8 @@ def process_incident_for_fix(
         release_recent=int(metrics.get("release_recent") or 0),
         missing_signal=metrics.get("missing_signal"),
         alerts_removed=metrics.get("alerts_removed"),
+        release_growth=metrics.get("release_growth"),
+        share_left=metrics.get("share_left"),
         unavailable=dict(metrics.get("unavailable", {})),
     )
     incident = IncidentRecord(
@@ -71,20 +126,34 @@ def process_incident_for_fix(
         reasons=tuple(str(r) for r in inc_payload.get("reasons", [])),
         failing_steps=tuple(str(s) for s in inc_payload.get("failing_steps", [])),
     )
+    fix = _exact_fix(inc_payload, logger) if verdict.startswith("bad_release") else None
+    rollback_id: str | None = None
+    if fix is not None:
+        # The signed rollback comes first. It needs neither GitHub nor a settings file here,
+        # because the scorer checks it against the versions that it runs.
+        rollback_id = _store(conn, inc_id_str, "H1", str(fix), fix=fix)
+        logger.log("INFO", "rollback_proposed", str(fix), incident_id=inc_id_str)
     ctx = RepairContext(
         incident=incident,
         evidence=evidence,
-        active_model_version=str(inc_payload.get("model_version", "xgb-hi-small-v1.0")),
-        previous_model_version=str(inc_payload["previous_model_version"])
-        if inc_payload.get("previous_model_version")
-        else None,
+        active_model_version=fix.bad.model if fix else "",
+        previous_model_version=fix.good.model if fix else None,
+        active_alert_limit=fix.bad.alert_limit if fix else None,
+        previous_alert_limit=fix.good.alert_limit if fix else None,
         observed_alias_pair=("pay_currency", "currency_paid")
         if (evidence.invalid_rate or 0.0) >= 0.01
         else None,
     )
     built = build_fix_pull_request(ctx, settings.repo_root)
     if built is None:
-        return None
+        if fix is not None:
+            logger.log(
+                "WARN",
+                "no_pull_request",
+                "The settings file here is not the one of this release, so a person has to change it",
+                incident_id=inc_id_str,
+            )
+        return rollback_id
     proposal, branch_name, pr_body = built
 
     repair_id = str(uuid5(UUID(inc_id_str), proposal.template))
@@ -114,32 +183,18 @@ def process_incident_for_fix(
                 incident_id=inc_id_str,
                 error=str(exc),
             )
-            return None
+            return rollback_id
         pr_url = str(pr_res.get("html_url", pr_url))
 
-    cur.execute(
-        """
-        INSERT INTO ops.repairs (repair_id, incident_id, template, pull_request, gate_passed, gate_report)
-        VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s::jsonb)
-        ON CONFLICT (repair_id) DO UPDATE SET
-          pull_request = EXCLUDED.pull_request
-        """,
-        (
-            repair_id,
-            inc_id_str,
-            proposal.template,
-            pr_url,
-            None,
-            json.dumps(
-                {
-                    "branch": branch_name,
-                    "summary": proposal.diff_summary,
-                    "recorded_at": datetime.now(UTC).isoformat(),
-                }
-            ),
-        ),
+    repair_id = _store(
+        conn,
+        inc_id_str,
+        proposal.template,
+        proposal.diff_summary,
+        branch=branch_name,
+        pull_request=pr_url,
+        fix=fix if proposal.template == "H1" else None,
     )
-    conn.commit()
     logger.log(
         "INFO",
         "repair_proposed",

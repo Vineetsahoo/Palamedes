@@ -88,6 +88,29 @@
   </table>
 </section>
 
+{% if incident.live_repair %}
+<section aria-labelledby="live-repair-title" data-testid="live-repair" class="live-repair">
+  <h2 id="live-repair-title">Going back to the older version</h2>
+  <ol>
+    {% for step in incident.live_repair.steps %}
+    <li class="is-{{ step.state }}">
+      <strong>{{ step.title }}</strong>
+      <span class="live-repair-state">{{ {"done": "Done", "waiting": "Waiting", "failed": "Failed"}[step.state] }}</span>
+      <p>{{ step.text }}</p>
+      {% if step.at %}<time>{{ step.at }}</time>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% if incident.live_repair.can_sign %}
+  <p>To sign, run this on your own computer with your own key:</p>
+  <pre><code>python scripts/approve_fix.py {{ incident.live_repair.repair_id }} --key ~/.palamedes/you.key</code></pre>
+  {% endif %}
+</section>
+{% endif %}
+{% if incident.seal_line %}
+<p data-testid="seal-line" class="stage-line">{{ incident.seal_line }}</p>
+{% endif %}
+
 <section class="actions-bar">
   <p data-testid="alert-status" id="alert-status-text" style="margin: 0; flex: 1 1 320px;">{{ incident.alert_status_text }}</p>
   <button type="button" class="btn" id="btn-feedback-wrong">Mark verdict wrong</button>

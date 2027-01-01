@@ -208,6 +208,33 @@
     </table>
   </section>
 
+  <section id="live" class="plain" aria-labelledby="live-title">
+    <h2 id="live-title" class="loud big">Undo it while it runs</h2>
+    <p class="intro">Finding the mistake is half the work. Palamedes can also take a bad release back in the running system, and it checks first that no linked group of alerts would disappear.</p>
+    <ol class="steps">
+      <li><h3>Keep the older model</h3><p>After a release it stays loaded and judges every payment silently.</p></li>
+      <li><h3>Write one exact fix</h3><p>It names one release and two versions, and it can only go back.</p></li>
+      <li><h3>Compare both</h3><p>On the same payments. If going back would hide a linked group, the fix is refused.</p></li>
+      <li><h3>Two people sign</h3><p>On their own computers. The scoring service checks the signatures itself.</p></li>
+      <li><h3>Check and correct</h3><p>After 500 payments it checks whether it helped, and corrects the wrong scores.</p></li>
+    </ol>
+    <table class="results">
+      <thead><tr><th scope="col">Live test</th><th scope="col">Result</th><th scope="col">What it does not show</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">Five situations, {{ live.seeds }} seeds, run twice with real Kafka and PostgreSQL</th>
+          <td><span class="loud figure">{{ live.passed }} of {{ live.tried }}</span> tries ended as they should</td>
+          <td>The payments are made up and the attack is plain, so this tests the software. Two earlier runs failed and led to repairs. Their results are kept in the repository.</td>
+        </tr>
+        <tr>
+          <th scope="row">From the second signature to the older model</th>
+          <td><span class="loud figure">{{ live.back[0] }} to {{ live.back[1] }} s</span> in {{ live.repairs }} rollbacks</td>
+          <td>People need far longer to read and sign. The test signs at once.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
   <section id="cost" class="plain two" aria-labelledby="cost-title">
     <div>
       <h2 id="cost-title" class="lead">Why banks should care</h2>
@@ -221,7 +248,7 @@
 
   <section id="proof" class="plain on-dark" aria-labelledby="proof-title">
     <h2 id="proof-title" class="loud big">Proof that lasts</h2>
-    <p class="intro">Incident records may be checked years later. Signatures made today could be forged by a future quantum computer, so each record gets two: ML-DSA, which is built to resist one, and Ed25519, which is common today.</p>
+    <p class="intro">Incident records may be checked years later. Signatures made today could be forged by a future quantum computer, so each record gets three, built on different mathematics. A forger has to break them all.</p>
 
     <div class="proof-grid">
       <div class="record">
@@ -233,7 +260,7 @@
           <p class="print">Fingerprint now<br><code id="print"></code></p>
           <button id="restore" type="button" class="btn">Put the record back</button>
         </div>
-        <p class="note">This page checks a real SHA-256 fingerprint. In the project, both signatures lock that fingerprint, and each record also holds the fingerprint of the one before it.</p>
+        <p class="note">This page checks a real SHA-256 fingerprint. In the project, all three signatures lock that fingerprint, and each record also holds the fingerprint of the one before it.</p>
       </div>
 
       <div class="record">
@@ -246,6 +273,24 @@
         <p class="note">Two people can share a key with single particles of light. A listener disturbs about a quarter of the bits, so they notice. This is a small simulation of BB84 to explain the idea. Palamedes does not use it, because it needs special hardware.</p>
       </div>
     </div>
+
+    <div class="record break">
+      <h3>Break a signature method</h3>
+      <p>Nobody can do this today. Play it through: choose what breaks, and see whether a forged record would be accepted.</p>
+      <div class="live" hidden>
+        <div class="break-buttons" role="group" aria-label="Broken methods">
+          <button type="button" class="btn" data-method="ed25519" aria-pressed="false">Elliptic curves (Ed25519)</button>
+          <button type="button" class="btn" data-method="ml-dsa-65" aria-pressed="false">Lattices (ML-DSA)</button>
+          <button type="button" class="btn" data-method="slh-dsa-sha2-192f" aria-pressed="false">Hash functions (SLH-DSA)</button>
+        </div>
+        <dl id="policies" class="policies" aria-live="polite" data-rows="{{ quantum.false_records_accepted | tojson | forceescape }}">
+          <div data-policy="one"><dt>One signature, usual today</dt><dd class="seal">Forgery refused</dd></div>
+          <div data-policy="two"><dt>Two, as we had until December 2026</dt><dd class="seal">Forgery refused</dd></div>
+          <div data-policy="three"><dt>Three, as we have now</dt><dd class="seal">Forgery refused</dd></div>
+        </dl>
+      </div>
+      <p class="note">The answers come from a real test with {{ quantum.trials_per_row }} forgeries for each choice, in which the forger was handed the key of each broken method. We added the third method after a <a href="https://research.ibm.com/blog/anthropic-pqc-security">new attack on lattices</a> was published in November 2026. It is far from practical. IBM's researchers advise keeping the standards and mixing different foundations.</p>
+    </div>
   </section>
 
   <section id="suggestions" class="plain" aria-labelledby="suggestions-title">
@@ -254,7 +299,8 @@
     <ul class="suggestions">
       <li>Before a fraud model or limit changes, show how many known attacks are caught before and after.</li>
       <li>Do not judge an attack by its share of alerts alone. In our test, 50 extra alerts hid more than half of the attacks.</li>
-      <li>Sign incident evidence and approvals with a quantum-safe signature. An expert committee of India's central bank has <a href="https://www.rbi.org.in/scripts/PublicationReportDetails.aspx?UrlPage=&amp;ID=1330">proposed a move to quantum-safe methods</a>.</li>
+      <li>Keep the older model running silently after a release, so that going back takes seconds. Let two people sign it.</li>
+      <li>Sign incident evidence and approvals with quantum-safe signatures on different mathematics. An expert committee of India's central bank has <a href="https://www.rbi.org.in/scripts/PublicationReportDetails.aspx?UrlPage=&amp;ID=1330">proposed a move to quantum-safe methods</a>.</li>
       <li>Report a missing signal as missing, never as zero.</li>
     </ul>
   </section>
@@ -262,7 +308,7 @@
   <section id="credits" class="plain two" aria-labelledby="credits-title">
     <div>
       <h2 id="credits-title" class="lead">Built on their work</h2>
-      <p>Two published papers made this possible. We are trying to take them one small step further. Any mistakes here are ours.</p>
+      <p>Two published papers made this possible, and two more shaped it. We are trying to take them one small step further. Any mistakes here are ours.</p>
     </div>
     <dl class="papers">
       <dt><a href="https://arxiv.org/abs/2306.16424">Realistic Synthetic Financial Transactions for Anti-Money Laundering Models</a></dt>
@@ -271,6 +317,8 @@
       <dd>F&aacute;bio Pinto, Marco O. P. Sampaio and Pedro Bizarro, Feedzai, 2019. The method that notices a change without waiting for labels, called SAMM.</dd>
       <dt><a href="https://arxiv.org/abs/2602.11776">MUSE: Multi-Tenant Model Serving With Seamless Model Updates</a></dt>
       <dd>Feedzai, 2026. It keeps alert numbers steady when a model is updated. We compare with a short version of that idea.</dd>
+      <dt><a href="https://arxiv.org/abs/2506.02009">STRATUS: A Multi-agent System for Autonomous Reliability Engineering of Modern Clouds</a></dt>
+      <dd>University of Illinois and IBM Research, NeurIPS 2025. Repairs that can always be undone. Our live rollback follows the same thought.</dd>
     </dl>
   </section>
 

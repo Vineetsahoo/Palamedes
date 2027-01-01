@@ -80,6 +80,10 @@ The "Agent" column says what a coding agent may do without asking: **Yes**, **As
 | `make gate INCIDENT=<id>` | Runs the replay gate for one incident | 16.3 | Yes |
 | `make eval-dev` | Evaluation on the development incidents | 9.3 | Yes |
 | `make eval-test` | Evaluation on the test incidents. Once per release. | 11.4 | **No** |
+| `make live SEED=101` | The live repair without containers. Needs PostgreSQL programs. | V5 | Yes |
+| `make quantum-safe` | What happens when a signature method breaks | V5 | Yes |
+| `make verify-seals` | Checks every sealed record | V5 | Yes |
+| `python scripts/approve_fix.py` | Signs a rollback. Only a person may do this. | V5 | **No** |
 | `make site-data` | Works out the numbers on the website: worked example, simulator and tamper tests | V4 | Yes |
 | `python -m evaluation.hidden_attack practice` | Practice days of the case study | V4 | Yes |
 | `python -m evaluation.hidden_attack test --final` | Test days of the case study. Runs once, ever. | V4 | **No** |

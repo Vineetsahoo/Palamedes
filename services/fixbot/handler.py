@@ -48,7 +48,7 @@ def build_fix_pull_request(
     if proposal is None:
         return None
 
-    ok, reason = validate_repair_proposal(proposal)
+    ok, reason = validate_repair_proposal(proposal, baseline_files=current_files)
     if not ok:
         raise ValueError(f"Unsafe repair proposal rejected: {reason}")
 

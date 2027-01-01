@@ -5,13 +5,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from palamedes.concentration import SecondLook, count_alerts_touching_top_accounts
+from palamedes.concentration import MIN_ALERTS, SecondLook, count_alerts_touching_top_accounts
 from palamedes.schema import EvidenceRecord
 
+NORMAL_ALERT_RATE = 0.012  # alerts for each payment on an ordinary day
+
 __all__ = [
+    "NORMAL_ALERT_RATE",
     "RawWindowSignals",
     "build_evidence_record",
     "count_alerts_touching_top_accounts",
+    "release_growth",
+    "share_removed",
 ]
 
 
@@ -41,6 +46,26 @@ class RawWindowSignals:
     alerts_removed: float | None
     source_failures: dict[str, str]
     second_look: SecondLook | None = None
+    release_growth: float | None = None
+    # Live, scores can arrive later than the payments, so alerts are compared with the scores.
+    scored_count: int | None = None
+    first_look: SecondLook | None = None  # the same linked check, on all alerts of the window
+    linked_count: int | None = None
+
+
+def share_removed(current: int, previous: int, normal: float) -> float:
+    """Share of the extra alerts that vanish when the older version judges the same payments."""
+    extra = max(0.0, current - normal)
+    return min(1.0, max(0, current - previous) / extra) if extra > 0.0 else 0.0
+
+
+def release_growth(current: int, previous: int, kept: int) -> float:
+    """How many times more alerts the new version raises than the older one.
+
+    A strong attack keeps its alerts on both versions, so `share_removed` can stay low although
+    the release is bad. Returns 1.0 when the new version has too few alerts of its own to blame it.
+    """
+    return current / max(previous, 1) if current - kept >= MIN_ALERTS else 1.0
 
 
 def _safe_ratio(numerator: float | None, denominator: float | None) -> float | None:
@@ -55,9 +80,10 @@ def build_evidence_record(signals: RawWindowSignals) -> EvidenceRecord:
 
     # Alert rate ratio
     alert_rate_ratio: float | None = None
-    if signals.payments_count > 0 and signals.normal_alert_rate is not None:
+    judged = signals.scored_count or signals.payments_count
+    if judged > 0 and signals.normal_alert_rate is not None:
         if signals.normal_alert_rate > 0.0:
-            current_rate = signals.alerts_count / signals.payments_count
+            current_rate = signals.alerts_count / judged
             alert_rate_ratio = current_rate / signals.normal_alert_rate
         else:
             unavailable.setdefault("alert_rate_ratio", "zero_baseline_alert_rate")
@@ -139,5 +165,9 @@ def build_evidence_record(signals: RawWindowSignals) -> EvidenceRecord:
         alerts_left=look.alerts_left if look else None,
         share_left=look.share_left if look else None,
         share_left_chance=look.chance_limit if look else None,
+        release_growth=signals.release_growth,
+        linked_count=signals.linked_count,
+        linked_share=signals.first_look.share_left if signals.first_look else None,
+        linked_chance=signals.first_look.chance_limit if signals.first_look else None,
         unavailable=unavailable,
     )

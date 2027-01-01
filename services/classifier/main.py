@@ -6,14 +6,22 @@ import json
 import os
 import urllib.error
 import urllib.request
-from collections.abc import Mapping
+from collections import deque
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
+from palamedes.concentration import MIN_ALERTS, AlertAccounts, linked_alerts, second_look
 from palamedes.decide import DecideConfig
-from palamedes.evidence import RawWindowSignals, count_alerts_touching_top_accounts
+from palamedes.evidence import (
+    NORMAL_ALERT_RATE,
+    RawWindowSignals,
+    count_alerts_touching_top_accounts,
+    release_growth,
+    share_removed,
+)
 from palamedes.graph import NodeStatus, classify_node_heartbeat
 from palamedes.schema import IncidentRecord
 from services.classifier.handler import ClassifierProcessor
@@ -27,7 +35,7 @@ from services.common.bus import (
 )
 from services.notifier.handler import build_alert
 
-NORMAL_ALERT_RATE = 0.012
+CALM_ALERTS = 2000  # how many earlier alerts show what is ordinary
 
 
 def persist_window_and_incident(
@@ -127,7 +135,7 @@ def _query_dbt_and_releases(
     dbt_ready = bool(row) and row[1] >= since
 
     cur.execute(
-        "SELECT count(*) FROM ops.releases WHERE released_at >= now() - make_interval(hours => %s)",
+        "SELECT count(*) FROM ops.releases WHERE outcome = 'live' AND released_at >= now() - make_interval(hours => %s)",
         (lookback_hours,),
     )
     rel_row = cur.fetchone()
@@ -161,6 +169,26 @@ def load_open_incident(conn: Any) -> IncidentRecord | None:
         failing_steps=tuple(row[7]),
         feedback=row[8],
     )
+
+
+def load_calm_alerts(conn: Any) -> list[AlertAccounts]:
+    """Alerts from windows without an incident, oldest first, so a restart forgets nothing."""
+    cur = conn.cursor()
+    cur.execute(
+        """
+        SELECT t.from_account, t.to_account
+        FROM ops.scores s
+        JOIN raw.transactions t ON t.event_id = s.event_id
+        JOIN ops.evidence e ON s.scored_at >= e.window_start AND s.scored_at < e.window_end
+        WHERE e.incident_id IS NULL AND NOT s.is_shadow AND s.revision = 1
+          AND s.is_alert AND coalesce(s.older_is_alert, true)
+        ORDER BY s.scored_at DESC LIMIT %s
+        """,
+        (CALM_ALERTS,),
+    )
+    rows = [(str(sender), str(receiver)) for sender, receiver in cur.fetchall()]
+    conn.commit()
+    return rows[::-1]
 
 
 def _analyst_closed_at(conn: Any, open_incident: IncidentRecord | None) -> datetime | None:
@@ -231,7 +259,13 @@ class LiveWindow:
     dup_count: int = 0
     scored_count: int = 0
     scorer_was_quiet: bool = False  # the window before this one held no scores
-    alert_accounts: list[tuple[str, str]] = field(default_factory=list)
+    alert_accounts: list[AlertAccounts] = field(default_factory=list)
+    # Payments that two versions judged, after a release
+    judged_twice: int = 0
+    judged_alerts: int = 0
+    older_alerts: int = 0
+    kept: list[AlertAccounts] = field(default_factory=list)  # both versions raise these
+    release: dict[str, Any] | None = None
 
     @property
     def seen_total(self) -> int:
@@ -249,10 +283,27 @@ class LiveWindow:
             if payload.get("is_shadow"):
                 return
             self.scored_count += 1
-            if payload.get("is_alert"):
-                self.alert_accounts.append(
-                    (str(payload.get("from_account")), str(payload.get("to_account")))
-                )
+            accounts = (str(payload.get("from_account")), str(payload.get("to_account")))
+            is_alert, older = bool(payload.get("is_alert")), payload.get("older_is_alert")
+            if is_alert:
+                self.alert_accounts.append(accounts)
+            if older is not None:
+                self.judged_twice += 1
+                self.judged_alerts += is_alert
+                self.older_alerts += bool(older)
+                if is_alert and older:
+                    self.kept.append(accounts)
+                self.release = {
+                    "release_id": payload.get("release_id"),
+                    "bad": {
+                        "model": payload.get("model_version"),
+                        "alert_limit": payload.get("alert_limit"),
+                    },
+                    "good": {
+                        "model": payload.get("older_version"),
+                        "alert_limit": payload.get("older_alert_limit"),
+                    },
+                }
         elif topic == settings.drift_topic:
             if payload.get("signal") is not None:
                 self.score_jsd = float(payload["signal"])
@@ -282,7 +333,10 @@ class LiveWindow:
         window_end: datetime,
         dbt_failed: int | None,
         release_recent: int,
+        calm_alerts: Sequence[AlertAccounts] = (),
     ) -> RawWindowSignals:
+        compare = bool(release_recent) and self.judged_twice > 0
+        normal = self.judged_twice * NORMAL_ALERT_RATE
         err_count, err_reason = query_elasticsearch_errors(
             settings.es_url, self.started_at, window_end
         )
@@ -292,6 +346,7 @@ class LiveWindow:
             score_jsd=self.score_jsd,
             alerts_count=len(self.alert_accounts),
             payments_count=self.valid_count,
+            scored_count=self.scored_count,
             normal_alert_rate=NORMAL_ALERT_RATE,
             normal_volume=float(settings.window_events),
             mix_jsd=None,
@@ -306,7 +361,20 @@ class LiveWindow:
             dbt_failed=dbt_failed,
             release_recent=release_recent,
             missing_signal=None,
-            alerts_removed=None,
+            # One alert more or less is chance, so a release needs several of its own to be blamed.
+            alerts_removed=(
+                share_removed(self.judged_alerts, self.older_alerts, normal)
+                if self.judged_alerts - len(self.kept) >= MIN_ALERTS
+                else 0.0
+            )
+            if compare
+            else None,
+            release_growth=release_growth(self.judged_alerts, self.older_alerts, len(self.kept))
+            if compare
+            else None,
+            second_look=second_look(self.kept, calm_alerts) if compare else None,
+            linked_count=linked_alerts(self.alert_accounts),
+            first_look=second_look(self.alert_accounts, calm_alerts),
             source_failures={"error_ratio": err_reason} if err_reason else {},
         )
 
@@ -325,6 +393,7 @@ def run() -> None:
         alert_rate_ratio_threshold=float(raw_cfg.get("alert_rate_ratio_threshold", 2.0)),
         volume_ratio_threshold=float(raw_cfg.get("volume_ratio_threshold", 1.5)),
         volume_alert_rate_max_threshold=float(raw_cfg.get("volume_alert_rate_max_threshold", 1.5)),
+        release_growth_threshold=float(raw_cfg.get("release_growth_threshold", 2.0)),
     )
     proc = ClassifierProcessor(
         decide_config=cfg,
@@ -346,6 +415,7 @@ def run() -> None:
         )
         producer = create_kafka_producer(settings.kafka_bootstrap)
         proc.tracker.open_incident = load_open_incident(conn)
+        calm_alerts: deque[AlertAccounts] = deque(load_calm_alerts(conn), maxlen=CALM_ALERTS)
         window = LiveWindow(started_at=datetime.now(UTC))
 
         try:
@@ -366,15 +436,24 @@ def run() -> None:
                         conn, since, int(raw_cfg.get("release_lookback_hours", 2))
                     )
                     evidence, incident = proc.process_window(
-                        signals=window.signals(settings, window_end, dbt_failed, release_recent),
+                        signals=window.signals(
+                            settings, window_end, dbt_failed, release_recent, tuple(calm_alerts)
+                        ),
                         drift_alarm=window.drift_alarm,
-                        normal_alert_count=max(1.0, settings.window_events * NORMAL_ALERT_RATE),
+                        normal_alert_count=max(
+                            1.0,
+                            max(settings.window_events, window.scored_count) * NORMAL_ALERT_RATE,
+                        ),
                         dbt_ready=dbt_ready,
                         node_statuses=window.node_statuses(settings),
                         analyst_closed_at=_analyst_closed_at(conn, open_incident),
                     )
                     persist_window_and_incident(conn, evidence, incident, settings.console_url)
-                    if incident is not None:
+                    if incident is None:
+                        calm_alerts.extend(
+                            window.kept if window.judged_twice else window.alert_accounts
+                        )
+                    else:
                         hdrs = kafka_headers_from_mapping(build_trace_headers())
                         producer.send(
                             settings.incidents_topic,
@@ -385,6 +464,7 @@ def run() -> None:
                                 "stage": incident.stage,
                                 "reasons": list(incident.reasons),
                                 "failing_steps": list(incident.failing_steps),
+                                "release": window.release,
                             },
                             headers=hdrs,
                         )

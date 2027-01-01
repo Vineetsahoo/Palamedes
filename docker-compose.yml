@@ -76,6 +76,9 @@ services:
       context: .
       dockerfile: services/scorer/Dockerfile
     profiles: ["core", "replay"]
+    volumes:
+      - service_logs:/app/logs
+      - ./config/approvers:/app/config/approvers:ro
     environment:
       PALAMEDES_LOG_DIR: "/app/logs"
       KAFKA_BOOTSTRAP: "kafka:29092"
@@ -179,6 +182,33 @@ services:
         condition: service_healthy
     mem_limit: 256m
 
+  # Checks a rollback, passes it on when two people signed, corrects scores and seals every step.
+  # It holds the seal key. It has no person's key, so it can never approve anything itself.
+  repairer:
+    <<: *app
+    build:
+      context: .
+      dockerfile: services/repairer/Dockerfile
+    profiles: ["core", "replay"]
+    volumes:
+      - service_logs:/app/logs
+      - ./config/approvers:/app/config/approvers:ro
+      - seal_private:/app/seal-private
+      - seal_public:/app/seal-public
+    environment:
+      PALAMEDES_LOG_DIR: "/app/logs"
+      KAFKA_BOOTSTRAP: "kafka:29092"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}?options=-c%20role%3Dpalamedes_app"
+      PALAMEDES_SEAL_KEY: "/app/seal-private/seal.key"
+      PALAMEDES_SEAL_PUBLIC: "/app/seal-public/seal.pub.json"
+      PALAMEDES_LIVE: "1"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    mem_limit: 256m
+
   console:
     <<: *app
     read_only: false # exported replay packs are written to /app/packs
@@ -186,10 +216,14 @@ services:
       context: .
       dockerfile: console/Dockerfile
     profiles: ["core", "replay"]
+    volumes:
+      - service_logs:/app/logs
+      - seal_public:/app/seal-public:ro
     ports:
       - "127.0.0.1:8080:8080"
     environment:
       PALAMEDES_LOG_DIR: "/app/logs"
+      PALAMEDES_SEAL_PUBLIC: "/app/seal-public/seal.pub.json"
       DATABASE_URL: "postgresql://${POSTGRES_USER:-palamedes}:${POSTGRES_PASSWORD:-palamedes_local_dev}@postgres:5432/${POSTGRES_DB:-palamedes}?options=-c%20role%3Dpalamedes_app"
     depends_on:
       postgres:
@@ -359,4 +393,6 @@ services:
 volumes:
   detector_state:
   pg_data:
+  seal_private:
+  seal_public:
   service_logs:

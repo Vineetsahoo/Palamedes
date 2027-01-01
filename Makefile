@@ -78,7 +78,16 @@ test-load:
 test-e2e:
 	"$(VENV_PYTHON)" -m pytest e2e $(if $(S),-k "$(S)",)
 
-test-gate:
+test-live: ## run the live repair situations without containers
+	"$(VENV_PYTHON)" -m live.run --on threads --seed $(or $(SEED),101)
+
+quantum-safe: ## show what happens when a signature method breaks
+	"$(VENV_PYTHON)" -m evaluation.quantum_safe
+
+verify-seals: ## check every sealed record
+	"$(VENV_PYTHON)" scripts/verify_seals.py --public .keys/seal.pub.json
+
+gate:
 	"$(VENV_PYTHON)" -m pytest tests/gate
 
 secrets:

@@ -106,6 +106,7 @@ An early version of this test and the alert code were run together in a real bro
 | When | Machine | What runs | Time limit |
 |---|---|---|---|
 | Every pull request | GitHub | Unit tests, and console tests with prepared data | 10 minutes |
+| Every pull request that touches the services | GitHub | The live repair with real containers, 5 situations and 5 seeds | 45 minutes |
 | Every merge | GitHub | Main scenario without ELK, using the fake alert server | 20 minutes |
 | After each deployment | Your laptop | Smoke test: pages open, version is correct, Kibana answers | 3 minutes |
 | Every night | Your laptop | All scenarios with ELK and Kibana | 60 minutes |

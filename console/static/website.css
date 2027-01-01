@@ -255,6 +255,21 @@ html {
 .on-dark .btn:hover, .on-dark .btn[aria-pressed="true"] { background: var(--bone); color: var(--ink); }
 #bits { display: block; width: 100%; height: auto; margin: var(--s3) 0; }
 
+.break { margin-top: var(--s6); }
+.break > p { max-width: 62ch; }
+.break-buttons { display: flex; flex-wrap: wrap; gap: var(--s3); margin: var(--s4) 0; }
+.policies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); margin: 0 0 var(--s4); }
+.policies dt { font-size: 1.125rem; }
+.policies dd { margin-left: 0; }
+
+/* The live repair */
+.steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s4); margin: var(--s5) 0 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { padding-top: var(--s3); border-top: 6px solid var(--blue); counter-increment: step; }
+.steps li::before { content: counter(step); display: block; font: 400 2.375rem/1 var(--loud); }
+.steps li:nth-child(4) { border-color: var(--red); }
+.steps h3 { margin: 10px 0 8px; font-weight: 400; font-size: 1.5rem; line-height: 1.15; }
+.steps p { margin: 0; }
+
 @media (hover: hover) {
   .plain a:hover { text-decoration-thickness: 3px; }
 }
@@ -265,7 +280,7 @@ html {
   .example-dots { grid-area: auto; max-width: min(300px, 38svh); margin-inline: auto; }
   .dial .share { margin-top: 0; }
   .dial .share .loud { font-size: 5rem; }
-  .suggestions { grid-template-columns: minmax(0, 1fr); }
+  .suggestions, .steps, .policies { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 760px) {

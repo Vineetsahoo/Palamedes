@@ -125,7 +125,7 @@ def test_openshift_overlay_strips_uid_and_argocd_manifest_targets_local() -> Non
         )
         docs = [d for d in yaml.safe_load_all(proc.stdout) if d]
         deployments = [d for d in docs if d.get("kind") == "Deployment"]
-        assert len(deployments) == 9
+        assert len(deployments) == 10
         for dep in deployments:
             sec = dep["spec"]["template"]["spec"]["securityContext"]
             assert "runAsUser" not in sec
@@ -189,7 +189,7 @@ def test_security_release_invariants_git_history_bindings_and_chaos() -> None:
 def test_dockerfiles_copy_only_git_tracked_sources() -> None:
     """CI builds from a clean checkout, so COPY must never rely on ignored files like models/."""
     dockerfiles = [Path("console/Dockerfile"), *sorted(Path("services").glob("*/Dockerfile"))]
-    assert len(dockerfiles) == 9
+    assert len(dockerfiles) == 10
     for dockerfile in dockerfiles:
         for line in dockerfile.read_text(encoding="utf-8").splitlines():
             parts = line.split()

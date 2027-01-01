@@ -17,7 +17,7 @@
   <table class="info">
     <tbody>
       <tr><th>Author</th><td>Vineet Sahoo</td></tr>
-      <tr><th>Version</th><td>1.1. Adds the extra tests in section 4.4 and more earlier work.</td></tr>
+      <tr><th>Version</th><td>1.2. Adds the live repair (section 4.6), a third signature (section 4.5) and more earlier work.</td></tr>
       <tr><th>Date</th><td>{{ date }}</td></tr>
       <tr><th>Written for</th><td>Fraud and money-laundering teams, engineers who release fraud models, and researchers</td></tr>
       <tr><th>Code and results</th><td><a href="https://github.com/Vineetsahoo/Palamedes">github.com/Vineetsahoo/Palamedes</a></td></tr>
@@ -45,6 +45,7 @@
   {{ toc("s43", "4.3 Comparison with other methods", true) }}
   {{ toc("s44", "4.4 Extra tests after the final result", true) }}
   {{ toc("s45", "4.5 Protecting the evidence", true) }}
+  {{ toc("s46", "4.6 The repair in a running system", true) }}
   {{ toc("s5", "5. Discussion") }}
   {{ toc("s51", "5.1 What it means", true) }}
   {{ toc("s52", "5.2 Limits", true) }}
@@ -73,6 +74,7 @@
 </div>
 <p>The gain comes from checking whether alerts are <strong>linked</strong> through shared accounts. Up to 50 extra alerts, that check alone does as well as my full repair. The second step, which also removes alerts that the older model does not raise, matters in larger floods and when the new release floods one busy account.</p>
 <p><strong>Extra tests.</strong> With five other seeds, looking twice reported {{ extra.new[0] }}% to {{ extra.new[1] }}% of attacks and the old rule {{ extra.old[0] }}% to {{ extra.old[1] }}%. The check has one clear weakness: when both versions of the model flag honest customers of one busy account, it warns wrongly almost every time from three such alerts on.</p>
+<p><strong>In a running system.</strong> The repair also works live. In {{ live.passed }} of {{ live.tried }} tries with real containers and made-up payments, the system did what it should. After two people signed, the older model was back in about a second.</p>
 <p><strong>Recommendation.</strong> Do not judge an attack by its share of alerts alone. Before each change to a fraud model or its limit, test whether known attacks are still reported.</p>
 <p><strong>Main limits.</strong> The data is synthetic, each attack is squeezed into one hour, and the rule that fails is my own, so I do not know how many banks use one like it. The fraud model saw only {{ network.attack_hours }} of {{ network.attack_attempts }} attack attempts well enough to test. Section 5.2 lists the limits in full.</p>
 
@@ -111,6 +113,7 @@
   <li><strong>SAMM</strong> [2], by Pinto, Sampaio and Bizarro at Feedzai, notices that the data behind a live fraud model has changed, without waiting for labels. Palamedes uses this idea to notice a jump. The mistake in this report comes in my own step after that, not in their method.</li>
   <li><strong>MUSE</strong> [3], from Feedzai, maps the scores of a new model to a fixed scale, so that an update does not change the number of alerts. Where it is used, a bad release may never cause a flood. I compare with a short version of the idea that I wrote myself, not with their system.</li>
 </ul>
+<p><strong>Undoing a change</strong> is the other half of this work. MUSE tests a new model silently beside the old one and then retires the old one. The paper does not describe going back. STRATUS [16], from the University of Illinois and IBM Research, repairs cloud systems with agents and allows only actions that can be undone. Palamedes joins the two ideas: the older model keeps judging silently <em>after</em> the release, and going back is allowed only when it hides no linked group of alerts.</p>
 <p><strong>Hiding an attack among false alerts is a known problem</strong> in computer security. Tedesco and Aickelin [4] describe attackers who flood a system with alerts on purpose. Here the flood comes from the bank's own release. Srivastava and colleagues [5] show that a model update can break cases that worked before, even when the new model is better overall.</p>
 <p><strong>Linking alerts is not new either.</strong> Eddin and colleagues [6] use links between accounts to rank money-laundering alerts, and Eckhoff and colleagues [7] group security alerts that share a user or an address. Scan statistics [8] look for connected groups that are unusual compared with the past, with more careful statistics than mine. What I add is a measurement of how a bad release hides an attack, and a test of linked alerts as the answer to it. I found no study of exactly this question, but this was not a full literature review.</p>
 
@@ -206,7 +209,7 @@
 </div>
 <p><strong>Adapting attackers.</strong> Splitting an attack over more accounts works against this system. It hides most attacks from the fraud model first, and what is left often passes the check for links as well.</p>
 <h3 id="s45">4.5 Protecting the evidence</h3>
-<p>An incident record may be checked years later, so it should be hard to change quietly. An expert committee of India's central bank warns that signatures made today could be forged by a future quantum computer, a risk it calls "Trust Now, Forge Later" [10]. Palamedes therefore chains its records together and signs each one twice: with ML-DSA, a quantum-safe US federal standard [11] developed by IBM Research with outside partners [12], and with Ed25519, which is common today. A repair needs two approvals.</p>
+<p>An incident record may be checked years later, so it should be hard to change quietly. An expert committee of India's central bank warns that signatures made today could be forged by a future quantum computer, a risk it calls "Trust Now, Forge Later" [10]. Palamedes therefore chains its records together and signs each one three times, with methods that rest on different mathematics: Ed25519 (elliptic curves, common today), ML-DSA (lattices), a US federal standard [11] developed by IBM Research with outside partners [12], and SLH-DSA (hash functions only) [17]. A repair needs two approvals.</p>
 <div class="table short">
 <table>
   <caption>Table 5. Tampering attempts that were accepted, out of 200 each</caption>
@@ -214,7 +217,36 @@
   <tbody>{% for t in tampering %}<tr><td>{{ t.name }}</td><td class="num">{{ t.off }}</td><td class="num">{{ t.on }}</td></tr>{% endfor %}</tbody>
 </table>
 </div>
-<p>Signing a record takes {{ seal_ms }} ms on the test machine, and the quantum-safe signature adds {{ "{:,}".format(signature_bytes) }} bytes. One gap remains: removing the newest records shows only if the last fingerprint was published somewhere else. Signing does not stop laundering, and it does not prove that a record was right.</p>
+<p><strong>Why three.</strong> In November 2026, a new quantum attack on the mathematics behind ML-DSA was published. It is far from practical, and IBM's researchers advise staying with the standards while mixing methods with different foundations [18]. A quantum computer would break Ed25519 as well. So the two signatures that version 1.1 used could, in theory, fail together. Table 6 plays this through: the forger is simply handed the key of each "broken" method.</p>
+<div class="table short">
+<table>
+  <caption>Table 6. False records accepted when methods break, out of {{ quantum.trials_per_row }} each</caption>
+  <thead><tr><th>Broken method</th><th class="num">One signature (Ed25519)</th><th class="num">Two (version 1.1)</th><th class="num">Three (now)</th></tr></thead>
+  <tbody>{% for r in broken %}<tr><td>{{ r.name }}</td><td class="num">{{ r.one }}</td><td class="num">{{ r.two }}</td><td class="num">{{ r.three }}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+<p>An incident can also be handed to an auditor in a locked package. The lock combines ML-KEM-1024 with an elliptic curve, so that a copy made today cannot simply be opened by a later quantum computer. None of this cryptography is my own. One library is still marked beta. Because all three signatures must be valid, a fault in it would not make a forgery easier.</p>
+<p>Signing a record takes {{ seal_ms }} ms on the test machine and checking it {{ check_ms }} ms. The three signatures add {{ "{:,}".format(signature_bytes) }} bytes. One gap remains: removing the newest records shows only if the last fingerprint was published somewhere else. Signing does not stop laundering, and it does not prove that a record was right.</p>
+
+<h3 id="s46">4.6 The repair in a running system</h3>
+<p>The results so far come from stored data. This part runs the repair in the live software, with real Kafka and PostgreSQL in containers and made-up payments. It tests the software, not how well attacks are found.</p>
+<ol>
+  <li>After a release, the older version stays loaded and judges every payment silently.</li>
+  <li>When a bad release shows, the system writes one exact fix: which release, from which version, to which version.</li>
+  <li>It compares both versions on the payments that the bad release scored. The fix is refused if a linked group of alerts would disappear.</li>
+  <li><strong>Two people sign</strong> the fix on their own computers. The scoring service checks the signatures itself and goes back without a restart.</li>
+  <li>After 500 more payments the system checks whether it helped. It then corrects the wrong scores and keeps the old ones beside them.</li>
+</ol>
+<div class="table short">
+<table>
+  <caption>Table 7. Live test with {{ live.seeds }} seeds, run twice on the same code</caption>
+  <thead><tr><th>Situation</th><th class="num">Tries</th><th class="num">Passed</th></tr></thead>
+  <tbody>{% for r in live_rows %}<tr><td>{{ r.name }}</td><td class="num">{{ r.tried }}</td><td class="num">{{ r.passed }}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+<p>All {{ live.repairs }} rollbacks worked. The bad release was named {{ live.found[0] }} to {{ live.found[1] }} seconds after its first payment, and the older version was back {{ live.back[0] }} to {{ live.back[1] }} seconds after the second signature. One signature changed nothing, and neither did one signature together with a stranger's. Between {{ "{:,}".format(live.corrected[0]) }} and {{ "{:,}".format(live.corrected[1]) }} scores were corrected each time. In real life, people need far longer to read and sign than the test did.</p>
+<p><strong>Two earlier runs failed</strong>, and their results are kept. In the first, every diagnosis was right but no rollback was offered, because the fix depended on a settings file that only one service had. In the second, the repair worked and the test itself read the wrong verdict. Seeds 1 to 3 were used while repairing this. Seeds 4 and 5 had never run before the final version.</p>
+<p>In each attack with a bad release, the system first reported only the bad release and added the possible attack in a later window. I did not measure that delay.</p>
 
 <h2 id="s5">5. Discussion</h2>
 <h3 id="s51">5.1 What it means</h3>
@@ -239,7 +271,7 @@
 </figure>
 <div class="table">
 <table>
-  <caption>Table 6. Other limits, and what would settle them</caption>
+  <caption>Table 8. Other limits, and what would settle them</caption>
   <thead><tr><th style="width: 58%">Limit</th><th>What would settle it</th></tr></thead>
   <tbody>
     <tr><td><strong>The old rule is mine.</strong> It is a simple rule from my own project, not one taken from a bank or a product.</td><td>Asking fraud teams how they decide that a jump is an attack</td></tr>
@@ -250,7 +282,8 @@
     <tr><td><strong>Busy accounts cause wrong warnings</strong> when both versions flag them (section 4.4).</td><td>Comparing each account with its own past, which I have not tested</td></tr>
     <tr><td><strong>Attackers can adapt</strong> by sharing fewer accounts (section 4.4).</td><td>A stronger fraud model, and links other than accounts, such as devices</td></tr>
     <tr><td><strong>Old attacks in the history.</strong> The check compares with earlier alerts. If these hold many attacks, a new one stands out less. I saw this on made-up data and have not measured it.</td><td>A test with more laundering in the history</td></tr>
-    <tr><td><strong>Not in live use.</strong> The repair works in tests and in the project's simulator. The live service does not replay releases yet, and it does not sign its records.</td><td>Finishing that part of the software</td></tr>
+    <tr><td><strong>Never used by a bank.</strong> The live test ran on one computer, with made-up payments, a plain attack and a test program that signs at once.</td><td>A trial with real teams, real volumes and several copies of each service</td></tr>
+    <tr><td><strong>Small windows are noisy.</strong> In the live test, calm periods also opened incidents. They were called "undetermined", never an attack, but someone has to look at them.</td><td>Longer windows, and limits that fit the traffic</td></tr>
   </tbody>
 </table>
 </div>
@@ -259,20 +292,21 @@
 <p>These are suggestions from a student project for banks, software makers and regulators. Each stands beside its evidence.</p>
 <div class="table">
 <table>
-  <caption>Table 7. Recommendations</caption>
+  <caption>Table 9. Recommendations</caption>
   <thead><tr><th style="width: 50%">Suggestion</th><th>Evidence</th></tr></thead>
   <tbody>
     <tr><td>1. Do not judge an attack by its share of alerts alone. Check whether alerts are linked, and let a person decide.</td><td>50 extra alerts hid more than half of the attacks (section 4.1). Links alone cannot tell an attack from a busy shop (section 4.4).</td></tr>
     <tr><td>2. Before a fraud model or its limit changes, show how many known attacks are reported before and after.</td><td>A loosened limit was enough to hide them (section 4.1)</td></tr>
-    <tr><td>3. Sign incident records and approvals with a quantum-safe signature.</td><td>All 1,000 tampering attempts passed without it, and none with it (section 4.5). India's Q-SAFE committee proposes steps for 2027 to 2029 [10]. They are proposals, not rules.</td></tr>
-    <tr><td>4. Report a missing signal as missing, never as zero.</td><td>A design rule of this project, not measured on IBM's data</td></tr>
+    <tr><td>3. Keep the older model running silently after a release, and let two people sign the way back.</td><td>In the live test, going back took about a second after the second signature (section 4.6)</td></tr>
+    <tr><td>4. Sign incident records and approvals with quantum-safe signatures that rest on different mathematics.</td><td>All 1,000 tampering attempts passed without it, and none with it (section 4.5). India's Q-SAFE committee proposes steps for 2027 to 2029 [10]. They are proposals, not rules.</td></tr>
+    <tr><td>5. Report a missing signal as missing, never as zero.</td><td>A design rule of this project, not measured on IBM's data</td></tr>
   </tbody>
 </table>
 </div>
 <p><strong>A first step for any team:</strong> take the last bad release. Count the alerts from that hour that the older version also raised, and see how many share an account.</p>
 
 <h2 id="s7">7. Conclusion</h2>
-<p>On IBM's synthetic data, a loosened alert limit was enough to hide most attacks from a rule based on shares. Checking whether alerts are linked brought them back, and removing the new release's own alerts first kept the check reliable in the largest floods. The same held with five other seeds. The check still warns wrongly about busy accounts, and attackers can avoid it. The next steps are to handle busy accounts, to test on a larger data set, and to learn from fraud teams whether they see the same problem.</p>
+<p>On IBM's synthetic data, a loosened alert limit was enough to hide most attacks from a rule based on shares. Checking whether alerts are linked brought them back, and removing the new release's own alerts first kept the check reliable in the largest floods. The same held with five other seeds, and the repair now works in the running software. The check still warns wrongly about busy accounts, and attackers can avoid it. The next steps are to handle busy accounts, to test on a larger data set, and to learn from fraud teams whether they see the same problem.</p>
 
 <h2 id="refs">References</h2>
 <ol class="refs">
@@ -291,6 +325,9 @@
   <li>Financial Conduct Authority. FCA fines Starling Bank. 2 October 2024. <a href="https://www.fca.org.uk/news/press-releases/fca-fines-starling-bank-ps29m-failings-their-financial-crime-systems-and-controls">fca.org.uk</a></li>
   <li>US Department of Justice. United States v. TD Bank, N.A. <a href="https://www.justice.gov/criminal/case/united-states-america-v-td-bank-na">justice.gov</a></li>
   <li>Graph Feature Preprocessor. 2024. <a href="https://arxiv.org/abs/2402.08593">arXiv:2402.08593</a></li>
+  <li>Y. Chen, J. Pan, J. Clark, Y. Su, N. Zheutlin, B. Bhavya, R. R. Arora, Y. Deng, S. Jha, T. Xu. STRATUS: A Multi-agent System for Autonomous Reliability Engineering of Modern Clouds. NeurIPS 2025. <a href="https://arxiv.org/abs/2506.02009">arXiv:2506.02009</a></li>
+  <li>National Institute of Standards and Technology. FIPS 205, Stateless Hash-Based Digital Signature Standard. August 2024. <a href="https://doi.org/10.6028/NIST.FIPS.205">doi.org/10.6028/NIST.FIPS.205</a></li>
+  <li>IBM Research. What Anthropic's new research means for the security of post-quantum cryptography. December 2026. <a href="https://research.ibm.com/blog/anthropic-pqc-security">research.ibm.com</a></li>
 </ol>
 
 <h2 id="a">Appendix A. Results at every level</h2>
@@ -325,7 +362,8 @@
     <tr><th>Data</th><td>AMLworld HI-Small, licence CDLA-Sharing-1.0. The SHA-256 of the file starts with b19d39f5.</td></tr>
     <tr><th>Final run</th><td>31 December 2026, once, with seed {{ network.seed }}, on GitHub Actions</td></tr>
     <tr><th>Steps</th><td><code>docs/REPEAT.md</code>. The test takes about 15 minutes and 4 GB of memory.</td></tr>
-    <tr><th>Saved rules</th><td><code>2026-12-30-case-study-design.md</code> for the final test and <code>2026-12-31-extra-tests.md</code> for the extra ones, in <code>docs/superpowers/specs</code></td></tr>
+    <tr><th>Live test</th><td>1 January 2027, runs {{ live.runs[0] }} and {{ live.runs[1] }} on GitHub Actions. The two earlier runs are kept in <code>docs/results-v5.md</code>.</td></tr>
+    <tr><th>Saved rules</th><td><code>2026-12-30-case-study-design.md</code> for the final test, <code>2026-12-31-extra-tests.md</code> for the extra ones and <code>2027-01-01-live-repair-design.md</code> for the live test, in <code>docs/superpowers/specs</code></td></tr>
     <tr><th>Results</th><td><code>docs/results-v4.md</code>, and one row for each hour in <code>evaluation/results</code></td></tr>
     <tr><th>Licence</th><td>MIT, for the code</td></tr>
   </tbody>

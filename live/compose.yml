@@ -1,0 +1,7 @@
+# Only for the live test: the scorer reads its settings from a folder that the test can change.
+services:
+  scorer:
+    volumes:
+      - service_logs:/app/logs
+      - ./config/approvers:/app/config/approvers:ro
+      - ./.live/scoring.yml:/app/config/scoring.yml:ro
