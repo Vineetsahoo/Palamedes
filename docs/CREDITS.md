@@ -31,6 +31,10 @@
 | [AMLSim sample](https://github.com/IBM/AMLSim) | Apache-2.0 | No. Used for practice, never for results. |
 | Fonts: Anton, STIX Two Text, Grenze Gotisch | SIL Open Font Licence 1.1 | Yes, with their licence files |
 
+## Help from AI
+
+Built by Vineet Sahoo with help from an AI assistant (Claude). Claude wrote much of the code, the tests and the text. The commit history shows its part.
+
 ## Patent note
 
 Feedzai holds US patents on automatic model monitoring for data streams, such as [US11451568B2](https://patents.google.com/patent/US11451568). The MIT licence of this repository covers our code only. Get legal advice before any commercial use.
