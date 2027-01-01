@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from palamedes.concentration import MIN_ALERTS
 from palamedes.schema import EvidenceRecord
 
 VERDICT_CLASSES: tuple[str, ...] = (
@@ -92,9 +93,20 @@ def decide(
         and evidence.release_growth >= cfg.release_growth_threshold
     )
     release_confirmed = bool(evidence.release_recent) and (removed or grew)
+    # A few unrelated alerts always fit into ten accounts, so the share alone is no sign of an
+    # attack when the linked check found nothing. When it did not run, the share still counts.
+    beyond_chance = (
+        evidence.linked_share is None
+        or evidence.linked_chance is None  # too little history to compare with
+        or evidence.linked_share > evidence.linked_chance
+    )
+    unrelated = evidence.linked_count is not None and not (
+        evidence.linked_count >= MIN_ALERTS and beyond_chance
+    )
     few_accounts = (
         evidence.top_account_share is not None
         and evidence.top_account_share >= cfg.top_account_share_threshold
+        and not unrelated
     )
     rate_up = (
         evidence.alert_rate_ratio is not None

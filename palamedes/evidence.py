@@ -49,6 +49,8 @@ class RawWindowSignals:
     release_growth: float | None = None
     # Live, scores can arrive later than the payments, so alerts are compared with the scores.
     scored_count: int | None = None
+    first_look: SecondLook | None = None  # the same linked check, on all alerts of the window
+    linked_count: int | None = None
 
 
 def share_removed(current: int, previous: int, normal: float) -> float:
@@ -164,5 +166,8 @@ def build_evidence_record(signals: RawWindowSignals) -> EvidenceRecord:
         share_left=look.share_left if look else None,
         share_left_chance=look.chance_limit if look else None,
         release_growth=signals.release_growth,
+        linked_count=signals.linked_count,
+        linked_share=signals.first_look.share_left if signals.first_look else None,
+        linked_chance=signals.first_look.chance_limit if signals.first_look else None,
         unavailable=unavailable,
     )

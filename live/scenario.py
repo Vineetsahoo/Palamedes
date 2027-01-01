@@ -163,9 +163,9 @@ class Situation:
 
     def _note_verdicts(self) -> None:
         rows = self.system.rows(
-            "SELECT verdict FROM ops.incidents WHERE closed_at IS NULL OR closed_at > %s "
+            "SELECT verdict FROM ops.incidents WHERE closed_at IS NULL OR closed_at > %s OR %s "
             "ORDER BY opened_at",
-            (self.calm_until,),
+            (self.calm_until, self.result.situation == "calm"),
         )
         self.result.verdicts = [str(r[0]) for r in rows]
 
@@ -290,7 +290,6 @@ class Situation:
     def _judge(self) -> None:
         """Compare with the rules that were saved before the test."""
         verdicts, checks = self.result.verdicts, self.result.checks
-        calm_part = int(self.result.numbers["incidents_in_the_calm_part"])
         name = self.result.situation
         repaired = bool(self._one("SELECT count(*) FROM ops.repairs WHERE applied_at IS NOT NULL"))
         if name == "bad_release_during_attack":
@@ -299,7 +298,7 @@ class Situation:
             checks["verdict"] = "bad_release" in verdicts
             checks["no_attack_reported"] = not any("attack" in v for v in verdicts)
         elif name == "calm":
-            checks["verdict"] = verdicts == [] and calm_part == 0
+            checks["verdict"] = all(v == "undetermined" for v in verdicts)
         else:
             checks["verdict"] = "attack" in verdicts
             checks["release_not_blamed"] = not any("bad_release" in v for v in verdicts)

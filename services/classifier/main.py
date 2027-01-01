@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from palamedes.concentration import AlertAccounts, second_look
+from palamedes.concentration import MIN_ALERTS, AlertAccounts, linked_alerts, second_look
 from palamedes.decide import DecideConfig
 from palamedes.evidence import (
     NORMAL_ALERT_RATE,
@@ -361,13 +361,20 @@ class LiveWindow:
             dbt_failed=dbt_failed,
             release_recent=release_recent,
             missing_signal=None,
-            alerts_removed=share_removed(self.judged_alerts, self.older_alerts, normal)
+            # One alert more or less is chance, so a release needs several of its own to be blamed.
+            alerts_removed=(
+                share_removed(self.judged_alerts, self.older_alerts, normal)
+                if self.judged_alerts - len(self.kept) >= MIN_ALERTS
+                else 0.0
+            )
             if compare
             else None,
             release_growth=release_growth(self.judged_alerts, self.older_alerts, len(self.kept))
             if compare
             else None,
             second_look=second_look(self.kept, calm_alerts) if compare else None,
+            linked_count=linked_alerts(self.alert_accounts),
+            first_look=second_look(self.alert_accounts, calm_alerts),
             source_failures={"error_ratio": err_reason} if err_reason else {},
         )
 

@@ -149,6 +149,11 @@ class EvidenceRecord:
     share_left_chance: float | None = None
     # Alerts of the new version for each alert of the older one, same payments (version 5)
     release_growth: float | None = None
+    # All alerts of the window: the largest linked group, its share, and what calm days reach by
+    # chance (version 5)
+    linked_count: int | None = None
+    linked_share: float | None = None
+    linked_chance: float | None = None
 
 
 @dataclass(frozen=True)
