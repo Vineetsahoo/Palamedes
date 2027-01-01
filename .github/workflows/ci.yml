@@ -29,11 +29,11 @@ jobs:
       - name: "Install dependencies"
         run: |
           python -m pip install --upgrade pip==26.3.1
-          pip install --editable ".[dev,console,streaming]" pytest-cov
+          pip install --editable ".[dev,console,streaming,sign]" pytest-cov
 
       - name: "Ruff lint and format check"
         run: |
-          ruff check palamedes services console injector evaluation tests e2e scripts dags palamedes-deploy/chaos streaming
+          ruff check palamedes services console injector evaluation live tests e2e scripts dags palamedes-deploy/chaos streaming
           ruff format --check palamedes
 
       - name: "Mypy strict type check"

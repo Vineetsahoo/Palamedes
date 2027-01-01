@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       matrix:
-        service: ["replayer", "validator", "scorer", "sink", "detector", "classifier", "notifier", "fixbot", "console"]
+        service: ["replayer", "validator", "scorer", "sink", "detector", "classifier", "notifier", "fixbot", "repairer", "console"]
     steps:
       - name: "Checkout code"
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -39,7 +39,7 @@ jobs:
           REPO_LOWER="$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
           IMAGE_REF="ghcr.io/${REPO_LOWER}/${SERVICE_NAME}:${GITHUB_SHA}"
           docker build -f "$DOCKERFILE" -t "$IMAGE_REF" .
-          # Nine jobs push shared layers at once, and the registry sometimes answers "unknown blob".
+          # Ten jobs push shared layers at once, and the registry sometimes answers "unknown blob".
           for try in 1 2 3; do
             docker push "$IMAGE_REF" && break
             if [ "$try" = 3 ]; then exit 1; fi

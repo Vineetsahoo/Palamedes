@@ -63,9 +63,13 @@ Five situations, each with seeds 1, 2 and 3, each in a fresh system:
 
 Measured: the verdict, seconds from the first payment of the bad release to the incident, seconds from the second signature to the rollback, and payments scored in between. After the first situation one sealed record is changed directly in the database, and the check must notice it.
 
-**Changed on 1 January 2027, after trial runs with seeds 101 and 102 and before the saved run:**
+**Changed on 1 January 2027, after trial runs with seeds 101 to 107 and before the saved run:**
 
 - Calm: an incident may open when the number of alerts jumps by chance. That is its job. But it has to be called "undetermined", never an attack, and nothing may be rolled back.
 - The trial runs showed that the live system called seven unrelated alerts an attack, because few alerts always fit into ten accounts. The live classifier now checks in every window whether alerts are linked. When the check finds nothing, the share of ten accounts alone is no longer reported as an attack.
+- One trial (seed 101) blamed a harmless release for one or two alerts. The live classifier now needs at least five alerts that only the new version raises.
+- Signatures: a third one, built only on hash functions (SLH-DSA, FIPS 205). On 30 November 2026 a new quantum attack on the mathematics behind ML-DSA was published. It is far from practical. Ed25519 would break on a quantum computer anyway, so the two signatures we had could in theory fail together.
+
+These changes concern the live services only. The method and the numbers of the final test (version 4) stay as they were.
 
 We report every run, also the failed ones. Settings may be tuned on seeds 101 and higher before the saved run.

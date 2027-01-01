@@ -18,6 +18,7 @@ ALLOWED_SERVICES: frozenset[str] = frozenset(
         "classifier",
         "notifier",
         "fixbot",
+        "repairer",
         "console",
     }
 )

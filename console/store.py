@@ -16,6 +16,8 @@ from uuid import UUID, uuid4
 
 import psycopg
 
+from console.live_repair import LiveRepair, seal_line
+from console.live_repair import load as load_live_repairs
 from evaluation.gate import run_replay_gate
 from evaluation.pack import ReplayPack, save_replay_pack
 from injector.core import calm_alert_pairs
@@ -114,6 +116,8 @@ class ConsoleIncidentView:
     evidence_rows: list[ConsoleEvidenceRow]
     repair: dict[str, Any] | None = None
     releases_nearby: list[dict[str, str]] = field(default_factory=list)
+    live_repair: LiveRepair | None = None
+    seal_line: str = ""
 
 
 def _verdict_presentation(verdict: str) -> tuple[str, str, str, bool]:
@@ -359,6 +363,8 @@ class PalamedesConsoleStore:
         loaded = 0
         try:
             cur = conn.cursor()
+            live_repairs = load_live_repairs(conn)
+            seals = seal_line(conn)
             cur.execute(
                 """
                 SELECT i.incident_id::text, i.opened_at, i.closed_at, i.trigger,
@@ -441,6 +447,8 @@ class PalamedesConsoleStore:
                     has_timeline=False,
                 )
                 view.feedback = feedback
+                view.live_repair = live_repairs.get(inc_id)
+                view.seal_line = seals
                 self.incidents[inc_id] = view
                 loaded += 1
         finally:

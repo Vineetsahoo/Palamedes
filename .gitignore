@@ -20,3 +20,4 @@ dist/
 /warehouse/target/
 /warehouse/dbt_packages/
 /.keys/
+/.live/
