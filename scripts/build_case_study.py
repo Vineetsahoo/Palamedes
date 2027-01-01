@@ -32,7 +32,7 @@ from scripts.build_site import page_data, percent, read_rows
 
 OUTPUT = ROOT / "site/palamedes-case-study.pdf"
 MARK = ROOT / "docs/case-study/built-from.txt"  # a test compares it, so the PDF cannot go stale
-DATE = "31 December 2026"
+DATE = "1 January 2027"
 METHODS = [
     ("Old rule", "Ten accounts hold at least 30% of all alerts"),
     ("Old rule with its best limit", "The same, with the limit that did best on the practice days"),
@@ -53,6 +53,19 @@ ATTACKS = {
     "swap": "Swap two records",
     "approve": "Approve a repair with one stolen key",
     "model": "Replace the model file",
+}
+BROKEN = {
+    "": "None of them",
+    "ed25519": "Elliptic curves",
+    "ed25519 ml-dsa-65": "Elliptic curves and lattices",
+    "ed25519 ml-dsa-65 slh-dsa-sha2-192f": "All three",
+}
+SITUATIONS = {
+    "bad_release_during_attack": "Bad release during an attack",
+    "bad_release": "Bad release, no attack",
+    "attack": "Attack, no release",
+    "harmless_release_during_attack": "Harmless release during an attack",
+    "calm": "Nothing happens",
 }
 # Published by IBM's researchers: arXiv 2402.08593 (table) and arXiv 2306.16424 (table 2).
 IBM_WITHOUT_GRAPH, IBM_WITH_GRAPH = 19.75, 63.23
@@ -166,7 +179,14 @@ def case_study_data() -> dict[str, Any]:
             for key, name in ATTACKS.items()
         ],
         "seal_ms": round(tamper["cost"]["seal_ms"], 2),
-        "signature_bytes": tamper["cost"]["ml_dsa_65_signature_bytes"],
+        "signature_bytes": sum(tamper["cost"]["signature_bytes"].values()),
+        "check_ms": round(tamper["cost"]["check_ms"], 1),
+        "broken": [
+            {"name": BROKEN[" ".join(row["broken"])], **row["accepted"]}
+            for row in data["quantum"]["false_records_accepted"]
+            if " ".join(row["broken"]) in BROKEN
+        ],
+        "live_rows": [s | {"name": SITUATIONS[s["key"]]} for s in data["live"]["situations"]],
         "pie": round(2 * math.pi * 50 * seen_share, 1),
         "seen_share": percent(round(seen_share, 4)),
         "kinds": sorted(kinds, key=lambda k: (-k["width"], k["name"])),

@@ -79,6 +79,6 @@ These changes concern the live services only. The method and the numbers of the 
 | 1 ([53094367152](https://github.com/Vineetsahoo/Palamedes/actions/runs/53094367152)) | 9 of 15 | Every diagnosis was right, but no rollback was proposed. The fix bot compared the release with its own settings file, and only the scorer had the new one. The signed rollback no longer needs that file. In one case some calm payments were missing, because the test did not check that Kafka had taken them. It does now. |
 | 2 ([53096044747](https://github.com/Vineetsahoo/Palamedes/actions/runs/53096044747)) | 12 of 15 | Every rollback worked. The test read only the last verdict, which becomes "attack" once the release is undone. It now reads every sealed verdict. That makes the other situations stricter: one wrong verdict at any time fails them. |
 
-Because of these changes, seeds 1 to 3 are no longer unseen. The run that counts also uses seeds 4 and 5, which nobody had run before.
+Because of these changes, seeds 1 to 3 are no longer unseen. The run that counts also uses seeds 4 and 5, which nobody had run before. It passed 25 of 25, and so did a second run of the same code. See [results](../../results-v5.md).
 
 We report every run, also the failed ones. Settings may be tuned on seeds 101 and higher before the saved run.

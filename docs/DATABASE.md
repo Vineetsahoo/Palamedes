@@ -192,6 +192,15 @@ CREATE TABLE truth.injections (
 );
 ```
 
+### Added for the live repair (migration 0003)
+
+| Table or columns | What for | Who writes |
+|---|---|---|
+| `ops.scores`: `release_id`, `older_version`, `older_score`, `older_is_alert` | The silent answer of the older model beside the live one | Sink |
+| `ops.repairs`: `fix`, `fix_fingerprint`, `applied_at`, `finished_at`, `outcome`, `corrected` | The exact rollback and how it ended | Fix bot and repair service |
+| `ops.approvals` | One row for each signature | `scripts/approve_fix.py` |
+| `ops.seals` | The chain of sealed records. A trigger refuses changes and deletions. The signatures show them even if someone removes the trigger. | Repair service |
+
 ### Notes on columns
 
 | Column | Why it is like this |

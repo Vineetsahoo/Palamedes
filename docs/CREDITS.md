@@ -12,6 +12,7 @@
 | Paper | Authors | What we use |
 |---|---|---|
 | [MUSE: Multi-Tenant Model Serving With Seamless Model Updates](https://arxiv.org/abs/2602.11776), 2026 | Feedzai | The idea of mapping a new model's scores so that alert numbers stay the same. We wrote a short version and compare with it. |
+| [STRATUS](https://arxiv.org/abs/2506.02009), NeurIPS 2025 | University of Illinois and IBM Research | The thought that every repair must be undoable. No code. |
 | [Graph Feature Preprocessor](https://arxiv.org/abs/2402.08593), 2024 | IBM Research and others | The score of a model without graph features on HI-Small, to compare ours with. |
 | [Anti-Money Laundering Alert Optimization Using Machine Learning with Graphs](https://arxiv.org/abs/2112.07508), 2021 | Eddin, Bono, Aparício, Polido, Ascensão, Bizarro, Ribeiro | Nothing directly. It used links between accounts to rank alerts before us. |
 | [Strategic Alert Throttling for Intrusion Detection Systems](https://arxiv.org/abs/0801.4119), 2005 | Tedesco and Aickelin | Nothing directly. It described hiding an attack in a flood of alerts long before us. |
@@ -36,4 +37,6 @@ Feedzai holds US patents on automatic model monitoring for data streams, such as
 
 ## Signature standards
 
-ML-DSA is [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final), published by NIST. We use the implementation in the Python package `cryptography`, and wrote no cryptography ourselves.
+ML-KEM is [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final), ML-DSA is [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final) and SLH-DSA is [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final), all published by NIST. We use the Python packages `cryptography` and, for SLH-DSA only, `pqcrypto` (Apache-2.0, marked beta). We wrote no cryptography ourselves.
+
+More about the work of both teams, and how ours relates to it: [related work](RELATED_WORK.md).

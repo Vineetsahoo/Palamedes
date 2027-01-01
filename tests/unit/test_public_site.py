@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import re
+from html import unescape
 from pathlib import Path
 
 import pytest
@@ -111,3 +112,21 @@ def test_the_page_makes_no_claim_we_cannot_support(page: str) -> None:
 
 def test_no_inline_script(page: str) -> None:
     assert not re.search(r"<script(?![^>]*src=)", page)
+
+
+def test_the_live_result_counts_every_saved_try(page: str) -> None:
+    rows = [
+        r
+        for name in ("live-repair", "live-repair-repeat")
+        for r in json.loads((ROOT / f"evaluation/results/{name}.json").read_text())["results"]
+    ]
+    passed = sum(r["passed"] for r in rows)
+    assert f">{passed} of {len(rows)}<" in page
+    assert "Two earlier runs failed" in page
+
+
+def test_the_break_demo_shows_the_measured_answers(page: str) -> None:
+    saved = json.loads((ROOT / "evaluation/results/quantum-safe.json").read_text())
+    found = re.search(r'data-rows="([^"]+)"', page)
+    assert found is not None
+    assert json.loads(unescape(found[1])) == saved["false_records_accepted"]

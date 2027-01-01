@@ -25,7 +25,8 @@ Palamedes had this mistake. This project shows it, repairs it and tests the repa
 
 1. **Look twice.** Remove the alerts that the older model does not raise, then check the rest again.
 2. **Look for linked alerts.** Alerts from one attack share accounts, so they hang together. Unrelated alerts do not. An attack counts only when more alerts are linked than on 99% of calm draws. Too few alerts means "unknown", never "no attack".
-3. **Keep proof that lasts.** Sign the evidence with a quantum-safe signature, so nobody can change it quietly later.
+3. **Keep proof that lasts.** Sign the evidence with three methods built on different mathematics, two of them quantum-safe, so nobody can change it quietly later.
+4. **Undo it while it runs.** The older model keeps judging silently after a release. When two people sign, the system goes back to it, after checking that no linked group of alerts would disappear.
 
 ## Results
 
@@ -33,6 +34,7 @@ Palamedes had this mistake. This project shows it, repairs it and tests the repa
 |---|---|---|
 | Bad release during an attack, on our simulator | 0 of 360 attacks reported before, 360 of 360 after. No wrong warnings in 90 hours without an attack. | The simulator uses fixed scores, so this checks the rule. It does not show how often the problem happens. |
 | Five ways to tamper with the evidence | 1,000 of 1,000 attempts accepted without the seal, 0 with it | A cut at the end shows only against the last published fingerprint |
+| Live repair with real Kafka and PostgreSQL | 50 of 50 tries ended as they should. The older model was back 1.0 to 1.3 seconds after the second signature. | The payments are made up. Two earlier runs failed and led to repairs ([all results](docs/results-v5.md)). |
 | **IBM's HI-Small data, with a trained model** | With 50 extra false alerts in an hour, the old rule reported 43% of attacks. Looking twice reported 98%, with 0 wrong warnings in 32 quiet hours. | The model saw only 131 of 540 attacks well enough. Up to 50 extra alerts, a simpler check did as well. |
 
 **[Read the case study (PDF)](site/palamedes-case-study.pdf)**. The same test with five other seeds reported 99% to 100% of attacks, against 17% to 32% for the old rule. Details and files: [version 4 results](docs/results-v4.md). Older results in this repository come from our own small sample and are marked that way.
@@ -44,7 +46,7 @@ Palamedes builds on two published papers. We are trying to take them one small s
 - **AMLworld**, by Altman, Blanuša, von Niederhäusern, Egressy, Anghel and Atasu (IBM Research and ETH Zurich): [Realistic Synthetic Financial Transactions for Anti-Money Laundering Models](https://arxiv.org/abs/2306.16424), NeurIPS 2023. It gives us the payment data and the model result to repeat.
 - **SAMM**, by Pinto, Sampaio and Bizarro (Feedzai): [Automatic Model Monitoring for Data Streams](https://arxiv.org/abs/1908.04240), 2019. It gives us a way to notice a change without waiting for labels.
 
-This is an independent student project. It is not affiliated with or endorsed by IBM, ETH Zurich or Feedzai. Licences, a patent note and the full list are in [credits](docs/CREDITS.md).
+This is an independent student project. It is not affiliated with or endorsed by IBM, ETH Zurich or Feedzai. Licences, a patent note and the full list are in [credits](docs/CREDITS.md). What both teams have built over the years, and where this project fits, is in [related work](docs/RELATED_WORK.md).
 
 ## How it works
 
@@ -56,11 +58,13 @@ flowchart LR
   C -->|bad release| R[Replay with<br/>the older model] --> T{Still focused on<br/>a few accounts?}
   T -->|yes| B[Bad release and<br/>possible attack]
   T -->|no| O[Bad release]
-  B --> E[Signed evidence]
-  O --> E
+  B --> G[Two people sign]
+  O --> G
+  G --> U[Back to the<br/>older model]
+  U --> E[Signed evidence]
 ```
 
-The project also has a streaming pipeline (Kafka, PostgreSQL, dbt, Airflow, Elasticsearch), a console, a fix bot and a replay gate that blocks repairs which weaken attack detection. They are described in [architecture](docs/ARCHITECTURE.md). The live service does not run the replay with the older model yet, so the second look works offline and in the console's simulator.
+The project also has a streaming pipeline (Kafka, PostgreSQL, dbt, Airflow, Elasticsearch), a console, a fix bot and a replay gate that blocks repairs which weaken attack detection. They are described in [architecture](docs/ARCHITECTURE.md). After a release, the live service runs both models side by side, so the second look works on live payments too.
 
 ## Run it
 
@@ -81,12 +85,12 @@ The full pipeline starts with `cp .env.example .env` and `make up P=core`, and n
 
 | Folder | What is in it |
 |---|---|
-| `palamedes/` | The logic: evidence, decisions, second look (`concentration.py`) and signing (`seal.py`) |
+| `palamedes/` | The logic: evidence, decisions, second look (`concentration.py`), rollback (`rollback.py`) and signing (`seal.py`) |
 | `evaluation/` | The case study experiment, tamper tests and result files |
 | `console/`, `site/` | The website and the local console |
 | `services/`, `streaming/`, `warehouse/`, `elk/`, `dags/` | The pipeline |
 | `injector/`, `packs/` | Made-up incidents and replay packs |
-| `tests/`, `e2e/` | Tests |
+| `tests/`, `e2e/`, `live/` | Tests, and the live repair with real containers |
 | `docs/` | Requirements, architecture, security, design and results |
 
 ## Limits

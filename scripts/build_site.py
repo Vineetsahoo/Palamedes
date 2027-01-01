@@ -166,6 +166,40 @@ def extra_result() -> dict[str, Any]:
     }
 
 
+def live_result() -> dict[str, Any]:
+    """The live repair with real containers: the run that counts and its repeat."""
+    runs = [
+        json.loads((ROOT / f"evaluation/results/{name}.json").read_text(encoding="utf-8"))
+        for name in ("live-repair", "live-repair-repeat")
+    ]
+    rows = [r for run in runs for r in run["results"]]
+    repaired = [r["numbers"] for r in rows if "scores_corrected" in r["numbers"]]
+
+    def span(name: str) -> list[float]:
+        values = [n[name] for n in repaired]
+        return [min(values), max(values)]
+
+    return {
+        "runs": [run["run"] for run in runs],
+        "tried": len(rows),
+        "passed": sum(r["passed"] for r in rows),
+        "repairs": len(repaired),
+        "seeds": len({r["seed"] for r in rows}),
+        "found": span("seconds_from_bad_release_to_verdict"),
+        "back": span("seconds_from_second_signature_to_first_good_score"),
+        "recovered": span("seconds_from_second_signature_to_recovered"),
+        "corrected": [int(v) for v in span("scores_corrected")],
+        "situations": [
+            {
+                "key": key,
+                "tried": sum(r["situation"] == key for r in rows),
+                "passed": sum(r["passed"] for r in rows if r["situation"] == key),
+            }
+            for key in dict.fromkeys(r["situation"] for r in rows)
+        ],
+    }
+
+
 def page_data() -> dict[str, Any]:
     """Every number on the page, read from the files that the code wrote."""
 
@@ -178,6 +212,8 @@ def page_data() -> dict[str, Any]:
         "simulated": read("evaluation/results/simulated.json"),
         "network": network_result(),
         "extra": extra_result(),
+        "live": live_result(),
+        "quantum": read("evaluation/results/quantum-safe.json"),
         "tamper_tries": tamper["trials"] * len(tamper["accepted_seal_off"]),
         "tamper_off": sum(tamper["accepted_seal_off"].values()),
         "tamper_on": sum(tamper["accepted_seal_on"].values()),

@@ -79,3 +79,13 @@ def test_mobile_incident_shows_the_attack(page: Page, console_url: str) -> None:
     page.goto(f"{console_url}/incidents/inc-m1-seed7")
     expect(page.get_by_test_id("verdict")).to_be_visible()
     expect(page.get_by_test_id("possible-attack")).to_be_visible()
+
+
+def test_breaking_two_methods_fools_two_signatures_but_not_three(
+    page: Page, console_url: str
+) -> None:
+    page.goto(console_url)
+    page.get_by_role("button", name="Elliptic curves").click()
+    page.get_by_role("button", name="Lattices").click()
+    answers = page.locator("#policies dd")
+    assert answers.all_inner_texts() == ["Forgery accepted", "Forgery accepted", "Forgery refused"]

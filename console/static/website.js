@@ -170,6 +170,29 @@
   });
   check();
 
+  /* Which forgeries pass when methods break. The answers were measured by evaluation/quantum_safe.py. */
+  const policies = byId("policies");
+  const rows = JSON.parse(policies.dataset.rows);
+  const methods = [...document.querySelectorAll("[data-method]")];
+
+  function showPolicies() {
+    const broken = methods.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.method);
+    const row = rows.find((r) => r.broken.length === broken.length && r.broken.every((m) => broken.includes(m)));
+    policies.querySelectorAll("[data-policy]").forEach((el) => {
+      const accepted = row.accepted[el.dataset.policy] > 0;
+      const answer = el.querySelector("dd");
+      answer.textContent = accepted ? "Forgery accepted" : "Forgery refused";
+      answer.classList.toggle("broken", accepted);
+    });
+  }
+
+  methods.forEach((button) =>
+    button.addEventListener("click", () => {
+      button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+      showPolicies();
+    }),
+  );
+
   /* BB84: a listener guesses the wrong way to measure half of the time */
   const listen = byId("listen");
   const bits = byId("bits").getContext("2d");

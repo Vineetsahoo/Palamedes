@@ -113,6 +113,7 @@ Every component has one job, a health signal and a known way to fail.
 | Dependency graph | Ranks the likely failing step | Age of the graph | Verdict is shown without a step | Unit |
 | Counterfactual replay | Tests a suspect release | Run time | Release stays a suspect | Unit |
 | Fix bot | Opens a pull request from a template | Open pull requests | Human writes the fix | Repair tests |
+| Repair service | Compares both versions on live payments, passes on a fix that two people signed, checks the result, corrects scores and seals every step | Its log and the sealed records | Nothing is rolled back. The older model keeps judging silently. | Unit, integration, live test |
 | Replay gate | Accepts or blocks a fix | Gate minutes | Fix cannot be merged | Bad-fix tests |
 
 ## 5. Kafka topics
@@ -124,7 +125,8 @@ Every component has one job, a health signal and a known way to fail.
 | `tx.dlq` | Validator | Rejected events with the reason (dead-letter queue) |
 | `tx.scored` | Scorer | Event ID, score, alert flag, model version |
 | `ops.logs` | Filebeat | JSON logs from all services |
-| `ops.releases` | Deploy workflow | What was released, when, and which version it replaced |
+| `ops.releases` | Deploy workflow and scorer | What was released or taken back, when, and which version it replaced |
+| `ops.control` | Repair service | Signed orders to go back. The scorer trusts only the signatures. |
 | `ops.incidents` | Classifier | Incident opened, updated and closed |
 
 | Setting | Value | Why |
@@ -255,7 +257,7 @@ Steps 1 to 7 and 13 work in version 1. Steps 8 to 12 are added in version 3. Unt
 | Repair (version 3) | Before and after results of the four gate checks | Open GitHub to approve |
 | System | Running versions and the health signal of each component | None |
 
-Approval happens only in GitHub. The console links to it and has no approve button, so there is one place where a release can be allowed. The look of the console is defined in [Design system](DESIGN_SYSTEM.md#8-console).
+A release is approved only in GitHub. A live rollback needs two signatures, made with `scripts/approve_fix.py` on each person's own computer. The console shows both and has no approve button, because it has no login. The look of the console is defined in [Design system](DESIGN_SYSTEM.md#8-console).
 
 ## 12. Build and release
 
@@ -334,9 +336,12 @@ palamedes/                      (public repository)
   data/                  # downloaded files, ignored by Git
   palamedes/             # core library, no Kafka or database code
     features.py  model.py  samm.py  explain.py  evidence.py  decide.py
-    graph.py  counterfactual.py  repair.py  concentration.py  seal.py
+    graph.py  counterfactual.py  repair.py  concentration.py  rollback.py
+    seal.py  envelope.py
   services/
     replayer/  validator/  scorer/  sink/  detector/  classifier/  notifier/  fixbot/
+    repairer/
+  live/                  # the live test, as threads or real containers
   console/               # web pages for incidents
   streaming/             # Flink job (version 2)
   injector/              # incident recipes
@@ -368,20 +373,24 @@ Add a row when you make a choice that would be expensive to reverse. Do not dele
 | A5 | Dec 2026 | Python scorer first, Flink in version 2 | Version 1 can finish without learning Flink | Speed goal N1 is missed |
 | A6 | Dec 2026 | XGBoost with graph features | Best published result on HI-Small in the paper we repeat | It is more than 5 points below the paper |
 | A7 | Dec 2026 | Databases stay in Docker Compose, services go to Kind | Saves memory and avoids stateful Kubernetes work | More than one machine is used |
-| A9 | Dec 2026 | Evidence is signed with ML-DSA-65 and Ed25519 together | A break in one method is not enough to forge a record | One of the two is no longer trusted |
+| A9 | Dec 2026 | Evidence is signed with ML-DSA-65 and Ed25519 together | A break in one method is not enough to forge a record | Replaced by A14 |
 | A10 | Dec 2026 | The second look compares with chance, not with a fixed limit | Few alerts always look focused, so a fixed 30% would warn too often | The test on HI-Small shows a simpler rule is as good |
 | A11 | Dec 2026 | The second look counts linked alerts, not the top ten accounts | It works with few alerts, and it sees chains as well as hubs. Found on the practice days of HI-Small. | The test days show no gain |
+| A12 | Jan 2027 | After a release, the older model keeps judging silently | The comparison and the way back are ready at once. It costs a second score for each payment. | Scoring gets too slow |
+| A13 | Jan 2027 | A live rollback needs two signatures, and the scorer checks them | Anyone who can write to Kafka could send an order | A bank has its own approval system |
+| A14 | Jan 2027 | Three signatures (replaces A9) | Ed25519 and ML-DSA could both fall to quantum attacks. SLH-DSA rests on hash functions only. | One of them is no longer trusted |
 | A8 | Dec 2026 | Repairs come from fixed templates | Small, reviewable and testable | Never for free-form AI changes |
 
 ## 17. Known gaps
 
-Found by reading every file on 31 December 2026. None of them changes a published result.
+Found by reading every file on 31 December 2026, and updated on 1 January 2027. None of them changes a published result.
 
 | Gap | What happens today |
 |---|---|
-| The live classifier does not replay releases | Looking twice works offline and in the console's simulator only |
-| No service signs its records yet | `palamedes/seal.py` is used by the tests and the tamper measurement |
-| An automatic rollback of a trial model is sent to a Kafka topic that nothing reads | It never reaches the table `ops.releases`, so the classifier does not see it |
+| Only one scorer has been tested with a live rollback | Several copies would each go back by themselves, not at the same moment |
+| A release needs a new `release_id` in `config/scoring.yml` | If someone forgets it, an old approval could count again for the same two versions |
+| The scorer does not check the signature of its model file | `seal.py` can do it. No service calls it yet. |
+| The console checks at most 100 sealed records | `scripts/verify_seals.py` checks them all |
 | The deploy workflow receives no version numbers | It records 1.0.0 to 1.0.1 every time |
 | The Airflow container has no dbt and no database address | The job needs both added before it can run there. `make dbt` works from the host. |
 | The Flink job is an outline | Only the Python simulation runs. See [the comparison](flink-comparison.md). |
