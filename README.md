@@ -46,7 +46,7 @@ Palamedes builds on two published papers. We are trying to take them one small s
 - **AMLworld**, by Altman, Blanuša, von Niederhäusern, Egressy, Anghel and Atasu (IBM Research and ETH Zurich): [Realistic Synthetic Financial Transactions for Anti-Money Laundering Models](https://arxiv.org/abs/2306.16424), NeurIPS 2023. It gives us the payment data and the model result to repeat.
 - **SAMM**, by Pinto, Sampaio and Bizarro (Feedzai): [Automatic Model Monitoring for Data Streams](https://arxiv.org/abs/1908.04240), 2019. It gives us a way to notice a change without waiting for labels.
 
-This is an independent student project. It is not affiliated with or endorsed by IBM, ETH Zurich or Feedzai. Licences, a patent note and the full list are in [credits](docs/CREDITS.md). What both teams have built over the years, and where this project fits, is in [related work](docs/RELATED_WORK.md).
+Built by Vineet Sahoo with help from an AI assistant (Claude), which wrote much of the code and text. This is an independent student project. It is not affiliated with or endorsed by IBM, ETH Zurich or Feedzai. Licences, a patent note and the full list are in [credits](docs/CREDITS.md). What both teams have built over the years, and where this project fits, is in [related work](docs/RELATED_WORK.md).
 
 ## How it works
 
