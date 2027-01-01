@@ -13,6 +13,9 @@ from palamedes.seal import (
     check_approvals,
     check_chain,
     check_file,
+    load_keys,
+    load_people,
+    load_public,
     seal_file,
     seal_record,
 )
@@ -73,8 +76,8 @@ def test_a_cut_end_shows_only_against_the_published_fingerprint(chain, keys) -> 
     assert check_chain(chain[:-1], keys[0].public, published=published)
 
 
-@pytest.mark.parametrize("method", ["ed25519", "ml-dsa-65"])
-def test_both_signatures_are_needed(method: str, chain, keys) -> None:  # type: ignore[no-untyped-def]
+@pytest.mark.parametrize("method", ["ed25519", "ml-dsa-65", "slh-dsa-sha2-192f"])
+def test_every_signature_is_needed(method: str, chain, keys) -> None:  # type: ignore[no-untyped-def]
     for change in ("remove", "break"):
         bad = copy.deepcopy(chain)
         signatures = bad[0]["signatures"]
@@ -113,3 +116,29 @@ def test_a_swapped_model_is_refused(tmp_path: Path, keys) -> None:  # type: igno
     seal = seal_file(model, keys[0])
     model.write_text("other model", encoding="utf-8")
     assert not check_file(model, seal, keys[0].public)
+
+
+def test_a_record_in_an_older_format_is_refused(chain, keys) -> None:  # type: ignore[no-untyped-def]
+    """Otherwise an attacker could fall back to the format with fewer signatures."""
+    bad = copy.deepcopy(chain)
+    del bad[0]["signatures"]["slh-dsa-sha2-192f"]
+    bad[0]["version"] = 1
+    assert check_chain(bad, keys[0].public)
+
+
+def test_keys_survive_a_file_and_are_never_replaced(tmp_path: Path, keys) -> None:  # type: ignore[no-untyped-def]
+    private, public = tmp_path / "a.key", tmp_path / "people/a.json"
+    keys[0].save(private)
+    keys[0].public.save(public)
+    assert private.stat().st_mode & 0o077 == 0
+    again = load_keys(private)
+    assert again.public == load_public(public) == keys[0].public
+    assert check_chain([seal_record(BODY, None, again)], keys[0].public) == []
+    with pytest.raises(FileExistsError):
+        keys[1].save(private)
+    assert load_people(tmp_path / "people") == [keys[0].public]
+    assert load_people(tmp_path / "nobody") == []
+
+
+def test_private_keys_do_not_show_in_logs(keys) -> None:  # type: ignore[no-untyped-def]
+    assert repr(keys[0]) == f"Keys({keys[0].public.name})"

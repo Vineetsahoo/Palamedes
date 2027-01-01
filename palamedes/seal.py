@@ -1,7 +1,9 @@
 """Signed evidence: a chain of records that shows every later change.
 
-Each record holds the fingerprint of the one before it and two signatures: ML-DSA-65
-(quantum-safe, FIPS 204) and Ed25519. Both must be valid, so breaking one is not enough.
+Each record holds the fingerprint of the one before it and three signatures, built on different
+mathematics: Ed25519 (elliptic curves, in use everywhere), ML-DSA-65 (lattices, FIPS 204) and
+SLH-DSA (only hash functions, FIPS 205). All must be valid, so a forger has to break all three.
+A quantum computer would break the first, so the other two are there for that day.
 A seal proves that a record did not change. It does not prove that the record was right.
 
 This module does no input or output except for files that the caller names.
@@ -18,7 +20,9 @@ from typing import Any
 
 ED25519 = "ed25519"
 ML_DSA = "ml-dsa-65"
-VERSION = 1
+SLH_DSA = "slh-dsa-sha2-192f"
+METHODS = (ED25519, ML_DSA, SLH_DSA)
+VERSION = 2  # part of every signed message, so a signature from version 1 cannot be reused
 
 Record = dict[str, Any]
 
@@ -29,14 +33,16 @@ class PublicKeys:
 
     ed25519: bytes
     ml_dsa_65: bytes
+    slh_dsa: bytes
 
     @property
     def name(self) -> str:
         """A short name made from the keys, so nobody can choose it freely."""
-        return hashlib.sha256(self.ed25519 + self.ml_dsa_65).hexdigest()[:16]
+        return hashlib.sha256(self.ed25519 + self.ml_dsa_65 + self.slh_dsa).hexdigest()[:16]
 
     def save(self, path: Path) -> None:
-        text = json.dumps({ED25519: self.ed25519.hex(), ML_DSA: self.ml_dsa_65.hex()}, indent=2)
+        keys = (self.ed25519, self.ml_dsa_65, self.slh_dsa)
+        text = json.dumps(dict(zip(METHODS, (k.hex() for k in keys), strict=True)), indent=2)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text + "\n", encoding="utf-8")
 
@@ -47,11 +53,18 @@ class Keys:
 
     _ed: Any
     _ml: Any
+    _slh: bytes
     public: PublicKeys
 
     def sign(self, purpose: str, data: bytes) -> dict[str, str]:
+        from pqcrypto.sign import slh_dsa_sha2_192f
+
         message = _message(purpose, data)
-        return {ED25519: self._ed.sign(message).hex(), ML_DSA: self._ml.sign(message).hex()}
+        return {
+            ED25519: self._ed.sign(message).hex(),
+            ML_DSA: self._ml.sign(message).hex(),
+            SLH_DSA: slh_dsa_sha2_192f.sign(self._slh, message).hex(),
+        }
 
     def save(self, path: Path) -> None:
         """Write the private keys to a new file that only its owner can read."""
@@ -59,6 +72,7 @@ class Keys:
             {
                 ED25519: self._ed.private_bytes_raw().hex(),
                 ML_DSA: self._ml.private_bytes_raw().hex(),
+                SLH_DSA: {"private": self._slh.hex(), "public": self.public.slh_dsa.hex()},
             }
         )
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -71,15 +85,24 @@ class Keys:
 
 
 def new_keys() -> Keys:
-    """Make both key pairs. Needs the optional 'sign' packages."""
+    """Make all three key pairs. Needs the optional 'sign' packages."""
     from cryptography.hazmat.primitives.asymmetric import ed25519, mldsa
+    from pqcrypto.sign import slh_dsa_sha2_192f
 
-    return _keys(ed25519.Ed25519PrivateKey.generate(), mldsa.MLDSA65PrivateKey.generate())
+    hash_public, hash_private = slh_dsa_sha2_192f.keygen()
+    return _keys(
+        ed25519.Ed25519PrivateKey.generate(),
+        mldsa.MLDSA65PrivateKey.generate(),
+        hash_private,
+        hash_public,
+    )
 
 
-def _keys(ed: Any, ml: Any) -> Keys:
-    public = PublicKeys(ed.public_key().public_bytes_raw(), ml.public_key().public_bytes_raw())
-    return Keys(ed, ml, public)
+def _keys(ed: Any, ml: Any, slh: bytes, slh_public: bytes) -> Keys:
+    public = PublicKeys(
+        ed.public_key().public_bytes_raw(), ml.public_key().public_bytes_raw(), slh_public
+    )
+    return Keys(ed, ml, slh, public)
 
 
 def load_keys(path: Path) -> Keys:
@@ -90,12 +113,14 @@ def load_keys(path: Path) -> Keys:
     return _keys(
         ed25519.Ed25519PrivateKey.from_private_bytes(bytes.fromhex(raw[ED25519])),
         mldsa.MLDSA65PrivateKey.from_seed_bytes(bytes.fromhex(raw[ML_DSA])),
+        bytes.fromhex(raw[SLH_DSA]["private"]),
+        bytes.fromhex(raw[SLH_DSA]["public"]),
     )
 
 
 def load_public(path: Path) -> PublicKeys:
     raw = json.loads(path.read_text(encoding="utf-8"))
-    return PublicKeys(bytes.fromhex(raw[ED25519]), bytes.fromhex(raw[ML_DSA]))
+    return PublicKeys(*(bytes.fromhex(raw[method]) for method in METHODS))
 
 
 def load_people(folder: Path) -> list[PublicKeys]:
@@ -108,23 +133,40 @@ def _message(purpose: str, data: bytes) -> bytes:
     return f"palamedes/{VERSION}/{purpose}\n".encode() + data
 
 
-def _valid(purpose: str, data: bytes, signatures: object, public: PublicKeys) -> bool:
+def valid_methods(
+    purpose: str, data: bytes, signatures: Mapping[str, object], public: PublicKeys
+) -> set[str]:
+    """Which of the three signatures are good. Only the tests and the demonstration ask for this."""
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives.asymmetric import ed25519, mldsa
+    from pqcrypto.sign import slh_dsa_sha2_192f
 
-    if not isinstance(signatures, Mapping) or set(signatures) != {ED25519, ML_DSA}:
-        return False
     message = _message(purpose, data)
-    try:
-        ed25519.Ed25519PublicKey.from_public_bytes(public.ed25519).verify(
-            bytes.fromhex(str(signatures[ED25519])), message
-        )
-        mldsa.MLDSA65PublicKey.from_public_bytes(public.ml_dsa_65).verify(
-            bytes.fromhex(str(signatures[ML_DSA])), message
-        )
-    except InvalidSignature, ValueError:
+
+    def _hash_based(signature: bytes) -> None:
+        slh_dsa_sha2_192f.verify(public.slh_dsa, message, signature)
+
+    def _lattice(signature: bytes) -> None:
+        mldsa.MLDSA65PublicKey.from_public_bytes(public.ml_dsa_65).verify(signature, message)
+
+    def _curve(signature: bytes) -> None:
+        ed25519.Ed25519PublicKey.from_public_bytes(public.ed25519).verify(signature, message)
+
+    good = set()
+    for method, check in ((ED25519, _curve), (ML_DSA, _lattice), (SLH_DSA, _hash_based)):
+        try:
+            check(bytes.fromhex(str(signatures.get(method))))
+        except InvalidSignature, ValueError:  # the hash-based check raises a kind of ValueError
+            continue
+        good.add(method)
+    return good
+
+
+def _valid(purpose: str, data: bytes, signatures: object, public: PublicKeys) -> bool:
+    """All three signatures, no fewer and no others."""
+    if not isinstance(signatures, Mapping) or set(signatures) != set(METHODS):
         return False
-    return True
+    return valid_methods(purpose, data, signatures, public) == set(METHODS)
 
 
 def canonical(value: object) -> bytes:
