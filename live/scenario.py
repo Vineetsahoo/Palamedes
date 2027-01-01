@@ -179,6 +179,9 @@ class Situation:
             time.sleep(50 / self.rate)
         stored = self._wait("SELECT count(*) >= %s FROM ops.scores", 120, (len(calm),))
         self.result.checks["calm_payments_stored"] = bool(stored)
+        self.result.numbers["calm_payments_stored"] = int(
+            self._one("SELECT count(*) FROM ops.scores") or 0
+        )
         before = int(self._one("SELECT count(*) FROM ops.incidents") or 0)
         self.result.numbers["incidents_in_the_calm_part"] = before
 

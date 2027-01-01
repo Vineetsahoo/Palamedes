@@ -1,0 +1,303 @@
+{
+  "run": 53094367152,
+  "note": "First run with real containers. The fix bot had other settings than the scorer and proposed no rollback. Repaired after this run.",
+  "results": [
+    {
+      "system": "compose",
+      "situation": "bad_release_during_attack",
+      "seed": 1,
+      "passed": false,
+      "verdicts": [
+        "bad_release_and_possible_attack"
+      ],
+      "checks": {
+        "calm_payments_stored": true,
+        "rollback_proposed_and_checked": false,
+        "verdict": true,
+        "sealed_records_are_intact": true,
+        "a_changed_record_is_noticed": true
+      },
+      "numbers": {
+        "incidents_in_the_calm_part": 1,
+        "sealed_records": 5
+      }
+    },
+    {
+      "system": "compose",
+      "situation": "bad_release",
+      "seed": 1,
+      "passed": false,
+      "verdicts": [
+        "bad_release"
+      ],
+      "checks": {
+        "calm_payments_stored": true,
+        "rollback_proposed_and_checked": false,
+        "verdict": true,
+        "no_attack_reported": true,
+        "sealed_records_are_intact": true
+      },
+      "numbers": {
+        "incidents_in_the_calm_part": 1,
+        "sealed_records": 4
+      }
+    },
+    {
+      "system": "compose",
+      "situation": "attack",
+      "seed": 1,
+      "passed": true,
+      "verdicts": [
+        "attack"
+      ],
+      "checks": {
+        "calm_payments_stored": true,
+        "verdict": true,
+        "release_not_blamed": true,
+        "no_rollback": true,
+        "sealed_records_are_intact": true
+      },
+      "numbers": {
+        "incidents_in_the_calm_part": 1,
+        "sealed_records": 3
+      }
+    },
+    {
+      "system": "compose",
+      "situation": "harmless_release_during_attack",
+      "seed": 1,
+      "passed": true,
+      "verdicts": [
+        "attack"
+      ],
+      "checks": {
+        "calm_payments_stored": true,
+        "verdict": true,
+        "release_not_blamed": true,
+        "no_rollback": true,
+        "sealed_records_are_intact": true
+      },
+      "numbers": {
+        "incidents_in_the_calm_part": 1,
+        "sealed_records": 4
+      }
+    },
+    {
+      "system": "compose",
+      "situation": "calm",
+      "seed": 1,
+      "passed": true,
+      "verdicts": [
+        "undetermined"
+      ],
+      "checks": {
+        "calm_payments_stored": true,
+        "verdict": true,
+        "no_rollback": true,
+        "sealed_records_are_intact": true
+      },
+      "numbers": {
+        "incidents_in_the_calm_part": 1,
+        "sealed_records": 2
+      }
+    },
+    {
+      "system": "compose",
+      "situation": "bad_release_during_attack",
+      "seed": 2,
+      "passed": false,
+      "verdicts": [
+        "bad_release_and_possible_attack"
+      ],
+      "checks": {
+        "calm_payments_stored": true,
+        "rollback_proposed_and_checked": false,
+        "verdict": true,
+        "sealed_records_are_intact": true,
+        "a_changed_record_is_noticed": true
+      },
+      "numbers": {
+        "incidents_in_the_calm_part": 1,
+        "sealed_records": 5
+      }
+    },
+    {
+      "system": "compose",
+      "situation": "bad_release",
+      "seed": 2,
+      "passed": false,
+      "verdicts": [
+        "bad_release"
+      ],
+      "checks": {
+        "calm_payments_stored": true,
+        "rollback_proposed_and_checked": false,
+        "verdict": true,
+        "no_attack_reported": true,
+        "sealed_records_are_intact": true
+      },
+      "numbers": {
+        "incidents_in_the_calm_part": 1,
+        "sealed_records": 4
+      }
+    },
+    {
+      "system": "compose",
+      "situation": "attack",
+      "seed": 2,
+      "passed": true,
+      "verdicts": [
+        "attack"
+      ],
+      "checks": {
+        "calm_payments_stored": true,
+        "verdict": true,
+        "release_not_blamed": true,
+        "no_rollback": true,
+        "sealed_records_are_intact": true
+      },
+      "numbers": {
+        "incidents_in_the_calm_part": 1,
+        "sealed_records": 3
+      }
+    },
+    {
+      "system": "compose",
+      "situation": "harmless_release_during_attack",
+      "seed": 2,
+      "passed": true,
+      "verdicts": [
+        "attack"
+      ],
+      "checks": {
+        "calm_payments_stored": true,
+        "verdict": true,
+        "release_not_blamed": true,
+        "no_rollback": true,
+        "sealed_records_are_intact": true
+      },
+      "numbers": {
+        "incidents_in_the_calm_part": 1,
+        "sealed_records": 4
+      }
+    },
+    {
+      "system": "compose",
+      "situation": "calm",
+      "seed": 2,
+      "passed": true,
+      "verdicts": [
+        "undetermined"
+      ],
+      "checks": {
+        "calm_payments_stored": true,
+        "verdict": true,
+        "no_rollback": true,
+        "sealed_records_are_intact": true
+      },
+      "numbers": {
+        "incidents_in_the_calm_part": 1,
+        "sealed_records": 2
+      }
+    },
+    {
+      "system": "compose",
+      "situation": "bad_release_during_attack",
+      "seed": 3,
+      "passed": false,
+      "verdicts": [
+        "bad_release_and_possible_attack"
+      ],
+      "checks": {
+        "calm_payments_stored": false,
+        "rollback_proposed_and_checked": false,
+        "verdict": true,
+        "sealed_records_are_intact": true,
+        "a_changed_record_is_noticed": true
+      },
+      "numbers": {
+        "incidents_in_the_calm_part": 1,
+        "sealed_records": 5
+      }
+    },
+    {
+      "system": "compose",
+      "situation": "bad_release",
+      "seed": 3,
+      "passed": false,
+      "verdicts": [
+        "bad_release"
+      ],
+      "checks": {
+        "calm_payments_stored": true,
+        "rollback_proposed_and_checked": false,
+        "verdict": true,
+        "no_attack_reported": true,
+        "sealed_records_are_intact": true
+      },
+      "numbers": {
+        "incidents_in_the_calm_part": 2,
+        "sealed_records": 6
+      }
+    },
+    {
+      "system": "compose",
+      "situation": "attack",
+      "seed": 3,
+      "passed": true,
+      "verdicts": [
+        "attack"
+      ],
+      "checks": {
+        "calm_payments_stored": true,
+        "verdict": true,
+        "release_not_blamed": true,
+        "no_rollback": true,
+        "sealed_records_are_intact": true
+      },
+      "numbers": {
+        "incidents_in_the_calm_part": 2,
+        "sealed_records": 5
+      }
+    },
+    {
+      "system": "compose",
+      "situation": "harmless_release_during_attack",
+      "seed": 3,
+      "passed": true,
+      "verdicts": [
+        "attack"
+      ],
+      "checks": {
+        "calm_payments_stored": true,
+        "verdict": true,
+        "release_not_blamed": true,
+        "no_rollback": true,
+        "sealed_records_are_intact": true
+      },
+      "numbers": {
+        "incidents_in_the_calm_part": 2,
+        "sealed_records": 6
+      }
+    },
+    {
+      "system": "compose",
+      "situation": "calm",
+      "seed": 3,
+      "passed": true,
+      "verdicts": [
+        "undetermined"
+      ],
+      "checks": {
+        "calm_payments_stored": true,
+        "verdict": true,
+        "no_rollback": true,
+        "sealed_records_are_intact": true
+      },
+      "numbers": {
+        "incidents_in_the_calm_part": 1,
+        "sealed_records": 2
+      }
+    }
+  ]
+}

@@ -40,7 +40,9 @@ class ComposeSystem:
         command = ["docker", "compose", "-p", PROJECT, "-f", "docker-compose.yml"]
         command += ["-f", "live/compose.yml", "--profile", "core", *args]
         env = {**os.environ, "PALAMEDES_COMMIT": "live-test"}
-        done = subprocess.run(command, check=False, cwd=ROOT, env=env, capture_output=True, text=True)
+        done = subprocess.run(
+            command, check=False, cwd=ROOT, env=env, capture_output=True, text=True
+        )
         if done.returncode:
             raise RuntimeError(f"docker compose {args[0]} failed: {done.stderr[-3000:]}")
         return done.stdout
@@ -58,6 +60,7 @@ class ComposeSystem:
         self.producer = KafkaProducer(
             bootstrap_servers="127.0.0.1:9092",
             acks="all",
+            retries=10,  # the first message makes the topic, and Kafka may not be ready for it
             value_serializer=lambda v: json.dumps(v).encode(),
         )
 
@@ -72,9 +75,9 @@ class ComposeSystem:
         return path
 
     def send(self, payments: list[dict[str, object]]) -> None:
-        for payment in payments:
-            self.producer.send("tx.raw", value=payment)
-        self.producer.flush()
+        sent = [self.producer.send("tx.raw", value=payment) for payment in payments]
+        for message in sent:  # a lost payment must stop the test, not change its result
+            message.get(timeout=30)
 
     def rows(self, sql: str, params: tuple[object, ...] = ()) -> list[tuple[Any, ...]]:
         with psycopg.connect(DSN) as conn:
