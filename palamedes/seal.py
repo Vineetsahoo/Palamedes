@@ -241,6 +241,24 @@ def check_approvals(
     return len(agreed) >= needed
 
 
+def sign_content(content: Mapping[str, Any], keys: Keys) -> Record:
+    """Sign content that leaves the bank, so that its reader knows who sent it."""
+    return {
+        "content": dict(content),
+        "signed_by": keys.public.name,
+        "signatures": keys.sign("content", canonical(dict(content))),
+    }
+
+
+def check_content(signed: Mapping[str, Any], people: Sequence[PublicKeys]) -> bool:
+    """True when one of these people signed exactly this content."""
+    return any(
+        _valid("content", canonical(signed.get("content")), signed.get("signatures"), person)
+        for person in people
+        if person.name == signed.get("signed_by")
+    )
+
+
 def _file_sha256(path: Path) -> str:
     with path.open("rb") as handle:
         return hashlib.file_digest(handle, "sha256").hexdigest()

@@ -72,4 +72,13 @@ Measured: the verdict, seconds from the first payment of the bad release to the 
 
 These changes concern the live services only. The method and the numbers of the final test (version 4) stay as they were.
 
+**Changed after the first two runs with real containers (seeds 1 to 3):**
+
+| Run | Passed | What was wrong |
+|---|---|---|
+| 1 ([53094367152](https://github.com/Vineetsahoo/Palamedes/actions/runs/53094367152)) | 9 of 15 | Every diagnosis was right, but no rollback was proposed. The fix bot compared the release with its own settings file, and only the scorer had the new one. The signed rollback no longer needs that file. In one case some calm payments were missing, because the test did not check that Kafka had taken them. It does now. |
+| 2 ([53096044747](https://github.com/Vineetsahoo/Palamedes/actions/runs/53096044747)) | 12 of 15 | Every rollback worked. The test read only the last verdict, which becomes "attack" once the release is undone. It now reads every sealed verdict. That makes the other situations stricter: one wrong verdict at any time fails them. |
+
+Because of these changes, seeds 1 to 3 are no longer unseen. The run that counts also uses seeds 4 and 5, which nobody had run before.
+
 We report every run, also the failed ones. Settings may be tuned on seeds 101 and higher before the saved run.

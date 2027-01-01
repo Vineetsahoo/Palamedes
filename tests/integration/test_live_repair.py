@@ -78,7 +78,7 @@ def test_an_auditor_opens_the_package_and_sees_that_a_record_was_changed(
     import psycopg
 
     from palamedes.envelope import lock, new_reader
-    from palamedes.seal import canonical
+    from palamedes.seal import canonical, new_keys, sign_content
     from scripts.evidence_package import collect, open_package
 
     system, _ = finished
@@ -86,13 +86,24 @@ def test_an_auditor_opens_the_package_and_sees_that_a_record_was_changed(
     with psycopg.connect(system.postgres.url) as conn:
         content = collect(conn, incident_id)
     assert content["alerts"] and content["records"]
-    auditor = new_reader()
+    auditor, sender = new_reader(), new_keys()
     auditor.save(tmp_path / "auditor.key")
-    package = lock(canonical(content), auditor.public, f"incident/{incident_id}")
-    assert content["alerts"][0]["from_account"] not in json.dumps(package)
-    with pytest.raises(SystemExit, match="Do not trust"):
-        open_package(package, tmp_path / "auditor.key", system.seal_public)
-    content["records"] = content["records"][:1]  # the untouched start of the chain
-    package = lock(canonical(content), auditor.public, f"incident/{incident_id}")
-    opened = open_package(package, tmp_path / "auditor.key", system.seal_public)
-    assert opened["alerts"] == content["alerts"]
+    sender.public.save(tmp_path / "people/sender.json")
+
+    def _open(signed: dict[str, Any], about: str = incident_id) -> dict[str, Any]:
+        package = lock(canonical(signed), auditor.public, f"incident/{about}")
+        assert content["alerts"][0]["from_account"] not in json.dumps(package)
+        return open_package(
+            package, tmp_path / "auditor.key", system.seal_public, tmp_path / "people"
+        )
+
+    with pytest.raises(SystemExit, match="Do not trust this package: record"):
+        _open(sign_content(content, sender))
+    good = {**content, "records": content["records"][:1]}  # the untouched start of the chain
+    assert _open(sign_content(good, sender)) == good
+    with pytest.raises(SystemExit, match="no known person"):
+        _open(sign_content(good, new_keys()))
+    with pytest.raises(SystemExit, match="no known person"):  # alerts left out after signing
+        _open({**sign_content(good, sender), "content": {**good, "alerts": []}})
+    with pytest.raises(SystemExit, match="another incident"):
+        _open(sign_content(good, sender), about="other")

@@ -45,13 +45,13 @@ def describe(row: tuple[Any, ...]) -> str:
     return "\n".join([*lines, f"  Signatures so far: {signed}"])
 
 
-def sign(conn: Any, repair_id: str, key_path: Path) -> str:
-    """Sign the fix as it is stored, after checking that its fingerprint fits."""
+def sign(conn: Any, repair_id: str, key_path: Path, shown: str) -> str:
+    """Sign the fix with the fingerprint that the person saw, if it is still the stored one."""
     row = conn.execute(WAITING + " AND r.repair_id = %s::uuid", (repair_id,)).fetchone()
     if row is None:
         raise SystemExit("There is no such rollback waiting.")
     fix = read_fix(row[1])
-    if fix.fingerprint != row[2]:
+    if not fix.fingerprint == row[2] == shown:
         raise SystemExit("The stored fix was changed. Do not sign it.")
     if not row[3]:
         raise SystemExit("The live check has not passed, so there is nothing to sign yet.")
@@ -82,14 +82,15 @@ def main(argv: list[str] | None = None) -> None:
         if args.repair_id is None:
             print("\n\n".join(describe(r) for r in waiting) or "No rollback waits.")
             return
-        for row in waiting:
-            if row[0] == args.repair_id:
-                print(describe(row))
+        row = next((r for r in waiting if r[0] == args.repair_id), None)
+        if row is None:
+            raise SystemExit("There is no such rollback waiting.")
+        print(describe(row))
         if args.key is None:
             raise SystemExit("Add --key with your private key file to sign.")
         if not args.yes and input("Sign this rollback? Type yes: ").strip().lower() != "yes":
             raise SystemExit("Not signed.")
-        print(f"Signed by {sign(conn, args.repair_id, args.key)}.")
+        print(f"Signed by {sign(conn, args.repair_id, args.key, read_fix(row[1]).fingerprint)}.")
 
 
 if __name__ == "__main__":

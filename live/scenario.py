@@ -141,7 +141,7 @@ class Situation:
         self.rate = rate
         self.people = [new_keys(), new_keys()]
         self.stranger = new_keys()
-        self.calm_until: datetime = START
+        self.at_the_end: list[str] = []
         for i, person in enumerate(self.people):
             person.public.save(system.people_dir / f"person-{i + 1}.json")
 
@@ -162,12 +162,21 @@ class Situation:
         return None
 
     def _note_verdicts(self) -> None:
+        """Every verdict that was ever reported, in order, from the sealed records.
+
+        The incident itself keeps only the newest one, and that changes when a repair works.
+        """
         rows = self.system.rows(
-            "SELECT verdict FROM ops.incidents WHERE closed_at IS NULL OR closed_at > %s OR %s "
-            "ORDER BY opened_at",
-            (self.calm_until, self.result.situation == "calm"),
+            "SELECT DISTINCT ON (s.record->'body'->>'verdict', s.record->'body'->>'incident_id') "
+            "s.seq, s.record->'body'->>'verdict' FROM ops.seals s "
+            "WHERE s.record->'body'->>'kind' = 'incident' "
+            "ORDER BY s.record->'body'->>'verdict', s.record->'body'->>'incident_id', s.seq"
         )
-        self.result.verdicts = [str(r[0]) for r in rows]
+        self.result.verdicts = [str(r[1]) for r in sorted(rows)]
+        self.at_the_end = [
+            str(r[0])
+            for r in self.system.rows("SELECT verdict FROM ops.incidents WHERE closed_at IS NULL")
+        ]
 
     # ---- steps ----
 
@@ -185,7 +194,6 @@ class Situation:
         before = int(self._one("SELECT count(*) FROM ops.incidents") or 0)
         self.result.numbers["incidents_in_the_calm_part"] = before
 
-        self.calm_until = self._one("SELECT clock_timestamp()")
         limit = self.plan["limit"]
         if limit is not None:
             self.system.release(scoring_settings("r2", float(limit), GOOD_LIMIT))
@@ -199,6 +207,8 @@ class Situation:
         finally:
             stream.stop.set()
             stream.join()
+        # The repair service seals once a second, so give it time for the last verdict.
+        time.sleep(3)
         self._note_verdicts()
         self._judge()
         self._check_seals()
@@ -297,6 +307,7 @@ class Situation:
         repaired = bool(self._one("SELECT count(*) FROM ops.repairs WHERE applied_at IS NOT NULL"))
         if name == "bad_release_during_attack":
             checks["verdict"] = "bad_release_and_possible_attack" in verdicts
+            checks["attack_still_open_at_the_end"] = any("attack" in v for v in self.at_the_end)
         elif name == "bad_release":
             checks["verdict"] = "bad_release" in verdicts
             checks["no_attack_reported"] = not any("attack" in v for v in verdicts)
