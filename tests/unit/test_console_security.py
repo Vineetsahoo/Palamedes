@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +12,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from console.app import create_app
+from console.live_repair import build
 from console.store import MAX_SIMULATIONS, PalamedesConsoleStore
+from palamedes.rollback import Fix, Version
 
 LIVE_ID = "44444444-4444-4444-4444-444444444444"
 SAMPLE = "/api/incidents/inc-m1-seed7"
@@ -176,3 +178,20 @@ def test_kibana_link_filters_by_run_and_time(client: TestClient) -> None:
     assert "_g=(time:(from:" in link.group(1).replace("&#39;", "'")
     assert "run_id" in link.group(1)
     assert "+00:00" not in link.group(1)
+
+
+def test_the_repair_steps_show_utc_whatever_zone_the_database_uses() -> None:
+    india = datetime(2027, 1, 1, 11, 47, 19, tzinfo=timezone(timedelta(hours=5, minutes=30)))
+    fix = Fix("i", "r2", Version("m1", 0.001), Version("m1", 0.14)).as_dict()
+    row = ("i", "r", fix, india, None, None, None, None, None, None, None, 0)
+    assert build(row).steps[0].at == "01 Jan 2027, 06:17:19 UTC"
+
+
+def test_a_live_incident_shows_utc_whatever_zone_the_database_uses(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    india = datetime(2027, 1, 1, 2, 30, tzinfo=timezone(timedelta(hours=5, minutes=30)))
+    monkeypatch.setattr(f"{__name__}.T0", india)
+    client = _live_client(monkeypatch, tmp_path, _Conn())
+    assert "2026-12-31 21:00 UTC" in client.get("/incidents").text
+    assert "2026-12-31T21:00:00Z" in client.get(f"/incidents/{LIVE_ID[:-1]}0").text

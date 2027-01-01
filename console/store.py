@@ -792,6 +792,9 @@ class PalamedesConsoleStore:
         delivered: bool = True,
         has_timeline: bool = True,
     ) -> ConsoleIncidentView:
+        # PostgreSQL answers in its own time zone, and the page says UTC.
+        opened_at = opened_at.astimezone(UTC)
+        closed_at = closed_at.astimezone(UTC) if closed_at else None
         # A stored diagnosis wins: recomputing it could hide an attack found in an earlier window.
         verdict, reasons = diagnosis or decide(evidence)
         title, obj, ground, possible_attack = _verdict_presentation(verdict)

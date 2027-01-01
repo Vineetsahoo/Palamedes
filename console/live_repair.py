@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from datetime import UTC
 from pathlib import Path
 from typing import Any
 
@@ -46,7 +47,7 @@ ORDER BY r.incident_id, r.proposed_at DESC
 
 
 def _clock(value: Any) -> str | None:
-    return value.strftime("%d %b %Y, %H:%M:%S UTC") if value else None
+    return value.astimezone(UTC).strftime("%d %b %Y, %H:%M:%S UTC") if value else None
 
 
 def build(row: tuple[Any, ...]) -> LiveRepair:
